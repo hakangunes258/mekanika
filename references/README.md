@@ -111,6 +111,17 @@ were — F at 0,25/0,50/0,75 h₀ and the four corner stresses are all published
 - Table A8's own α_A values, to confirm the ones now in `BoltService`.
 - Table 5.4/1's embedding amounts per interface, to confirm f_Z.
 
+### limits-fits — ISO 286-1 present (`references/tolerance/`), ISO 286-2 wanted
+ISO 286-1:2010 is here (the file name says 2013; the content is the 2010 second edition)
+and the module is built from it. Two things it cannot settle:
+- **The js / JS rounding.** ISO 286-1 defines ±IT/2 and nothing else; the page shows that.
+  `Iso286.TryGetDeviations` — what the interference fit and the gear pair call — rounds an odd
+  IT down to ±(IT−1)/2 for every grade, which is believed to be ISO 286-2's rule for JS7..JS11
+  only. ISO 286-2's own wording decides whether js6 should stop being rounded there.
+- **Shaft ef above 18 up to 30 mm.** 286-1:2010 prints −25 in Table 4 and +28 for EF in
+  Table 2; −28 is used (see `Iso286.cs`). ISO 286-2's ef column, or a corrigendum to 286-1,
+  would confirm it.
+
 ### Needs nothing
 
 **interference-fit**, **taper-fit** and **moment-of-inertia** have no open

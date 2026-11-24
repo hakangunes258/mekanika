@@ -806,6 +806,7 @@ Standard emoji icons for consistency:
 | **Roller Bearing** | RollerBearing.razor | ✅ | ✅ | ✅ | ❌ | ⚠️ **Missing GetSafetyRowClass** |
 | **Compression Spring** | CompressionSpring.razor | ✅ | ✅ | ✅ | ❌ | ⚠️ **Missing GetSafetyRowClass** |
 | **Moment of Inertia** | MomentOfInertia.razor | ✅ | ✅ | ✅ | ❌ | ⚠️ **Missing GetSafetyRowClass** |
+| **Limits and Fits** | LimitsFits.razor | ✅ | ✅ | ✅ | n/a | ✅ **Full Standard** (no safety factor exists: a lookup, see below) |
 
 ### Info / Database Pages (Standard format not required)
 
@@ -820,8 +821,8 @@ Standard emoji icons for consistency:
 
 ### Summary
 
-- ✅ **Full Standard (9/13 calc modules):** KeyConnection, InterferenceFit, TaperFit, SingleBolt, ClampConnection, ExtensionSpring, TorsionSpring, DiscSpring, GearPair
-- ⚠️ **Partial Standard (4/13 calc modules):** BallBearing, RollerBearing, CompressionSpring, MomentOfInertia — all missing `GetSafetyRowClass` + `GetSafetyStatus` helper methods
+- ✅ **Full Standard (10/14 calc modules):** KeyConnection, InterferenceFit, TaperFit, SingleBolt, ClampConnection, ExtensionSpring, TorsionSpring, DiscSpring, GearPair, LimitsFits
+- ⚠️ **Partial Standard (4/14 calc modules):** BallBearing, RollerBearing, CompressionSpring, MomentOfInertia — all missing `GetSafetyRowClass` + `GetSafetyStatus` helper methods
 
 **DiscSpring names its helpers `GetBandClass` / `GetBandStatus`, and that is deliberate.** They
 take explicit thresholds (1.00 fail, 1.10 low) instead of the usual 1.0/1.5, because the 2600 MPa
@@ -877,14 +878,20 @@ When updating other modules to match the keyway format:
 - Always provide units in the UI
 - Material properties are injected via `MaterialService`
 - PDF generation uses JavaScript interop with jsPDF library (`Pages/pdfGenerator.js`)
-- **Every calculator shows why Calculate refused.** All thirteen (fourteen routes — internal-gear
+- **Every calculator shows why Calculate refused.** All fourteen (fifteen routes — internal-gear
   shares gear-pair's component) fill a `List<string>` and
   render `Shared/ValidationAlert.razor` above the button (moment-of-inertia uses its own
   `validationError` string). A bare `return` in a Calculate guard is a bug: the button
   appears dead and the visitor cannot tell the app from a broken page. gear-pair was the
   last one still doing it and was fixed in Aug 2026.
+- **A refused Calculate must also leave the results view** (`showResults = false`). Calculate
+  is normally only reachable from the form, but `ApplyShareState` calls it too, and a shared
+  link opened while results are on screen is a fragment-only navigation: the page is not
+  rebuilt. If the new link fails validation, the PREVIOUS link's results stay up under the
+  new "Opened from a shared link" banner. Found and fixed on limits-fits (Nov 2026); **the
+  other thirteen calculators still have it** — they all `return` without resetting.
 
-### **Result-table column rules are duplicated in twelve pages — keep them identical**
+### **Result-table column rules are duplicated in thirteen pages — keep them identical**
 
 Every single-shape calculator declares the same `.results-table` column widths and
 alignments in its own Razor `<style>` block. `tools/check-table-css.mjs` (run by the deploy
@@ -1585,7 +1592,7 @@ draw outlines nor act as snap targets.
 ### **Shareable Calculation Links**
 
 Every calculation module can produce a link that reopens it with the same inputs.
-Live on **all thirteen calculators**. No account and no backend — the inputs ride in
+Live on **all fourteen calculators**. No account and no backend — the inputs ride in
 the URL fragment and the recipient's browser re-runs the engine.
 
 **Files:**
@@ -1638,7 +1645,7 @@ the original path and fragment.
 ### **Module Reference Content (the SEO sections)**
 
 The section under a calculator — what it computes, where the inputs come from, a worked
-example, an FAQ. Live on **all thirteen calculators** (Aug 2026; disc-spring Nov 2026); the mechanism is per-module and
+example, an FAQ. Live on **all fourteen calculators** (Aug 2026; disc-spring and limits-fits Nov 2026); the mechanism is per-module and
 optional, so a module with no content file simply gets no section.
 
 **Every number in every worked example was read off the running page, not out of a textbook.**
@@ -2396,6 +2403,85 @@ the only thing that can catch a transcription error without the standard to hand
 free length gains the *material* thickness t per extra parallel disc — not t', which describes
 the ground contact flat rather than how thick the disc is. Friction between nested discs is
 called out on the card as unmodelled and optimistic for the loading branch.
+
+### **Limits and Fits — `/limits-fits` (Nov 2026)**
+
+ISO 286-1:2010 in full: every tolerance class A–ZC / a–zc, IT01–IT18, nominal sizes above 0 up
+to 3150 mm, and the fit two classes make. `Services/Iso286.cs` (tables + the 4.3 reading rules),
+`Services/LimitsFitsEngine.cs` (the fit, Figures 10–13), `Pages/LimitsFits.razor`,
+`Tests/Iso286Tests.cs`, `wwwroot/content/limits-fits.html`. First module of the new
+**Tolerances** nav category, which the tolerance stack-up is planned to join. It was built first
+*because* the stack-up needs it: a stack contributor should be enterable as "Ø25 H7". (Whether
+any free stack-up tool already does that has not been checked; none was opened and tried.)
+
+**`IsVerified = true`, and why that is defensible here when it is not elsewhere:** the engine is
+the standard's own tables and rules, not a model, and `Iso286Tests` reproduces every worked
+example ISO 286-1 prints to the micrometre — 90 F7/f7, 28 P9, 20 K7, 40 U6, 60 M6, and the
+three Annex B fits at 36 mm with their clearances and spans.
+
+**The tables are generated, never hand-edited.** `tools/iso286/` extracts them from the PDF by
+word coordinates and regenerates the C# block; its README says how, and running it reproduces
+the block in `Iso286.cs` verbatim. The gate is `assemble.py`, which exits non-zero and writes
+nothing unless its cross-checks give exactly the one known disagreement: the 241 values the old partial `Iso286.cs` carried (all reproduced), 1107 hole/shaft
+mirror pairs, and that the "+ Δ" marks in K, M, N sit exactly above 3 up to 500 mm.
+
+**Three things in the standard that are not "read the cell":**
+- **ef above 18 up to 30 mm is −28, not the printed −25.** The mirror check found exactly one
+  disagreement in 1107: Table 4 ef −25 against Table 2 EF +28. cd/ef/fg lie near the geometric
+  mean of their neighbours — √(40·20) = 28,3 — though not exactly (34 for 34,6; 70 for 68,9), and
+  in every other range the two tables agree. `gen_cs.py` asserts the printed −25 before correcting it, so a fixed source
+  stops the generator rather than double-correcting. The page shows a note when ef hits it.
+- **M6 above 250 up to 315 mm is ES = −9 µm** (Table 2, footnote b). The footnote says "instead
+  of −11", and −20 + Δ(IT6) = −20 + 9 = −11 is exactly what the Δ rule gives there — a free
+  check on both tables. Δ is reported as 0 for that case, because ES is the footnote's value
+  outright; showing "Δ +11" would reconcile the numbers and misstate Δ.
+- **Δ is only for IT3–IT8** ("only relevant for … IT3 to IT7/IT8", 4.1). The table is 0 up to
+  3 mm and stops at 500 mm. K above IT8 exists only up to 3 mm and N above IT8 not above 500 mm
+  — both cells are empty, not dashed, and the engine refuses them by name rather than reading 0.
+
+**The PDF has two layout traps, and each produced plausible wrong numbers first:**
+- Table 3 is printed **rotated 90°** over two pages, with `−1 000` split across two lines.
+- Its P column above 250 mm is set against the **first** row of each merged group, not centred,
+  so P for 280–315, 355–400 and 450–500 came out empty. A targeted `first_row_fill` for P alone
+  fixes it, and the mirror check (P = −p) confirms it.
+- In Table 4 a first attempt let merged cells span any run of rows, matched six-row "spans"
+  that do not exist, and put `a = −290` across 3–30 mm. Merged cells are now constrained to one
+  whole main range of Table 1, which is what the standard's layout actually does.
+
+**js is the one deliberate inconsistency, and it is an open decision.** `Iso286.TryResolve`
+(the page) gives ±IT/2 exactly, as ISO 286-1 defines. `Iso286.TryGetDeviations` (what
+interference-fit and gear-pair call) keeps its old ±(IT−1)/2 for any odd whole IT. ISO 286-2 is
+believed to permit that rounding for JS7–JS11 only; gear-pair offers js6–js10 for the centre
+distance and is benchmarked, so changing js6 there moves its results by 0,5 µm. Not changed
+without the user, and not without ISO 286-2's wording (`references/README.md`).
+
+**`TryGetDeviations` now answers far more than it used to** — every class, up to 3150 mm,
+where it once covered h, n–u, H and js at IT5–IT11 up to 500 mm. The interference fit and the
+gear pair therefore resolve classes and sizes they used to refuse. Every value the old lookup
+returned is unchanged: old and new were compiled side by side and compared over every class and
+grade at 0.5 mm steps to 520 mm (83 664 values, 0 different, 0 lost). The unit test
+`Legacy_lookup_matches_the_full_tables_everywhere_else` does NOT show that; it compares the new
+code with itself. **Two consequences outside this module:** a gear pair above a = 500 mm used to
+fall back to an assumed ±30 µm and now gets its real field, so its backlash moves; and
+`InterferenceFit.razor` (two messages) and `GearPairEngine` (one) still say the table stops at
+500 mm, which is no longer true. Not yet corrected.
+
+**The preferable fits are read from the figure, not remembered.** Figures 10–13 frame the first
+choices, and a frame does not survive text extraction; they were read off the rendered page.
+A fit is "first choice" when its basic part is bold and its mate is framed, so H10/d9 and h8/E9
+are listed but not starred — H10 and h8 themselves are not first choices.
+
+**Two Razor traps hit this page, and both are silent:**
+- **`Ø@Mm(x)` renders literally.** A `@` preceded by a letter is taken for an e-mail address and
+  not evaluated — the page printed "Fit Ø@Mm(engine.NominalSize)". Write `@($"Ø{Mm(x)}")`.
+  The same goes for `IT@grade`. A text scan for `\w@[A-Za-z(]` finds them.
+- **An SVG `<text>` straight after C# statements is Razor's own `<text>` tag** (RZ1023). Wrap
+  the loop body in a `<g>`.
+
+**No safety factor, so no `GetSafetyRowClass`.** The module is a lookup: the result is a pair
+of limits and the fit they make, judged by type (clearance / transition / interference) and by
+whether it is a preferable fit. The verdict alert follows the type. Do not invent a safety
+factor to fill the template.
 
 ### **Parallel Key — the Nov 2026 review**
 

@@ -147,6 +147,30 @@ public class ModuleMetadataService
                 HasVideo = false
             },
 
+            // ========== TOLERANCES ==========
+
+            ["limits-fits"] = new ModuleInfo
+            {
+                Key = "limits-fits",
+                Name = "Limits and Fits Calculator",
+                Route = "/limits-fits",
+                Category = "Tolerances",
+                Icon = "📏",
+                Description = "ISO 286 limits and fits calculator. Limit deviations of any hole or shaft tolerance class, A to ZC and a to zc, IT01 to IT18, up to 3150 mm, and the clearance, transition or interference fit they make, with the preferable fits of ISO 286-1.",
+                Keywords = "limits and fits, ISO 286, tolerance class, H7 g6, hole basis, shaft basis, clearance fit, interference fit, transition fit, IT grade, fundamental deviation, shaft tolerance, hole tolerance",
+                RelatedModules = new[] { "interference-fit", "taper-fit", "key-connection" },
+                // Verified: the engine is the standard's own tables and reading rules, not a
+                // model. Tests/Iso286Tests.cs reproduces every worked example ISO 286-1:2010
+                // prints (4.3.2.4, 4.3.2.5, 4.3.3 and the three Annex B fits) to the
+                // micrometre, and sweeps every class at every size range for
+                // upper - lower = IT and for the hole/shaft mirror rule. One printed value is
+                // deliberately not used - shaft ef above 18 up to 30 mm - and the reason is in
+                // Services/Iso286.cs and on the results page.
+                IsVerified = true,
+                VerificationStandards = new[] { "ISO 286-1:2010" },
+                HasVideo = false
+            },
+
             ["boltdatabase"] = new ModuleInfo
             {
                 Key = "boltdatabase",

@@ -6,6 +6,8 @@
     Categorised, collapsible navigation. The category list is the one agreed in the
     Joplin spec ("Kategorili, açılır kapanır navigasyon menüsü"), in that order:
     Shaft & Hub, Bearings, Gears, Springs, Fasteners, General, Libraries.
+    Tolerances was added between Fasteners and General in Nov 2026 for limits-fits;
+    the tolerance stack-up is planned to join it.
 
     Two rules the spec names explicitly and the code below implements:
       - the active module's category is open when the page loads, so the visitor
@@ -139,6 +141,10 @@
         new("Fasteners", "bolt", new NavEntry[]
         {
             new("single-bolt", "Single Bolt", "bolt"),
+        }),
+        new("Tolerances", "tolerance", new NavEntry[]
+        {
+            new("limits-fits", "Limits & Fits", "limits-fits"),
         }),
         new("General", "geometry", new NavEntry[]
         {

@@ -1,0 +1,193 @@
+<!--
+    The reference section shown under the limits and fits calculator.
+
+    ONE COPY, TWO READERS. tools/generate-static-pages.mjs inlines this file into
+    the pre-boot HTML, which is what a crawler that does not run JavaScript sees;
+    Shared/ModuleContent.razor fetches the same file and renders it once Blazor
+    has taken over #app. Editing the text here changes both.
+
+    Every number in the worked examples is ISO 286-1:2010's own (Annex B.2 and
+    4.3.2.5), and every one was read back off the engine: Tests/Iso286Tests.cs
+    asserts each of them. Re-run the tests if Services/Iso286.cs changes.
+
+    No table of ISO 286 is reproduced here, on purpose - see the note on quoting
+    standards in CLAUDE.md. The rules and the worked examples are enough to check
+    the calculator by hand.
+
+    SUBSCRIPTS: <pre> blocks use plain ASCII (C_min, I_max). Prose uses <sub>.
+-->
+<section class="module-content">
+
+    <h2>How ISO 286 limits and fits work</h2>
+
+    <p>A toleranced size such as <strong>&#216;36 H7</strong> is two pieces of information in
+    three characters. The <strong>letter</strong> fixes where the tolerance interval sits
+    relative to the nominal size &mdash; upper case for a hole, lower case for a shaft &mdash;
+    and the <strong>number</strong> fixes how wide it is, as a standard tolerance grade from
+    IT01 (finest) to IT18 (coarsest). ISO 286-1 tabulates both against ranges of nominal size,
+    and two lookups plus one addition give the two limit deviations.</p>
+
+    <p>A <strong>fit</strong> is a hole and a shaft of the same nominal size, written
+    <strong>&#216;36 H7/g6</strong>. Because each part has a range of sizes, the fit has a range
+    too: it is a <strong>clearance fit</strong> if every pair assembles loose, an
+    <strong>interference fit</strong> if every pair is tight, and a <strong>transition
+    fit</strong> if it depends on which pair you pick. The calculator gives both parts' limits,
+    the extreme clearances or interferences, and the span of the fit.</p>
+
+    <details>
+        <summary>The reading rules</summary>
+        <div class="mc-body">
+            <p>Only one of the two limit deviations is tabulated &mdash; the
+            <em>fundamental deviation</em>, the one nearer the nominal size. The other follows
+            from the standard tolerance (ISO 286-1, 4.3 and Figures 8 and 9):</p>
+<pre>IT             Table 1, by nominal size range and grade
+
+Shafts a .. h  es = fundamental deviation       ei = es - IT
+Shafts j .. zc ei = fundamental deviation       es = ei + IT
+Holes  A .. H  EI = fundamental deviation       ES = EI + IT
+Holes  J .. ZC ES = fundamental deviation       EI = ES - IT
+js, JS         es, ES = +IT/2                   ei, EI = -IT/2
+
+Delta          added to the tabulated value of
+               K, M, N   up to and including IT8
+               P .. ZC   up to and including IT7
+               only above 3 mm up to and including 500 mm</pre>
+            <p><strong>Why delta exists.</strong> For most letters the hole is the mirror image
+            of the shaft: F7 sits exactly as far above the zero line as f7 sits below it. For the
+            interference letters in the fine grades that would not give a hole-basis fit and the
+            equivalent shaft-basis fit the same clearances, because the hole's tolerance is usually
+            one grade coarser than the shaft's. &Delta; shifts those hole intervals so that, for
+            example, H7/p6 and P7/h6 come out the same.</p>
+            <table class="mc-sym">
+                <thead><tr><th>Symbol</th><th>Meaning</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr><td>D</td><td>Nominal size, common to hole and shaft</td><td>mm</td></tr>
+                    <tr><td>IT<em>n</em></td><td>Standard tolerance of grade <em>n</em></td><td>&micro;m</td></tr>
+                    <tr><td>ES / EI</td><td>Upper / lower limit deviation of a hole</td><td>&micro;m</td></tr>
+                    <tr><td>es / ei</td><td>Upper / lower limit deviation of a shaft</td><td>&micro;m</td></tr>
+                    <tr><td>&Delta;</td><td>Correction added for K to ZC in the fine grades</td><td>&micro;m</td></tr>
+                    <tr><td>C<sub>min</sub>, C<sub>max</sub></td><td>Minimum and maximum clearance</td><td>&micro;m</td></tr>
+                    <tr><td>I<sub>min</sub>, I<sub>max</sub></td><td>Minimum and maximum interference</td><td>&micro;m</td></tr>
+                    <tr><td>T<sub>f</sub></td><td>Span of the fit: the two tolerances added</td><td>&micro;m</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </details>
+
+    <details>
+        <summary>Worked examples</summary>
+        <div class="mc-body">
+            <p>These are the standard's own examples (ISO 286-1, Annex B.2), all at a nominal
+            size of 36 mm, and the calculator reproduces each of them to the micrometre.</p>
+<pre>               hole            shaft            EI - es    ES - ei
+H8/f7          +39 / 0         -25 / -50        +25        +89      clearance
+H7/n6          +25 / 0         +33 / +17        -33        +8       transition
+H7/s6          +25 / 0         +59 / +43        -59        -18      interference</pre>
+            <p>Both differences are taken the same way &mdash; lower limit of the hole minus upper
+            limit of the shaft, and upper limit of the hole minus lower limit of the shaft &mdash;
+            and their <strong>signs</strong> decide the fit. Two positives: a clearance fit, here
+            with C<sub>min</sub> = 25 and C<sub>max</sub> = 89 &micro;m. Two negatives: an
+            interference fit, I<sub>min</sub> = 18 and I<sub>max</sub> = 59 &micro;m. One of each:
+            a transition fit, which can come out with up to 8 &micro;m of clearance or up to
+            33 &micro;m of interference.</p>
+            <p>The span is the same 41 &micro;m for both H7 fits, because it is just the two
+            tolerances added, 25 + 16. Moving the shaft letter from n to s moves the whole fit
+            towards interference without making it any more or less precise.</p>
+            <p><strong>A delta example.</strong> &#216;20 K7 (ISO 286-1, 4.3.2.5): IT7 above 18 up to
+            30 mm is 21 &micro;m; the K column gives &minus;2 + &Delta; and &Delta; for IT7 in that
+            range is 8, so ES = +6 and EI = 6 &minus; 21 = &minus;15 &micro;m.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Choosing a fit</summary>
+        <div class="mc-body">
+            <p><strong>Hole-basis first.</strong> ISO 286-1 recommends the hole-basis system
+            &mdash; an H hole, with the shaft letter chosen for the fit &mdash; for general use,
+            because holes are made with fixed-size tools such as reamers and checked with plug
+            gauges, and every extra hole tolerance class means another of each. Shaft-basis (an h
+            shaft) pays off where one drawn bar carries several parts with different fits.</p>
+            <p><strong>Preferable fits.</strong> Figures 12 and 13 of the standard list the
+            combinations that cover most needs, and frame the first choices. The calculator marks
+            them, and offers them in a list. The descriptions below are general engineering
+            practice, not text from ISO 286:</p>
+            <table class="mc-sym">
+                <thead><tr><th>Fit</th><th>Typical use</th><th>Type</th></tr></thead>
+                <tbody>
+                    <tr><td>H11/c11</td><td>Loose running: wide tolerances, parts exposed to dirt or heat</td><td>clearance</td></tr>
+                    <tr><td>H9/e8</td><td>Easy running at higher speeds, larger temperature changes</td><td>clearance</td></tr>
+                    <tr><td>H8/f7</td><td>Close running: plain bearings on accurate machines</td><td>clearance</td></tr>
+                    <tr><td>H7/g6</td><td>Sliding: parts that must move and turn freely yet locate accurately</td><td>clearance</td></tr>
+                    <tr><td>H7/h6</td><td>Locational clearance: stationary parts, still assembled by hand</td><td>clearance</td></tr>
+                    <tr><td>H7/k6</td><td>Locational transition: accurate location, light press or tap</td><td>transition</td></tr>
+                    <tr><td>H7/n6</td><td>Tighter locational transition: more interference acceptable</td><td>transition</td></tr>
+                    <tr><td>H7/p6</td><td>Locational interference: rigid alignment, no load carried by the fit</td><td>interference</td></tr>
+                    <tr><td>H7/s6</td><td>Medium drive: permanent assembly of steel parts, light shrink fits</td><td>interference</td></tr>
+                </tbody>
+            </table>
+            <p>Whether an interference fit actually transmits a torque is a separate question. It
+            depends on the length, the hub's wall thickness, the materials and the surface
+            roughness, and the <a href="interference-fit">Interference Fit calculator</a> answers
+            it from the same limit deviations.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Reading the result</summary>
+        <div class="mc-body">
+            <p><strong>A transition fit is for location, not for load.</strong> Some pairs will
+            be loose. If the joint has to carry torque or axial force by friction, it needs an
+            interference fit for every pair, or a key or a spline.</p>
+            <p><strong>Size is not the whole fit.</strong> The limits say nothing about form.
+            Under ISO 286-1:2010 the independency principle of ISO 8015 applies, so a size
+            tolerance does not control roundness or straightness unless the envelope requirement
+            &#9412; is added &mdash; which is why the standard writes its own example as
+            52 H7/g6 &#9412;. A bent pin can be within its size limits and still not enter a hole
+            within its own.</p>
+            <p><strong>Temperature.</strong> The limits apply at 20 &deg;C. Two materials with
+            different expansion coefficients change the fit as they warm up, and that change is
+            not in these numbers.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Frequently asked questions</summary>
+        <div class="mc-body">
+            <p class="mc-q">What is the difference between H7 and h7?</p>
+            <p>The case. H7 is a hole whose lower limit is the nominal size (EI = 0); h7 is a
+            shaft whose upper limit is the nominal size (es = 0). Both are 7th grade, so both are
+            the same width.</p>
+
+            <p class="mc-q">Why does js7 at &#216;20 come out as &plusmn;10,5 &micro;m?</p>
+            <p>IT7 there is 21 &micro;m and ISO 286-1 places js and JS symmetrically, &plusmn;IT/2.
+            Some printed tables round an odd IT down to the next even micrometre, &plusmn;10, so
+            that both limits are whole micrometres. The calculator shows the exact value.</p>
+
+            <p class="mc-q">Why is a class "not defined" for my size?</p>
+            <p>Because the standard leaves that cell empty, and the calculator does not invent a
+            value. Examples: t starts above 24 mm; v to zc and a to c stop at 500 mm; K above IT8
+            is given only up to 3 mm; IT01 and IT0 stop at 500 mm; a, b, A, B are not used up to
+            1 mm.</p>
+
+            <p class="mc-q">What changes above 500 mm?</p>
+            <p>&Delta; is no longer applied, a to c and v to zc are not defined, and the finest
+            grades IT01 and IT0 are not available. The coarser grades and the common letters run
+            up to 3150 mm.</p>
+
+            <p class="mc-q">Is there anything the calculator does differently from the printed standard?</p>
+            <p>One value. ISO 286-1:2010 prints &minus;25 &micro;m for the shaft deviation ef above
+            18 up to 30 mm, while the hole table prints EF = +28 &micro;m, and ef is by
+            construction close to the geometric mean of e and f, &radic;(40 &times; 20) = 28,3. In
+            every other range the two tables agree. The calculator uses &minus;28 and says so on
+            the results page. And M6 above 250 up to 315 mm uses the standard's own special case,
+            ES = &minus;9 &micro;m.</p>
+
+            <p class="mc-q">Which standard is this?</p>
+            <p>ISO 286-1:2010, <em>Geometrical product specifications (GPS) &mdash; ISO code
+            system for tolerances on linear sizes &mdash; Part 1: Basis of tolerances, deviations
+            and fits</em>, adopted in Europe as EN ISO 286-1. Its part 2 lists the same limit
+            deviations pre-calculated for the commonly used classes.</p>
+        </div>
+    </details>
+
+</section>

@@ -104,6 +104,14 @@
         <priority>0.8</priority>
     </url>
 
+    <!-- Tolerances -->
+    <url>
+        <loc>https://mekanika.org/limits-fits/</loc>
+        <lastmod>2026-11-17</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.9</priority>
+    </url>
+
     <!-- Section Properties -->
     <url>
         <loc>https://mekanika.org/moment-of-inertia/</loc>

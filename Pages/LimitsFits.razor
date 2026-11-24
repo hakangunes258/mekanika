@@ -1,0 +1,738 @@
+@page "/limits-fits"
+@inject AnalyticsService Analytics
+@inject SeoService Seo
+@inject ModuleMetadataService Metadata
+@inject IJSRuntime JSRuntime
+@using System.Globalization
+
+<PageTitle>Limits and Fits Calculator - Mekanika</PageTitle>
+
+<div class="page-header">
+    <h1>
+        <ModuleIcon Type="limits-fits" Size="large" Style="transparent" CustomStyle="margin-right: 12px;" />
+        Limits and Fits Calculator
+    </h1>
+    <p>Limit deviations and fits according to ISO 286-1:2010</p>
+</div>
+
+<SharedCalculationLoader Module="limits-fits" OnRestore="ApplyShareState" />
+
+@if (!showResults)
+{
+    <!-- INPUT FORM -->
+    <div class="form-grid">
+        <!-- Nominal size -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="diameter" Size="medium" Style="solid" />
+                <h2>Nominal Size</h2>
+            </div>
+
+            <div class="form-group">
+                <label>Nominal Size (D)</label>
+                <div class="input-group">
+                    <input type="number" step="0.001" min="0" max="3150" @bind="engine.NominalSize" placeholder="e.g. 36" />
+                    <span class="unit">mm</span>
+                </div>
+                <small class="field-note">Common to the hole and the shaft (ISO 286-1, 3.4.1). Covered: above 0 up to and including 3150 mm.</small>
+            </div>
+
+            @if (Iso286.MainRangeOf(engine.NominalSize) is { } main)
+            {
+                <div class="range-info">
+                    <div><span>Table 1 range</span><strong>@RangeText(main)</strong></div>
+                    @if (Iso286.SubRangeOf(engine.NominalSize) is { } sub && sub != main)
+                    {
+                        <div><span>Tables 2–5 range</span><strong>@RangeText(sub)</strong></div>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- Hole -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="interference-fit" Size="medium" Style="solid" />
+                <h2>Hole</h2>
+            </div>
+            <div class="class-picker">
+                <div class="form-group">
+                    <label>Deviation</label>
+                    <select @bind="holeId" @bind:after="SyncClasses">
+                        <option value="">— none —</option>
+                        @foreach (var id in Iso286.HoleIdentifiers)
+                        {
+                            <option value="@id">@id</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Grade (IT)</label>
+                    <select @bind="holeGrade" @bind:after="SyncClasses" disabled="@(holeId == "")">
+                        @foreach (var g in Iso286.Grades)
+                        {
+                            <option value="@g">@g</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            @Preview(engine.HoleClass, LimitsFitsEngine.FirstChoiceHoles, "10")
+        </div>
+
+        <!-- Shaft -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="geometry" Size="medium" Style="solid" />
+                <h2>Shaft</h2>
+            </div>
+            <div class="class-picker">
+                <div class="form-group">
+                    <label>Deviation</label>
+                    <select @bind="shaftId" @bind:after="SyncClasses">
+                        <option value="">— none —</option>
+                        @foreach (var id in Iso286.ShaftIdentifiers)
+                        {
+                            <option value="@id">@id</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Grade (IT)</label>
+                    <select @bind="shaftGrade" @bind:after="SyncClasses" disabled="@(shaftId == "")">
+                        @foreach (var g in Iso286.Grades)
+                        {
+                            <option value="@g">@g</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            @Preview(engine.ShaftClass, LimitsFitsEngine.FirstChoiceShafts, "11")
+        </div>
+
+        <!-- Preferable fits -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="tolerance" Size="medium" Style="solid" />
+                <h2>Preferable Fits</h2>
+            </div>
+            <div class="form-group">
+                <label>ISO 286-1 Figures 12 and 13</label>
+                <select @bind="selectedPreferable" @bind:after="ApplyPreferable">
+                    <option value="">Choose a fit…</option>
+                    <optgroup label="Hole-basis system (Figure 12)">
+                        @foreach (var f in LimitsFitsEngine.PreferableFits.Where(f => f.HoleBasis))
+                        {
+                            <option value="@f.Designation">@f.Designation@(f.FirstChoice ? "  ★ first choice" : "")</option>
+                        }
+                    </optgroup>
+                    <optgroup label="Shaft-basis system (Figure 13)">
+                        @foreach (var f in LimitsFitsEngine.PreferableFits.Where(f => !f.HoleBasis))
+                        {
+                            <option value="@f.Designation">@f.Designation@(f.FirstChoice ? "  ★ first choice" : "")</option>
+                        }
+                    </optgroup>
+                </select>
+            </div>
+            <small class="field-note">
+                “The hole-basis fit system should be chosen for general use” (5.3.3), and the first choice should be made
+                from the framed classes, marked ★ here. Choosing one sets the hole and the shaft above.
+            </small>
+        </div>
+    </div>
+
+    <ValidationAlert Messages="validationMessages" />
+
+    <div class="button-group">
+        <button class="btn btn-success btn-lg @(isCalculating ? "btn-calculating" : "")" @onclick="Calculate" disabled="@isCalculating">
+            @if (isCalculating)
+            {
+                <span class="spinner"></span>
+                <span>Calculating...</span>
+            }
+            else
+            {
+                <ModuleIcon Type="calculate" Size="button" Style="default" />
+                <span>Calculate</span>
+            }
+        </button>
+        <button class="btn btn-secondary" @onclick="ClearForm" disabled="@isCalculating">
+            <ModuleIcon Type="clear" Size="button" Style="default" />
+            Clear
+        </button>
+    </div>
+}
+else
+{
+    <!-- RESULTS -->
+    @* Scrolls to the top once, as the results replace the form. *@
+    <ScrollToResults />
+    <div class="button-group" style="margin-bottom: 24px;">
+        <button class="btn btn-secondary" @onclick="BackToInput">
+            <ModuleIcon Type="back" Size="button" Style="default" />
+            Back to Input
+        </button>
+        <button class="btn btn-secondary" @onclick="ClearForm">
+            <ModuleIcon Type="new" Size="button" Style="default" />
+            New Calculation
+        </button>
+        <button class="btn btn-info @(isSavingPdf ? "btn-saving" : "")" @onclick="SaveAsPdf" disabled="@isSavingPdf">
+            @if (isSavingPdf)
+            {
+                <span class="spinner"></span>
+                <span>Generating PDF...</span>
+            }
+            else
+            {
+                <ModuleIcon Type="pdf" Size="button" Style="default" />
+                <span>Save as PDF</span>
+            }
+        </button>
+        <ShareCalculation Module="limits-fits" State="@BuildShareState()" />
+        <SaveCalculation Module="limits-fits" State="@BuildShareState()" />
+    </div>
+
+    @if (openedFromSharedLink)
+    {
+        <div class="alert alert-info" style="margin-bottom: 24px;">
+            <ModuleIcon Type="info" Size="small" Style="default" />
+            <div>
+                <strong>Opened from a shared link.</strong>
+                The inputs below came from the link and were recalculated with the current engine.
+            </div>
+        </div>
+    }
+
+    <div id="results-content">
+        @if (engine.HasFit)
+        {
+            <!-- The fit -->
+            <div class="card">
+                <div class="card-header">
+                    <ModuleIcon Type="tolerance" Size="medium" Style="solid" />
+                    <h2>@($"Fit Ø{Nom(engine.NominalSize)} {engine.Hole!.Class}/{engine.Shaft!.Class}")</h2>
+                </div>
+                <table class="results-table">
+                    <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                    <tbody>
+                        <tr><td>Type of fit</td><td>–</td><td>@TypeName(engine.Type)</td><td>–</td></tr>
+                        <tr><td>Fit system</td><td>–</td><td>@engine.FitSystem</td><td>–</td></tr>
+                        @if (engine.MinimumClearance is { } cmin)
+                        {
+                            <tr class="highlight"><td>Minimum clearance</td><td>C<sub>min</sub></td><td>@Um(cmin)</td><td>µm</td></tr>
+                        }
+                        @if (engine.MaximumClearance is { } cmax)
+                        {
+                            <tr class="highlight"><td>Maximum clearance</td><td>C<sub>max</sub></td><td>@Um(cmax)</td><td>µm</td></tr>
+                        }
+                        @if (engine.MinimumInterference is { } imin)
+                        {
+                            <tr class="highlight"><td>Minimum interference</td><td>I<sub>min</sub></td><td>@Um(imin)</td><td>µm</td></tr>
+                        }
+                        @if (engine.MaximumInterference is { } imax)
+                        {
+                            <tr class="highlight"><td>Maximum interference</td><td>I<sub>max</sub></td><td>@Um(imax)</td><td>µm</td></tr>
+                        }
+                        <tr>
+                            <td>@(engine.MeanDifference >= 0 ? "Mean clearance" : "Mean interference")</td>
+                            <td>@(engine.MeanDifference >= 0 ? "C" : "I")<sub>m</sub></td>
+                            <td>@Um(Math.Abs(engine.MeanDifference))</td><td>µm</td>
+                        </tr>
+                        <tr><td>Span of the fit (T<sub>hole</sub> + T<sub>shaft</sub>)</td><td>T<sub>f</sub></td><td>@Um(engine.Span)</td><td>µm</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="alert @(engine.Type == FitType.Transition ? "alert-warning" : "alert-success")" style="margin-top: 16px;">
+                    <ModuleIcon Type="@(engine.Type == FitType.Transition ? "warning" : "check")" Size="small" Style="default" />
+                    <div>@FitVerdict()</div>
+                </div>
+
+                <div class="alert alert-info" style="margin-top: 12px;">
+                    <ModuleIcon Type="info" Size="small" Style="default" />
+                    <div>@PreferableText()</div>
+                </div>
+
+                @if (engine.Type != FitType.Clearance)
+                {
+                    <p class="cross-link">
+                        To check whether this interference transmits your torque, and what it does to the hub, take these limits to the
+                        <a href="interference-fit">Interference Fit calculator</a> (DIN 7190).
+                    </p>
+                }
+            </div>
+        }
+
+        <!-- Tolerance zones -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="limits-fits" Size="medium" Style="solid" />
+                <h2>Tolerance Intervals</h2>
+            </div>
+            @ZoneDiagram()
+            <p class="diagram-caption">
+                Drawn to scale about the zero line (the nominal size). Deviations in micrometres, as in ISO 286-1 Figures 2 to 4.
+            </p>
+        </div>
+
+        @if (engine.Hole is { } hole)
+        {
+            @PartTable("Hole", hole, LimitsFitsEngine.FirstChoiceHoles, "10")
+        }
+        @if (engine.Shaft is { } shaft)
+        {
+            @PartTable("Shaft", shaft, LimitsFitsEngine.FirstChoiceShafts, "11")
+        }
+
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="info" Size="medium" Style="solid" />
+                <h2>What These Numbers Are, and Are Not</h2>
+            </div>
+            <ul class="scope-list">
+                <li>Limit deviations are read from ISO 286-1:2010 Tables 1 to 5 with the rules of its clause 4.3, including the Δ values for K, M, N and P to ZC. ISO 286-2, which lists the common classes pre-calculated, was not used and has not been compared.</li>
+                <li>A fit here is a statement about sizes only. Form, orientation and location deviations, surface texture and operating temperature also decide how a fit behaves (5.3.2), and none of them is in these numbers.</li>
+                <li>ISO 286-1:2010 applies the independency principle (ISO 8015): a size tolerance does not limit form unless the envelope requirement Ⓔ is indicated. For a fit it usually should be — that is why the standard writes its example as 52 H7/g6 Ⓔ.</li>
+            </ul>
+        </div>
+    </div>
+}
+
+<style>
+    .field-note { display: block; color: #6c757d; font-size: 12px; margin-top: 4px; }
+
+    .range-info { display: grid; gap: 6px; margin-top: 8px; font-size: 13px; }
+    .range-info div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; background: #f8f9fa; border-radius: 6px; }
+    .range-info span { color: #6c757d; }
+
+    .class-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .preview { margin-top: 8px; padding: 10px 12px; border-radius: 6px; background: #f8f9fa; font-size: 13px; }
+    .preview.error { background: #ffebee; color: #8a1c1c; }
+    .preview .code { font-weight: 600; font-size: 15px; }
+    .preview .devs { font-family: 'Consolas', 'Courier New', monospace; margin-left: 8px; }
+    .preview .first { display: inline-block; margin-left: 8px; font-size: 11px; color: var(--accent-dark); }
+
+    .zone-diagram { width: 100%; height: auto; display: block; }
+    .diagram-caption { color: #6c757d; font-size: 12px; margin: 8px 0 0; }
+    .cross-link { margin: 12px 0 0; font-size: 13px; color: #495057; }
+    .scope-list { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6; color: #495057; }
+    .scope-list li + li { margin-top: 6px; }
+
+    .results-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .results-table th { background: #f8f9fa; padding: 12px 16px; text-align: left; font-weight: 600; color: #2c3e50; border-bottom: 2px solid #dee2e6; }
+    .results-table td { padding: 10px 16px; border-bottom: 1px solid #eee; }
+    .results-table tr:hover { background: #f8f9fa; }
+    .results-table tr.highlight { background: #e3f2fd; font-weight: 500; }
+
+    /* Column Alignment Styles */
+    .results-table th:nth-child(1) { width: 40%; }
+    .results-table th:nth-child(2) { width: 15%; text-align: center; }
+    .results-table th:nth-child(3) { width: 25%; text-align: right; }
+    .results-table th:nth-child(4) { width: 20%; text-align: center; }
+
+    .results-table td:nth-child(2) {
+        text-align: center;
+        font-family: 'Times New Roman', serif;
+        font-style: italic;
+        color: #666;
+    }
+
+    .results-table td:nth-child(3) {
+        text-align: right;
+        font-weight: 500;
+        font-family: 'Consolas', 'Courier New', monospace;
+    }
+
+    .results-table td:nth-child(4) {
+        text-align: center;
+        color: #666;
+    }
+
+    @@media (max-width: 480px) {
+        .class-picker { grid-template-columns: 1fr; }
+    }
+</style>
+
+<ModuleContent Module="limits-fits" />
+
+@code {
+    private LimitsFitsEngine engine = new();
+    /// <summary>Why Calculate refused, shown by <see cref="ValidationAlert"/>.</summary>
+    private List<string> validationMessages = new();
+    private ModuleInfo moduleInfo = new();
+    private bool showResults = false;
+    private bool isCalculating = false;
+    private bool isSavingPdf = false;
+    private bool openedFromSharedLink = false;
+
+    // The two selects per part. Their concatenation is what the engine reads.
+    private string holeId = "H", holeGrade = "7";
+    private string shaftId = "g", shaftGrade = "6";
+    private string selectedPreferable = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        SyncClasses();
+        moduleInfo = Metadata.GetModule("limits-fits");
+        await SetSeoMetadata();
+        await SetStructuredData();
+        await Analytics.TrackPageView("/limits-fits", moduleInfo.Name);
+    }
+
+    private async Task SetSeoMetadata()
+    {
+        var baseUrl = "https://mekanika.org";
+        await Seo.SetMetaTags(new SeoMetadata
+        {
+            Title = $"{moduleInfo.Name} - ISO 286 Free Online Tool | Mekanika",
+            Description = moduleInfo.Description,
+            Keywords = moduleInfo.Keywords,
+            CanonicalUrl = $"{baseUrl}{moduleInfo.Route}",
+            OgTitle = moduleInfo.Name,
+            OgDescription = moduleInfo.Description,
+            OgImage = $"{baseUrl}/brand/og.png",
+            OgUrl = $"{baseUrl}{moduleInfo.Route}",
+            TwitterCard = "summary",
+            TwitterTitle = moduleInfo.Name,
+            TwitterDescription = moduleInfo.Description,
+            TwitterImage = $"{baseUrl}/brand/og.png"
+        });
+    }
+
+    private async Task SetStructuredData()
+    {
+        await Seo.SetStructuredData(new
+        {
+            context = "https://schema.org",
+            type = "SoftwareApplication",
+            name = moduleInfo.Name,
+            description = moduleInfo.Description,
+            applicationCategory = "EngineeringApplication",
+            operatingSystem = "Web Browser",
+            browserRequirements = "Requires JavaScript, WebAssembly support",
+            offers = new { type = "Offer", price = "0", priceCurrency = "USD" },
+            author = new { type = "Organization", name = "Mekanika", url = "https://mekanika.org" },
+            featureList = new[]
+            {
+                "Every ISO 286 tolerance class, A to ZC and a to zc, IT01 to IT18, up to 3150 mm",
+                "Clearance, transition and interference fits with the span of the fit",
+                "Preferable fits of ISO 286-1 Figures 12 and 13",
+                "PDF export",
+                "No registration required",
+                "Privacy-focused (client-side calculation)"
+            }
+        });
+    }
+
+    /// <summary>Pushes the four selects into the engine's two class codes.</summary>
+    private void SyncClasses()
+    {
+        engine.HoleClass = holeId == "" ? "" : holeId + holeGrade;
+        engine.ShaftClass = shaftId == "" ? "" : shaftId + shaftGrade;
+        var current = $"{engine.HoleClass}/{engine.ShaftClass}";
+        if (selectedPreferable != current) selectedPreferable = "";
+    }
+
+    private void ApplyPreferable()
+    {
+        var fit = LimitsFitsEngine.PreferableFits.FirstOrDefault(f => f.Designation == selectedPreferable);
+        if (fit is null) return;
+        SetFromCode(fit.Hole, isHole: true);
+        SetFromCode(fit.Shaft, isHole: false);
+        engine.HoleClass = fit.Hole;
+        engine.ShaftClass = fit.Shaft;
+    }
+
+    /// <summary>Splits a class code back into the two selects; unknown codes clear that part.</summary>
+    private void SetFromCode(string code, bool isHole)
+    {
+        if (Iso286.TryParse(code, out var c) && c.IsHole == isHole)
+        {
+            if (isHole) { holeId = c.Identifier; holeGrade = c.Grade; }
+            else { shaftId = c.Identifier; shaftGrade = c.Grade; }
+        }
+        else if (isHole) holeId = "";
+        else shaftId = "";
+    }
+
+    private async Task Calculate()
+    {
+        isCalculating = true;
+        StateHasChanged();
+        await Task.Delay(250);
+        try
+        {
+            validationMessages.Clear();
+            SyncClasses();
+
+            if (!(engine.NominalSize > 0) || engine.NominalSize > Iso286.MaxNominalSize)
+                validationMessages.Add("Nominal size (D) must be above 0 and at most 3150 mm — the range ISO 286-1 covers.");
+            if (engine.HoleClass == "" && engine.ShaftClass == "")
+                validationMessages.Add("Choose a hole class, a shaft class, or both.");
+
+            if (validationMessages.Count == 0)
+            {
+                engine.Calculate();
+                validationMessages.AddRange(engine.Errors);
+            }
+
+            if (validationMessages.Count > 0)
+            {
+                // Back to the form, where the alert is. A shared link opened while results are
+                // on screen would otherwise leave the PREVIOUS results showing under the new
+                // link's banner.
+                showResults = false;
+                await Analytics.TrackCalculationError("limits-fits", "validation_failed", string.Join("; ", validationMessages));
+                return;
+            }
+
+            showResults = true;
+            await Analytics.TrackCalculationCompleted("limits-fits", new Dictionary<string, object>
+            {
+                { "nominal_size", engine.NominalSize },
+                { "hole", engine.HoleClass },
+                { "shaft", engine.ShaftClass },
+                { "fit_type", engine.HasFit ? engine.Type.ToString() : "none" }
+            });
+        }
+        catch (Exception ex)
+        {
+            await Analytics.TrackCalculationError("limits-fits", "calculation_failed", ex.Message);
+            throw;
+        }
+        finally
+        {
+            isCalculating = false;
+        }
+    }
+
+    // ============ RESULTS: formatting and fragments ============
+
+    private static string RangeText((double Above, double UpTo) r)
+        => r.Above == 0 ? $"up to {r.UpTo:0} mm" : $"above {r.Above:0} up to {r.UpTo:0} mm";
+
+    /// <summary>A deviation with its sign, the way drawings write it: +25, −9, 0, +10.5.</summary>
+    private static string Dev(double um)
+        => um > 0 ? "+" + um.ToString("0.#", CultureInfo.InvariantCulture)
+         : um < 0 ? "−" + (-um).ToString("0.#", CultureInfo.InvariantCulture)
+         : "0";
+
+    /// <summary>A nominal size as a drawing writes it: 36, 20.5, 0.8.</summary>
+    private static string Nom(double mm) => mm.ToString("0.###", CultureInfo.InvariantCulture);
+
+    private static string Um(double um) => um.ToString("0.#", CultureInfo.InvariantCulture);
+
+    /// <summary>Millimetres to whole micrometres, or to half micrometres when a js class needs it.</summary>
+    private static string Mm(double mm)
+    {
+        double um = Math.Round(mm * 1000, 1);
+        return um == Math.Round(um)
+            ? mm.ToString("0.000", CultureInfo.InvariantCulture)
+            : mm.ToString("0.0000", CultureInfo.InvariantCulture);
+    }
+
+    private static string TypeName(FitType t) => t switch
+    {
+        FitType.Clearance => "Clearance fit",
+        FitType.Interference => "Interference fit",
+        _ => "Transition fit"
+    };
+
+    private string FitVerdict()
+    {
+        double mm(double um) => um / 1000.0;
+        return engine.Type switch
+        {
+            FitType.Clearance =>
+                $"Clearance fit: every hole and shaft made to these limits assemble with clearance, " +
+                $"between {mm(engine.LowerDifference):0.000} and {mm(engine.UpperDifference):0.000} mm.",
+            FitType.Interference =>
+                $"Interference fit: every pair has interference, between {mm(-engine.UpperDifference):0.000} and " +
+                $"{mm(-engine.LowerDifference):0.000} mm. Assembly needs force or a temperature difference.",
+            _ =>
+                $"Transition fit: depending on the actual sizes the pair has a clearance of up to {mm(engine.UpperDifference):0.000} mm " +
+                $"or an interference of up to {mm(-engine.LowerDifference):0.000} mm. Use it for location, not for transmitting load by friction."
+        };
+    }
+
+    private string PreferableText()
+    {
+        var f = engine.Preferable;
+        string figure = f is null ? "" : f.HoleBasis ? "Figure 12, hole-basis system" : "Figure 13, shaft-basis system";
+        if (f is { FirstChoice: true })
+            return $"{f.Designation} is a first-choice fit of ISO 286-1 ({figure}).";
+        if (f is not null)
+            return $"{f.Designation} is one of the preferable fits of ISO 286-1 ({figure}), though not a framed first choice.";
+        return $"{engine.Hole!.Class}/{engine.Shaft!.Class} is not among the preferable fits of ISO 286-1 Figures 12 and 13. " +
+               "That is allowed, but a preferable fit avoids an unnecessary variety of tools and gauges (4.4, 5.3.4) — worth checking whether one would do.";
+    }
+
+    private RenderFragment PartTable(string part, Iso286.Limits l, HashSet<string> firstChoice, string figure) => __builder =>
+    {
+        bool hole = part == "Hole";
+        string up = hole ? "ES" : "es", lo = hole ? "EI" : "ei";
+        var main = Iso286.MainRangeOf(l.NominalSize)!.Value;
+        var sub = Iso286.SubRangeOf(l.NominalSize)!.Value;
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="@(hole ? "interference-fit" : "geometry")" Size="medium" Style="solid" />
+                <h2>@($"{part} Ø{Nom(l.NominalSize)} {l.Class}")</h2>
+            </div>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr><td>Tolerance class</td><td>–</td><td>@l.Class@(firstChoice.Contains(l.Class.Code) ? " ★" : "")</td><td>–</td></tr>
+                    <tr><td>Size range, Table 1</td><td>–</td><td>@RangeText(main)</td><td>–</td></tr>
+                    @if (sub != main)
+                    {
+                        <tr><td>Size range, Table @(hole ? "2/3" : "4/5")</td><td>–</td><td>@RangeText(sub)</td><td>–</td></tr>
+                    }
+                    <tr><td>Standard tolerance</td><td>@($"IT{l.Class.Grade}")</td><td>@Um(l.StandardTolerance)</td><td>µm</td></tr>
+                    @if (l.FundamentalDeviation is { } fd)
+                    {
+                        if (l.Delta != 0)
+                        {
+                            @* Written the way 4.3.2.5 writes it: ES = -2 + delta = -2 + 8 = +6 *@
+                            <tr><td>Value printed in Table @(hole ? "2/3" : "4/5")</td><td>–</td><td>@Dev(fd - l.Delta)</td><td>µm</td></tr>
+                            <tr><td>Δ for IT@(l.Class.Grade), Table 3</td><td>Δ</td><td>@Dev(l.Delta)</td><td>µm</td></tr>
+                        }
+                        <tr><td>Fundamental deviation (@(l.FundamentalIsUpper ? "upper" : "lower"))</td><td>@(l.FundamentalIsUpper ? up : lo)</td><td>@Dev(fd)</td><td>µm</td></tr>
+                    }
+                    else
+                    {
+                        <tr><td>Fundamental deviation</td><td>–</td><td>none (symmetric)</td><td>–</td></tr>
+                    }
+                    <tr class="highlight"><td>Upper limit deviation</td><td>@up</td><td>@Dev(l.Upper)</td><td>µm</td></tr>
+                    <tr class="highlight"><td>Lower limit deviation</td><td>@lo</td><td>@Dev(l.Lower)</td><td>µm</td></tr>
+                    <tr><td>Upper limit of size</td><td>–</td><td>@Mm(l.UpperSize)</td><td>mm</td></tr>
+                    <tr><td>Lower limit of size</td><td>–</td><td>@Mm(l.LowerSize)</td><td>mm</td></tr>
+                    <tr><td>Mid-tolerance size</td><td>–</td><td>@Mm(l.MidSize)</td><td>mm</td></tr>
+                </tbody>
+            </table>
+            @if (firstChoice.Contains(l.Class.Code))
+            {
+                <p class="cross-link">★ A first-choice @(hole ? "hole" : "shaft") class, framed in ISO 286-1 Figure @figure.</p>
+            }
+            @if (l.Note is { } note)
+            {
+                <div class="alert alert-info" style="margin-top: 12px;">
+                    <ModuleIcon Type="info" Size="small" Style="default" />
+                    <div>@note</div>
+                </div>
+            }
+        </div>
+    };
+
+    /// <summary>
+    /// The tolerance intervals to scale about the zero line. Drawn from the engine's own
+    /// numbers, so the picture cannot disagree with the tables under it.
+    /// </summary>
+    private RenderFragment ZoneDiagram() => __builder =>
+    {
+        var parts = new List<(string Label, Iso286.Limits L, string Fill, string Stroke)>();
+        if (engine.Hole is { } h) parts.Add(("Hole " + h.Class, h, "rgba(0,119,190,0.18)", "#0077be"));
+        if (engine.Shaft is { } s) parts.Add(("Shaft " + s.Class, s, "rgba(43,53,80,0.16)", "#2b3550"));
+
+        double top = Math.Max(0, parts.Max(p => p.L.Upper));
+        double bottom = Math.Min(0, parts.Min(p => p.L.Lower));
+        double span = Math.Max(top - bottom, 1);
+        const double W = 640, H = 300, padTop = 30, padBottom = 30, x0 = 150, zoneW = 120, gap = 70;
+        double scale = (H - padTop - padBottom) / span;
+        double Y(double um) => padTop + (top - um) * scale;
+        string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+        <svg class="zone-diagram" viewBox="0 0 @F(W) @F(H)" role="img" aria-label="Tolerance intervals about the zero line">
+            <line x1="40" x2="@F(W - 20)" y1="@F(Y(0))" y2="@F(Y(0))" stroke="#495057" stroke-width="1.5" />
+            <text x="40" y="@F(Y(0) - 6)" font-size="12" fill="#495057">@($"0  (Ø{Nom(engine.NominalSize)})")</text>
+            @for (int i = 0; i < parts.Count; i++)
+            {
+                var p = parts[i];
+                double x = x0 + i * (zoneW + gap);
+                double yTop = Y(p.L.Upper), yBot = Y(p.L.Lower);
+                <g>
+                    <rect x="@F(x)" y="@F(yTop)" width="@F(zoneW)" height="@F(Math.Max(yBot - yTop, 1))" fill="@p.Fill" stroke="@p.Stroke" stroke-width="1.5" />
+                    <text x="@F(x + zoneW / 2)" y="@F(yTop - 8 >= 14 ? yTop - 8 : yBot + 18)" font-size="13" font-weight="600" text-anchor="middle" fill="@p.Stroke">@p.Label</text>
+                    <text x="@F(x + zoneW + 8)" y="@F(yTop + 4)" font-size="12" fill="#2c3e50" font-family="Consolas, monospace">@Dev(p.L.Upper)</text>
+                    <text x="@F(x + zoneW + 8)" y="@F(yBot + 4)" font-size="12" fill="#2c3e50" font-family="Consolas, monospace">@Dev(p.L.Lower)</text>
+                </g>
+            }
+            <text x="@F(W - 20)" y="@F(H - 8)" font-size="11" text-anchor="end" fill="#6c757d">µm</text>
+        </svg>
+    };
+
+    /// <summary>
+    /// What the chosen class resolves to, shown under its selects while the form is open,
+    /// so an undefined class is visible before Calculate rather than after it.
+    /// </summary>
+    private RenderFragment Preview(string code, HashSet<string> firstChoice, string figure) => __builder =>
+    {
+        if (string.IsNullOrEmpty(code)) return;
+        if (Iso286.TryResolve(code, engine.NominalSize, out var l, out var error))
+        {
+            <div class="preview">
+                <span class="code">@l.Class</span>
+                <span class="devs">@Dev(l.Upper) / @Dev(l.Lower) µm</span>
+                @if (firstChoice.Contains(l.Class.Code))
+                {
+                    <span class="first" title="Framed in ISO 286-1 Figure @figure">★ first choice</span>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="preview error">@error</div>
+        }
+    };
+
+    // ============ SHARE / RESTORE ============
+
+    /// <summary>Inputs only, as class codes - "H7", not select indices - so a new option cannot repoint a link.</summary>
+    private CalculationState BuildShareState() => new CalculationState("limits-fits")
+        .Set("d", engine.NominalSize)
+        .Set("h", engine.HoleClass)
+        .Set("s", engine.ShaftClass);
+
+    private async Task ApplyShareState(CalculationState state)
+    {
+        engine.NominalSize = state.GetDouble("d", engine.NominalSize);
+        SetFromCode(state.GetString("h", engine.HoleClass), isHole: true);
+        SetFromCode(state.GetString("s", engine.ShaftClass), isHole: false);
+        SyncClasses();
+        openedFromSharedLink = true;
+        await Calculate();
+    }
+
+    private void BackToInput() => showResults = false;
+
+    private void ClearForm()
+    {
+        engine = new LimitsFitsEngine();
+        holeId = "H"; holeGrade = "7";
+        shaftId = "g"; shaftGrade = "6";
+        selectedPreferable = "";
+        SyncClasses();
+        validationMessages.Clear();
+        showResults = false;
+        openedFromSharedLink = false;
+    }
+
+    private async Task SaveAsPdf()
+    {
+        isSavingPdf = true;
+        StateHasChanged();
+        try
+        {
+            var fileName = $"LimitsFits-Report-{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+            await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", fileName);
+            await Analytics.TrackPdfDownload("limits-fits", fileName);
+        }
+        catch (Exception ex)
+        {
+            await Analytics.TrackCalculationError("limits-fits", "pdf_generation_failed", ex.Message);
+            await JSRuntime.InvokeVoidAsync("console.error", $"PDF generation error: {ex.Message}");
+        }
+        finally
+        {
+            isSavingPdf = false;
+        }
+    }
+}
