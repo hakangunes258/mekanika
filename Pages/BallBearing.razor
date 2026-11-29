@@ -30,8 +30,8 @@
 
             <!-- Bearing Type Selector -->
             <div class="form-group">
-                <label>Bearing Type</label>
-                <select @bind="selectedBearingType" @bind:after="OnBearingTypeChanged">
+                <label for="bearing-type">Bearing Type</label>
+                <select id="bearing-type" @bind="selectedBearingType" @bind:after="OnBearingTypeChanged">
                     <option value="DeepGroove">Deep Groove Ball Bearing (6xxx series)</option>
                     <option value="AngularContact">Angular Contact Ball Bearing (7xxx series)</option>
                 </select>
@@ -40,11 +40,11 @@
             @if (selectedBearingType == "AngularContact")
             {
                 <div class="form-group">
-                    <label>
+                    <label for="contact-angle-filter">
                         Contact Angle Filter
                         <button type="button" class="info-btn" @onclick="ToggleInfoModal" @onclick:stopPropagation="true"><ModuleIcon Type="info" Size="button" Style="default" /></button>
                     </label>
-                    <select @bind="selectedContactAngle" @bind:after="FilterBearings">
+                    <select id="contact-angle-filter" @bind="selectedContactAngle" @bind:after="FilterBearings">
                         <option value="0">All Contact Angles</option>
                         <option value="15">15° (High Speed - C suffix)</option>
                         <option value="30">30° (Standard - A suffix)</option>
@@ -54,8 +54,8 @@
             }
 
             <div class="form-group">
-                <label>Select Bearing</label>
-                <select @bind="selectedBearingIndex" @bind:after="OnBearingSelected">
+                <label for="select-bearing">Select Bearing</label>
+                <select id="select-bearing" @bind="selectedBearingIndex" @bind:after="OnBearingSelected">
                     <option value="-1">-- Select bearing --</option>
                     @if (selectedBearingType == "DeepGroove")
                     {
@@ -77,17 +77,17 @@
             </div>
 
             <div class="form-group">
-                <label>Dynamic Load Rating (C)</label>
+                <label for="dynamic-load-rating-c">Dynamic Load Rating (C)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="dynamicRating" />
+                    <input id="dynamic-load-rating-c" type="number" step="0.1" @bind="dynamicRating" />
                     <span class="unit">kN</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Static Load Rating (C₀)</label>
+                <label for="static-load-rating-c">Static Load Rating (C₀)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="staticRating" />
+                    <input id="static-load-rating-c" type="number" step="0.1" @bind="staticRating" />
                     <span class="unit">kN</span>
                 </div>
             </div>
@@ -95,9 +95,9 @@
             @if (selectedBearingType == "DeepGroove")
             {
                 <div class="form-group">
-                    <label>Calculation Factor (f₀)</label>
+                    <label for="calculation-factor-f">Calculation Factor (f₀)</label>
                     <div class="input-group">
-                        <input type="number" step="0.1" @bind="f0Factor" />
+                        <input id="calculation-factor-f" type="number" step="0.1" @bind="f0Factor" />
                         <span class="unit">ISO 76</span>
                     </div>
                 </div>
@@ -112,18 +112,18 @@
             </div>
 
             <div class="form-group">
-                <label>Radial Load (Fr)</label>
+                <label for="radial-load-fr">Radial Load (Fr)</label>
                 <div class="input-group">
-                    <input type="number" step="1" @bind="radialLoad" placeholder="e.g. 2500" />
+                    <input id="radial-load-fr" type="number" step="1" @bind="radialLoad" placeholder="e.g. 2500" />
                     <span class="unit">N</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">0 is allowed — pure thrust is a valid load case</small>
             </div>
 
             <div class="form-group">
-                <label>Axial Load (Fa)</label>
+                <label for="axial-load-fa">Axial Load (Fa)</label>
                 <div class="input-group">
-                    <input type="number" step="1" @bind="axialLoad" placeholder="e.g. 500" />
+                    <input id="axial-load-fa" type="number" step="1" @bind="axialLoad" placeholder="e.g. 500" />
                     <span class="unit">N</span>
                 </div>
                 @if (selectedBearingType == "AngularContact")
@@ -135,12 +135,12 @@
             @if (selectedBearingType == "AngularContact")
             {
                 <div class="form-group">
-                    <label>Arrangement</label>
+                    <label for="arrangement">Arrangement</label>
                     @* String-backed, not bool-backed: @bind on a select goes through
                        the value attribute and the renderer drops that attribute when
                        handed a bool false, so a bool-bound select cannot tell its two
                        options apart. Same reason ToleranceSource is a string. *@
-                    <select @bind="selectedArrangement">
+                    <select id="arrangement" @bind="selectedArrangement">
                         <option value="single">Single bearing</option>
                         <option value="paired">Matched pair (DB/DF) or double row</option>
                     </select>
@@ -151,9 +151,9 @@
             }
 
             <div class="form-group">
-                <label>Rotational Speed (n)</label>
+                <label for="rotational-speed-n">Rotational Speed (n)</label>
                 <div class="input-group">
-                    <input type="number" step="1" @bind="speed" placeholder="e.g. 1500" />
+                    <input id="rotational-speed-n" type="number" step="1" @bind="speed" placeholder="e.g. 1500" />
                     <span class="unit">rpm</span>
                 </div>
             </div>
@@ -167,8 +167,8 @@
             </div>
 
             <div class="form-group">
-                <label>Machine Factor (fw)</label>
-                <select @bind="selectedMachineFactor">
+                <label for="machine-factor-fw">Machine Factor (fw)</label>
+                <select id="machine-factor-fw" @bind="selectedMachineFactor">
                     @foreach (var mf in BearingService.MachineFactors)
                     {
                         <option value="@mf.Value">@mf.Factor - @mf.Description</option>
@@ -177,8 +177,8 @@
             </div>
 
             <div class="form-group">
-                <label>Reliability</label>
-                <select @bind="selectedReliability">
+                <label for="reliability">Reliability</label>
+                <select id="reliability" @bind="selectedReliability">
                     @foreach (var rf in BearingService.ReliabilityFactors)
                     {
                         <option value="@rf.Key">@(rf.Key)% (a₁ = @(rf.Value))</option>
@@ -655,11 +655,24 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        // The catalogue list is built BEFORE the first await, and without touching the
+        // selection. It used to be a FilterBearings() call at the END of this method,
+        // and that is a race with the shared-link restore: the first await yields, the
+        // component renders, SharedCalculationLoader restores the link on that first
+        // render, and then this continuation ran and cleared the selection again.
+        //
+        // An angular-contact link was unusable - the recipient got "Select an angular
+        // contact bearing" and no result at all. A deep-groove link still calculated,
+        // because C, C0 and f0 are their own fields, but lost the designation and with
+        // it the limiting speed: the report read "not known" and "No speed check
+        // performed" for a link written from a 6205. It is timing-sensitive, so it
+        // reproduced on some loads and not others.
+        RefreshFilteredBearings();
+
         moduleInfo = Metadata.GetModule("ball-bearing");
         await SetSeoMetadata();
         await SetStructuredData();
         await Analytics.TrackPageView("/ball-bearing", moduleInfo.Name);
-        FilterBearings();
     }
 
     private void OnBearingTypeChanged()
@@ -675,13 +688,31 @@ else
         FilterBearings();
     }
 
+    /// <summary>
+    /// Rebuilds the catalogue list for the current type and contact-angle filter, and
+    /// clears the selection with it - a bearing the filter just removed must not stay
+    /// selected. This is what the type select, the contact-angle select and Clear want.
+    ///
+    /// Initialization wants only the first half, which is why the two are separate:
+    /// one call that both refreshed the list and wiped the selection, made after an
+    /// await, is what broke every shared link on this page.
+    /// </summary>
     private void FilterBearings()
+    {
+        ClearBearingSelection();
+        RefreshFilteredBearings();
+    }
+
+    private void ClearBearingSelection()
     {
         selectedBearingIndex = -1;
         selectedDGBBearing = null;
         selectedAngularBearing = null;
         selectedBearingName = "";
+    }
 
+    private void RefreshFilteredBearings()
+    {
         if (selectedBearingType == "AngularContact")
         {
             filteredAngularBearings = selectedContactAngle == 0
@@ -740,6 +771,10 @@ else
 
             if (validationMessages.Count > 0)
             {
+                // Back to the form, where the messages are. A shared link is a fragment-only
+                // navigation, so a link that fails validation while results are on screen would
+                // otherwise leave the PREVIOUS link's results standing under the new banner.
+                showResults = false;
                 await Analytics.TrackCalculationError("ball-bearing", "validation_failed", string.Join("; ", validationMessages));
                 return;
             }
@@ -762,6 +797,10 @@ else
                 if (f0Factor <= 0)
                 {
                     validationMessages.Add("Calculation factor f₀ is required for a deep groove bearing (from the catalogue).");
+                    // Back to the form, where the messages are. A shared link is a fragment-only
+                    // navigation, so a link that fails validation while results are on screen would
+                    // otherwise leave the PREVIOUS link's results standing under the new banner.
+                    showResults = false;
                     await Analytics.TrackCalculationError("ball-bearing", "validation_failed", "f0 factor required for deep groove bearing");
                     return;
                 }
@@ -777,6 +816,10 @@ else
                 if (selectedAngularBearing == null)
                 {
                     validationMessages.Add("Select an angular contact bearing — its e, X and Y factors come from the catalogue and cannot be entered by hand.");
+                    // Back to the form, where the messages are. A shared link is a fragment-only
+                    // navigation, so a link that fails validation while results are on screen would
+                    // otherwise leave the PREVIOUS link's results standing under the new banner.
+                    showResults = false;
                     await Analytics.TrackCalculationError("ball-bearing", "validation_failed", "Angular contact bearing not selected");
                     return;
                 }

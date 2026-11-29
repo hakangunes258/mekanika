@@ -26,9 +26,9 @@
             </div>
 
             <div class="form-group">
-                <label>Shaft Diameter (d)</label>
+                <label for="shaft-diameter-d">Shaft Diameter (d)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.ShaftDiameter" @bind:after="OnShaftDiameterChanged" placeholder="e.g. 30" />
+                    <input id="shaft-diameter-d" type="number" step="0.1" @bind="engine.ShaftDiameter" @bind:after="OnShaftDiameterChanged" placeholder="e.g. 30" />
                     <span class="unit">mm</span>
                 </div>
             </div>
@@ -47,25 +47,25 @@
             }
 
             <div class="form-group">
-                <label>Clamp Outer Diameter (Da)</label>
+                <label for="clamp-outer-diameter-da">Clamp Outer Diameter (Da)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.ClampOuterDiameter" placeholder="e.g. 50" />
+                    <input id="clamp-outer-diameter-da" type="number" step="0.1" @bind="engine.ClampOuterDiameter" placeholder="e.g. 50" />
                     <span class="unit">mm</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Clamp Length (L)</label>
+                <label for="clamp-length-l">Clamp Length (L)</label>
                 <div class="input-group">
-                    <input type="number" step="1" @bind="engine.ClampLength" placeholder="e.g. 30" />
+                    <input id="clamp-length-l" type="number" step="1" @bind="engine.ClampLength" placeholder="e.g. 30" />
                     <span class="unit">mm</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Slit Width (b)</label>
+                <label for="slit-width-b">Slit Width (b)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.SlitWidth" placeholder="e.g. 5" />
+                    <input id="slit-width-b" type="number" step="0.1" @bind="engine.SlitWidth" placeholder="e.g. 5" />
                     <span class="unit">mm</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">Gap width of the clamping slit</small>
@@ -80,8 +80,8 @@
             </div>
 
             <div class="form-group">
-                <label>Bolt Diameter (M)</label>
-                <select @bind="selectedBoltSize" @bind:after="OnBoltSizeChanged">
+                <label for="bolt-diameter-m">Bolt Diameter (M)</label>
+                <select id="bolt-diameter-m" @bind="selectedBoltSize" @bind:after="OnBoltSizeChanged">
                     <option value="4">M4</option>
                     <option value="5">M5</option>
                     <option value="6">M6</option>
@@ -96,8 +96,8 @@
             </div>
 
             <div class="form-group">
-                <label>Number of Bolts</label>
-                <select @bind="engine.NumberOfBolts">
+                <label for="number-of-bolts">Number of Bolts</label>
+                <select id="number-of-bolts" @bind="engine.NumberOfBolts">
                     <option value="1">1 Bolt</option>
                     <option value="2">2 Bolts</option>
                     <option value="3">3 Bolts</option>
@@ -106,9 +106,9 @@
             </div>
 
             <div class="form-group">
-                <label>Tightening Torque (MA)</label>
+                <label for="tightening-torque-ma">Tightening Torque (MA)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.BoltTighteningTorque" placeholder="e.g. 15" />
+                    <input id="tightening-torque-ma" type="number" step="0.1" @bind="engine.BoltTighteningTorque" placeholder="e.g. 15" />
                     <span class="unit">Nm</span>
                 </div>
                 @if (recommendedTorque > 0)
@@ -118,8 +118,8 @@
             </div>
 
             <div class="form-group">
-                <label>Bolt Class</label>
-                <select @bind="selectedBoltClass" @bind:after="OnBoltClassChanged">
+                <label for="bolt-class">Bolt Class</label>
+                <select id="bolt-class" @bind="selectedBoltClass" @bind:after="OnBoltClassChanged">
                     <option value="8.8">8.8 (Rp0.2 = 640 MPa)</option>
                     <option value="10.9">10.9 (Rp0.2 = 900 MPa)</option>
                     <option value="12.9">12.9 (Rp0.2 = 1080 MPa)</option>
@@ -135,24 +135,24 @@
             </div>
 
             <div class="form-group">
-                <label>Applied Torque (T)</label>
+                <label for="applied-torque-t">Applied Torque (T)</label>
                 <div class="input-group">
-                    <input type="number" step="1" @bind="engine.AppliedTorque" placeholder="e.g. 100" />
+                    <input id="applied-torque-t" type="number" step="1" @bind="engine.AppliedTorque" placeholder="e.g. 100" />
                     <span class="unit">Nm</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Applied Axial Force (Fa)</label>
+                <label for="applied-axial-force-fa">Applied Axial Force (Fa)</label>
                 <div class="input-group">
-                    <input type="number" step="10" @bind="engine.AppliedAxialForce" placeholder="e.g. 500" />
+                    <input id="applied-axial-force-fa" type="number" step="10" @bind="engine.AppliedAxialForce" placeholder="e.g. 500" />
                     <span class="unit">N</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Load Factor (φ)</label>
-                <select @bind="selectedLoadFactor" @bind:after="OnLoadFactorChanged">
+                <label for="load-factor">Load Factor (φ)</label>
+                <select id="load-factor" @bind="selectedLoadFactor" @bind:after="OnLoadFactorChanged">
                     <option value="1.0">1.0 - Static</option>
                     <option value="1.25">1.25 - Moderate shock</option>
                     <option value="1.5">1.5 - Heavy shock</option>
@@ -170,8 +170,8 @@
             </div>
 
             <div class="form-group">
-                <label>Friction Coefficient (Shaft-Hub)</label>
-                <select @bind="selectedFriction" @bind:after="OnFrictionChanged">
+                <label for="friction-coefficient-shaft-hub">Friction Coefficient (Shaft-Hub)</label>
+                <select id="friction-coefficient-shaft-hub" @bind="selectedFriction" @bind:after="OnFrictionChanged">
                     <option value="0.10">0.10 - Lubricated steel</option>
                     <option value="0.12">0.12 - Oiled steel</option>
                     <option value="0.15">0.15 - Dry steel (Recommended)</option>
@@ -181,8 +181,8 @@
             </div>
 
             <div class="form-group">
-                <label>Shaft Material</label>
-                <select @bind="selectedShaftMaterialIndex">
+                <label for="shaft-material">Shaft Material</label>
+                <select id="shaft-material" @bind="selectedShaftMaterialIndex">
                     @for (int i = 0; i < materials.Count; i++)
                     {
                         <option value="@i">@materials[i].ToString()</option>
@@ -197,8 +197,8 @@
             </div>
 
             <div class="form-group">
-                <label>Hub/Clamp Material</label>
-                <select @bind="selectedHubMaterialIndex">
+                <label for="hub-clamp-material">Hub/Clamp Material</label>
+                <select id="hub-clamp-material" @bind="selectedHubMaterialIndex">
                     @for (int i = 0; i < materials.Count; i++)
                     {
                         <option value="@i">@materials[i].ToString()</option>
@@ -761,6 +761,10 @@ else
 
             if (validationMessages.Count > 0)
             {
+                // Back to the form, where the messages are. A shared link is a fragment-only
+                // navigation, so a link that fails validation while results are on screen would
+                // otherwise leave the PREVIOUS link's results standing under the new banner.
+                showResults = false;
                 await Analytics.TrackCalculationError("clamp-connection", "validation_error", string.Join("; ", validationMessages));
                 return;
             }

@@ -888,8 +888,12 @@ When updating other modules to match the keyway format:
   is normally only reachable from the form, but `ApplyShareState` calls it too, and a shared
   link opened while results are on screen is a fragment-only navigation: the page is not
   rebuilt. If the new link fails validation, the PREVIOUS link's results stay up under the
-  new "Opened from a shared link" banner. Found and fixed on limits-fits (Nov 2026); **the
-  other thirteen calculators still have it** — they all `return` without resetting.
+  new "Opened from a shared link" banner. Found and fixed on limits-fits (Nov 2026), and
+  **closed across all fourteen in Nov 2026** — 15 refusal points, because ball-bearing has
+  three and moment-of-inertia guards on `!engine.ValidateInputs()` rather than on a message
+  list. Every one carries the same comment. The "Opened from a shared link" banner renders
+  *inside* the results branch on every page, so resetting `showResults` takes it off screen
+  too and no separate flag is needed; adding a new calculator means adding the line.
 
 ### **Result-table column rules are duplicated in thirteen pages — keep them identical**
 
@@ -1469,7 +1473,7 @@ without deciding first what it is *for* that `single-bolt` is not.
 
 A full-screen viewer that shows the geometry of a completed calculation, driven
 by the user's own inputs. Live on: **interference-fit**, **taper-fit**,
-**key-connection**, **compression-spring**, **gear-pair**.
+**key-connection**, **compression-spring**, **gear-pair**, **disc-spring**.
 
 **`mekanika3d.inspect(moduleKey, params)`** builds a module's geometry without opening the
 overlay and returns each layer's bounding box in millimetres. This is how a new builder gets
@@ -1579,20 +1583,69 @@ draw outlines nor act as snap targets.
 - **Verify a new builder numerically**, since the geometry cannot be eyeballed from
   a terminal: run `mekanika3d.inspect`, check layer bounding boxes against the inputs,
   and confirm every layer of a cutaway leaves the *same* quadrant empty.
+- **A bounding box cannot tell you the cutaway quadrant is empty**, and reading it that way
+  is how you convince yourself a sector is a full revolution. The sweep *ends* on the two
+  axes that bound the missing quadrant, so a correct cutaway still reports `max y = +r` and
+  `max z = +r`. Walk the vertices and count the ones with `y > ε` **and** `z > ε` — that
+  number has to be 0, for every layer and every state. The disc-spring column was checked
+  this way (2984 vertices × 3 states, 0 hits).
 - **`num(v, dflt)` rejects anything ≤ 0 and substitutes the default.** That is right for a
   diameter and wrong for every signed input — a profile shift of −0.2 would silently become
-  0 and draw a different gear. The gear builder carries a local `snum` for x and β; any new
-  builder taking signed values needs the same.
+  0 and draw a different gear. It is equally wrong for a value whose **zero is meaningful**:
+  the disc spring's deflection s = 0 *is* the free state, and `num` would have replaced it
+  with the working deflection. The gear builder carries a local `snum` for x and β and the
+  disc-spring builder carries one for h₀ and s; any new builder taking a signed or
+  legitimately-zero value needs the same.
+- **`camera.radius` is a FLOOR, and a generous one wins.** `fitCamera()` takes the larger of
+  it and the radius that actually encloses the geometry, so a floor copied from a bigger
+  module leaves the part small in the middle of the frame — the disc spring filled 8 % of the
+  pane at `max(De*2.6, …, 140)` and 20 % at `max(De*1.8, …, 90)`. Measure it: render the spec
+  offscreen and count the pixels that are not the `#1a1d23` background.
+- **`wwwroot/index.html` carries `js/viewer3d.js?v=N`, and adding a builder means bumping
+  it.** A returning visitor otherwise keeps the cached file, and a cached viewer that lacks
+  the new builder answers the button with "No 3D view is defined for this module yet" — the
+  work looks like it never shipped. Bumped to `v=4` for the disc spring.
 - **The gear pair's meshing phase is a tooth centre against a space centre** on the line of
   centres. A tooth is symmetric about its own centre, so the neighbouring space centre sits
   exactly half a pitch away *at every radius* — which is what makes one construction correct
   for a profile-shifted pair too, where the reference circles are not the ones in contact.
   Check it by confirming the wheel's tooth 0 lands 180/z₂ degrees off the line of centres.
 
+**The disc-spring column is the whole stack, built one way** (Nov 2026). `i` sets of `n`
+discs, every part through `lathe`, every sector `[0, 1.5π]`. Four things decide what it draws:
+
+- **The meridian is a parallelogram with AXIAL sides of t′**, so one disc stands h₀ + t′ = l₀
+  tall — exactly the l₀ the results table reports, which is also what makes the column come
+  out at the engine's own `StackFreeLength` and `Position2.StackLength`. The price is that the
+  thickness measured *perpendicular* to the flanks is t′·cos φ rather than t′ (0,4 % at the
+  module's worked example, φ = 5,25°). The other way round — draw t perpendicular and let the
+  height follow — puts the column at a length the page never prints, which is worse.
+- **Parallel discs nest offset by the MATERIAL thickness t, not by t′.** That is what makes a
+  parallel set l₀ + (n−1)·t tall, and it is the same distinction the disc-spring section
+  records for the engine. With ground contact surfaces (t′ < t) the section is drawn at t′ and
+  the legend says so; the ground flats themselves are not an engine input, so they are not
+  drawn.
+- **Successive sets alternate, and the alternation is the thing worth looking at.** One `toX`
+  per set maps a single construction into world X for either orientation, so an inverted set
+  is not a second code path (and is not `scale.x = -1`, which flips the normals). Check it on
+  the end radii: an upright set shows D_e/2 at its bottom and D_i/2 at its top, the next shows
+  D_i/2 at its bottom — inner edge to inner edge — and the one after that meets outer to
+  outer. The two colours in the legend are there so this reads at a glance.
+- **The working deflection is the state drawn first**, with free and flat on the state button;
+  `extra.apply` rebuilds the discs at the new cone rise and the shared code re-runs
+  `buildEdges()`. At flat the column lands on the engine's `StackSolidLength` (i·n·t), which
+  is a free check on the whole chain. D_e and D_i are held constant as the disc flattens — a
+  real section rotates about its neutral radius — and the guide pin or sleeve is not drawn,
+  both stated in the legend.
+
 ### **Shareable Calculation Links**
 
 Every calculation module can produce a link that reopens it with the same inputs.
-Live on **all fourteen calculators**. No account and no backend — the inputs ride in
+Live on **thirteen of the fourteen calculators** — `single-bolt` has no
+`SharedCalculationLoader`, no `ShareCalculation` and no `ApplyShareState`, which is
+worth knowing before adding one: its `OnInitializedAsync` assigns a page's worth of
+defaults *after* three awaits (see the restore race below), and that is harmless only
+because nothing restores state on its first render. No account and no backend — the inputs ride in
 the URL fragment and the recipient's browser re-runs the engine.
 
 **Files:**
@@ -2404,6 +2457,13 @@ free length gains the *material* thickness t per extra parallel disc — not t',
 the ground contact flat rather than how thick the disc is. Friction between nested discs is
 called out on the card as unmodelled and optimistic for the loading branch.
 
+**The module carries a 3D viewer** (Nov 2026) — `BUILDERS['disc-spring']` draws the real
+column, `i` sets of `n` discs with the sets alternating, at the working deflection, with free
+and flat on the state button. The construction and what it does and does not represent are in
+the "3D Geometry Viewer" section above; the one thing to know here is that the drawn column
+length is tied to l₀, `StackFreeLength`, `Position2.StackLength` and `StackSolidLength`, so a
+change to any of those shows up in the geometry rather than quietly disagreeing with it.
+
 ### **Limits and Fits — `/limits-fits` (Nov 2026)**
 
 ISO 286-1:2010 in full: every tolerance class A–ZC / a–zc, IT01–IT18, nominal sizes above 0 up
@@ -2789,6 +2849,339 @@ cooling α and the 0,8·Rz coefficient; DIN 6885-1 above 130 mm and its length s
 6892's permissible-pressure method; EN 10270's wire-diameter-dependent R_m for all three
 spring modules; EN 13906-2's preload band; EN 13906-3's reduction for an opening load;
 ISO 281 Table 3 for the 15° angular contact series; and current bearing catalogue values.
+
+### **The shaft-and-hub re-test (26 Nov 2026) — the two interface fixes**
+
+A second external model was given the four shaft-and-hub modules on the live
+`2026.11.16-5123e7c` build and wrote them up. **That report checked out**: every figure in
+it reproduces the modules' own worked examples, its validation-message counts match the
+code (3 / 4 / 7 / 4 on all-zero inputs), its control counts are exact (22 / 16 / 12 / 14),
+and the two contrast figures it quotes are right to the second decimal (`#6c757d` on
+`#f8f9fa` = 4,446:1; `.nav-build` on the `#2B3550` sidebar = 3,33:1). Its two user-facing
+findings were real and are fixed:
+
+- **A select whose first option is `-- Select --` must not have a value behind it.**
+  Taper fit's ratio select started unselected while the engine already held `TaperRatio = 10`,
+  and the only validation was `<= 0` — so pressing Calculate with the select untouched
+  produced a confident set of results for a 1:10 cone nobody chose, and the results table
+  printed "1:10.00" as if it had been asked for. Every pressure, force and the self-locking
+  verdict follow from that angle. Three places had to agree for the fix to hold:
+  `OnInitializedAsync` no longer seeds the ratio, `ClearForm` no longer restores it, and
+  `OnTaperChanged` now owns **all three** states of the select — standard taper reads the
+  table, Custom seeds 1:10 only when there is nothing to keep, and **nothing selected clears
+  the ratio to 0**. Leaving the last ratio standing in a disabled field is the same bug in a
+  smaller box. The two messages are mutually exclusive on purpose: "Taper ratio must be
+  greater than 0" on an untouched select sends the reader to a field they cannot type in.
+  **The tell was in the report's own validation test** — all-zero inputs produced exactly
+  four messages and not one of them was about the taper, which is only possible if something
+  had already filled it in.
+- **A FAIL in a table row is not a verdict.** Interference fit's combined-load check reported
+  `SF_res 0,90 ❌ FAIL` and the page said nothing else anywhere: no banner, no note, and that
+  row is the last of five in the bottom card of a long report. Taper fit and clamp connection
+  have carried an overall verdict all along. `InterferenceFitEngine` now has
+  `SafetyFactorMin` / `GoverningCheck` on the clamp's pattern and the page states the verdict
+  with the remedy for the **governing** check — for the reason already recorded for the
+  clamp: telling someone whose hub is yielding to tighten the fit makes the only failing
+  check worse.
+  - **The torque-only and axial-only factors are deliberately not candidates.** They are
+    components of the resultant, which shares one friction interface and is never higher than
+    either of them, so naming one of them as the governing check could only overstate the
+    joint. `GoverningCheckIsNeverASingleLoadComponent` pins that.
+  - **A thin hub does not make the hub govern — it makes slipping govern.** A thinner ring is
+    more compliant, so it lowers the contact pressure: on the worked example at `D_a = 56` the
+    hub safety is 2,37 while the torque safety falls to 0,38. The first test fixture for
+    "hub yield governs" was built that way and failed for exactly that reason. The hub only
+    governs when there is pressure to yield it, so the fixture tightens the fit instead.
+  - `CombinedLoadGovernsTheWorkedExample` now carries the content file's printed numbers as
+    an anchor, which is what keeps the page, the reference section and the engine from
+    drifting apart. The report asked for its reference scenarios to become regression tests;
+    this is that, for the one case that was reporting a FAIL in silence.
+
+**What its SH-08 got wrong, and it is worth keeping.** It reported the clamp PDF at 2,13 MB
+against 45–65 KB for the other three and put it down to a repeated page image in that module.
+Neither `ClampConnection.razor` nor `InterferenceFit.razor` contains a single `<img>` or
+`<svg>`: the only image `pdfGenerator.js` ever embeds is the **shared header logo**, the
+1200×430 `wwwroot/logo.png` re-encoded through a canvas (`toDataURL('image/png')`) in
+`addHeader()`, which runs once per page. `getLogoBase64()` gives up after 2 seconds and falls
+back to a text header. So the split is one race on one code path — that run got the logo, the
+other three got the fallback — and it is every module's PDF, not the clamp's. Compressing the
+header logo once fixes all four; "optimise the clamp's image" would have been work on a file
+that does not exist.
+
+**Three things in it that are stale or copied**, for whoever reads it next: the tested build
+is one commit behind `Services/Iso286.cs` being rewritten, so interference fit's "the ISO 286
+table runs to 500 mm" message is already wrong on the next deploy; §7.5's "all seven numeric
+inputs are reset" is Parallel Key's count, and clamp's `ClearForm` deliberately keeps the bolt
+count, µ, M8 and class 8.8; and §9.1 lists clamp connection with no `label` findings although
+its seven inputs have no programmatic name either.
+
+**Still open from that report, untouched here:** SH-03 (no `label for` anywhere in the four
+pages), SH-04 (the closed mobile drawer takes keyboard focus — no `inert`, no focus
+management, no Escape), SH-05 (contrast), SH-06 (interference fit's Clear loads 50/40/80 while
+the other three go to zero), SH-08 above, and SH-09. It also did not test the one thing
+CLAUDE.md already knew about these four: **a refused Calculate still does not leave the
+results view**, so a shared link that fails validation leaves the previous link's results on
+screen under the new banner.
+
+### **The spring re-test (26 Nov 2026) — output integrity**
+
+The same external model was given the four spring modules, this time reading the source as
+well as driving the browser, and it was the better report of the two: line numbers, its own
+evidence limits, and two places where it argued against its own finding. **All six of its
+code findings reproduced.** Everything in its section 5 matches the modules' own worked
+examples. Its one wrong call was a framing: `IsVerified` is rendered nowhere (grep it), so
+the claim a visitor actually sees is `Description`, which is what got narrowed. Its section
+3.2 "the live site hangs on Loading application..." did not reproduce — the site boots, and
+`/limits-fits/` 404ing is just that commit not being deployed yet.
+
+- **A refused Calculate must leave the results view — now true everywhere.** See the
+  Developer Notes bullet above for the shape of it. Two things are worth keeping from
+  fixing it: the four spring pages each carried the comment *"Calculate() validates, so a
+  damaged link just leaves the user on the form"* directly above the share restore, which
+  is precisely the assumption that was false — **a comment asserting an invariant is not a
+  check**. And the report's own suggestion to defer `openedFromSharedLink = true` until the
+  calculation succeeds was unnecessary: the banner is inside the `else` branch, so it goes
+  when the results do. Verified in a browser on compression spring: results showing 7,46,
+  apply a `Dm = 0` fragment, and the form comes back with its message and nothing of the
+  previous run.
+- **The PDF carried the numbers and dropped the sentences qualifying them.** The card loop
+  processed tables, `.alert` and base64 images and nothing else, in three *grouped* passes.
+  So the whole of disc spring's "What This Calculation Does Not Cover" list vanished behind
+  its own heading — the last page of that report was a title and a footer — and the
+  compression spring's note that **its static check is not EN 13906-1's own method** was in
+  the page and not in the saved report. That is the worst way for this to fail: the number
+  travels and the qualification does not.
+  - `cardBlocks()` now walks one `querySelectorAll` with a comma-separated selector, which
+    returns **document order** — that is what keeps a note under the table it belongs to;
+    grouped passes reordered a card's own content even before anything was added. Elements
+    inside a block that is drawn whole (a `<p>` in an alert or a table cell) are filtered
+    out by `parentElement.closest('table, .alert')`, and `<li>` is never selected because
+    its list draws it.
+  - **Alerts wrap** (`splitTextToSize`, box height from the line count). They used to be
+    forced onto one line by deleting characters off the end until it fit, so the remedy
+    half of every warning was simply not in the report.
+  - **`flowText` collapses whitespace before wrapping.** `textContent` brings the Razor
+    source's newlines and indentation with it and `splitTextToSize` honours them — the
+    first attempt printed prose with twenty spaces in front of every line but the first.
+  - **The character map was missing `ν`**, which came out as `?` in the first run with
+    prose in it. `ν κ Θ Φ`, U+2212 MINUS SIGN, `≈ √ ★` and the remaining sub/superscript
+    letters are in it now. A map that was adequate for table cells is not adequate for
+    sentences.
+  - Card headers reserve 34 mm instead of 18, so a heading cannot be left alone at the
+    bottom of a page.
+  - **`index.html` carries `pdfGenerator.js?v=N` and changing the generator means bumping
+    it.** This is the same rule already recorded for `viewer3d.js`, and it bit during this
+    very change: the browser kept serving `?v=2` and two rounds of "the fix did not take"
+    were really one stale script. Bumped to `v=3`.
+  - Verifying it needs no PDF parser: wrap `window.jspdf.jsPDF` so the instance's `text()`
+    records every string it is given and `save()` is a no-op, then call `generatePdf`. That
+    is exactly "what text lands in the PDF", and it is how the six disc-spring items and
+    the compression spring's note were confirmed present.
+- **The three helical springs are `IsVerified = false` now, and their descriptions say
+  "based on" rather than "according to".** The compression spring's own page states that
+  its static check compares the Wahl-CORRECTED stress against 0,45·R_m where EN 13906-1
+  checks the uncorrected stress against about 0,5·R_m (1,53 against about 2,01 on its own
+  example — conservative), and that R_m is one value per wire grade rather than EN 10270's
+  diameter-dependent curve (**not** conservative for thick wire). By this file's own rule
+  that is `false` with the reason in a comment. Extension and torsion now state the R_m
+  limitation on the page too, which compression already did.
+- **SP-07, and why a machine epsilon was the wrong tolerance.** The disc spring's travel
+  comparison carried `max(h₀,1)·1e-9`. Re-entering the FORCE the results print — one
+  decimal — inverts to a deflection about 1,4·10⁻⁶ mm past the 0,75 h₀ limit, a thousand
+  times that epsilon, and the page then warned about an overshoot it printed as 0,000 mm.
+  The tolerance is half the last digit a deflection is printed to (5·10⁻⁴ mm) in the engine
+  and on the page: **if two deflections print the same, they are the same.**
+- SP-08: the torsion spring's content file said SF1 4,19 in two places where the page says
+  4,20 (the unrounded value is 4,197). The page is the source for a worked example, so the
+  file was corrected. SP-09: the extension spring's hook tip now reads the fitted hook's
+  `MomentArmFactor` and names only the loops with a shorter arm; with a raised hook — the
+  shortest of the six — it stops recommending a raised hook and offers a threaded insert or
+  geometry instead.
+
+**One new defect, found while trying to verify SP-09 through a share link.**
+`ExtensionSpring.OnInitializedAsync` assigned its defaults — material grade, G, E, R_m,
+hook type — *after* three `await`s, where the other three spring pages assign them first.
+That is a race with the restore: the first await yields, the component renders,
+`SharedCalculationLoader` restores the link on that first render, and then the continuation
+of `OnInitializedAsync` put `"German"` and the SH grade back over it. **A link written with
+a raised hook reproduced itself as a German hook** (L₀ 108,6 instead of 122,8), silently and
+with the correct banner showing. Defaults belong before the first await in every page;
+a scan of all fifteen found this one. It is also the reason the report's own SP-01 row for
+extension spring shows German-hook numbers.
+
+**Still open from this report:** SP-04 (no `label for` in the four forms), SP-05 (the closed
+mobile drawer takes keyboard focus), SP-06 (contrast) — all three are cross-module and sit
+on the Joplin roadmap as one maintenance round — and the **header logo's size**, which is
+the real cause of the ~2,1 MB PDFs this report measured. That number is the corroboration
+the shaft-and-hub round was missing: four different modules, all ~2,13 MB, one shared code
+path, in a local run where `logo.png` loads instantly. Compressing it once fixes every
+module's PDF.
+
+### **The bearing re-test (26 Nov 2026) — the restore race, twice more**
+
+Third report in the series, and the most careful: it separates browser observation,
+independent arithmetic and source reading, says outright that "a source pattern was not
+written up as a user-facing fault on its own", quotes the share payload verbatim, and
+cites ISO and DIN product pages for its standards point. **All ten findings reproduced.**
+Both worked examples (6205 and NU205E) match the content files to the digit, and its own
+recomputation is right. Two of its findings were already closed by the spring round — it
+was written against a 26 Nov snapshot with no `.git`:
+
+- **BR-03** is SP-01 / the refused-Calculate bullet above. Ball bearing was one of the
+  pages with three refusal points.
+- **BR-04** is SP-02. Its "a section with a heading and no warning" is exactly the shape
+  that fix was built for: `Where This Result Stops Being Reliable` is a `<ul>` of
+  `rangeWarnings` with no table and no `.alert`, so the old generator printed the blue
+  bar and nothing under it. Its list of strings to assert in a PDF text test
+  (`aISO`, `not included`, `15°`, `single tapered roller bearing`, `optimistic`,
+  `matched pair`) is still worth adding.
+
+**BR-01 — the restore race, in a method call.** `BallBearing.OnInitializedAsync` ended
+with `FilterBearings()`, after three awaits, and that method's first act was to clear
+`selectedBearingIndex`, `selectedDGBBearing`, `selectedAngularBearing` and
+`selectedBearingName`. Same race as the extension spring's: first await yields, the
+component renders, `SharedCalculationLoader` restores the link on that render, the
+continuation then wipes the selection. The two symptoms differ because of what else the
+method does — it only rebuilds the *angular* list:
+
+- an angular-contact link was unusable, because `selectedAngularBearing == null` is a
+  validation error: the recipient got "Select an angular contact bearing" and no result;
+- a deep-groove link still calculated, since C, C₀ and f₀ are their own restored fields,
+  but lost the designation and with it the limiting speed — the report saw
+  `Limiting Speed = not known` and "No speed check performed" for a link written from a
+  6205. **A share link that silently drops the speed check is worse than one that fails.**
+
+`FilterBearings()` now calls `ClearBearingSelection()` + `RefreshFilteredBearings()`, and
+initialization calls only the second, before the first await. The type select, the
+contact-angle select and Clear keep the combined one, because a bearing the filter has
+just removed must not stay selected.
+
+**The lesson is about the scan, not the page.** After the extension spring, all fifteen
+pages were swept for this — but the sweep looked for *assignments* (`engine.X =`,
+`selectedY =`) after an await, so a bare `FilterBearings();` did not match it. The sweep
+that finds this one lists **every statement** after the first await, comments stripped
+(strip them first, or a comment containing the word "await" makes the whole block look
+late). Run that way it reports exactly four pages: the two already fixed, three auth
+pages where post-await work is the point, and `single-bolt`, whose block of defaults is
+late but harmless because that page has no share link at all.
+
+**BR-02 — the tapered coefficients were not in the share state.** `e`, `Y` and `Y₀` can
+be typed in by hand, and `BuildShareState` carried neither, so a manual tapered link
+arrived with all three at 0 and was refused with three "required" messages. The
+catalogue route worked only because `OnBearingSelected` reloads them by designation. They
+are in the state now and reapplied *after* `OnBearingSelected`, which is the same
+treatment C and C₀ already had, with the same comment explaining why the order matters.
+Verified: the report's own manual case reproduces at P = 5200 N.
+
+**BR-05 — DIN 26281 came off the list, rather than being left to stand.** That standard
+is ISO/TS 16281's modified *reference* rating life for universally loaded bearings —
+internal load distribution, misalignment — and none of it is implemented. What is
+implemented is the ISO 281 basic rating life with a₁ and the ISO 76 static check, so
+`VerificationStandards` now reads ISO 281 + ISO 76 + DIN 628/720 and both descriptions say
+so instead of "according to ISO 281". The code already knew the distinction the metadata
+did not: `BallBearing.razor` carries a comment correcting the symbol from `L_nah` to
+`L_na` precisely because the former would imply a₁ *and* a_ISO.
+
+Both are `IsVerified = false` now, each with its own simplifications named in the comment
+beside the flag — the 15° angular contact series using one catalogue e/X/Y pair across the
+whole i·F_a/C₀ range, a matched pair's *life* running one bearing under the whole load
+(its static side does use the pair's X₀/Y₀ and 2·C₀), and the tapered pair's induced
+0,5·F_r/Y that this module does not resolve. All three are stated on the page already;
+the flag and the description now agree with the page.
+
+**BR-10 — the rounding rule is explicit now.** `0,5·F_r/Y = 1562,5` printed as 1562 under
+`F0`'s round-half-to-even while the worked example says 1 563. The figure is a lower
+*bound* — "an axial load below it is not physically possible" — so rounding the midpoint
+down understates it; it is `MidpointRounding.AwayFromZero` now, which also makes the page
+and the example agree. One newton, two places, and the kind of difference that makes a
+reader doubt the rest.
+
+**Still open from that report:** BR-06/BR-07/BR-09 (the cross-module accessibility trio)
+and **BR-08**, which is new and wider than the bearings: the `@media (max-width: 760px)`
+rule in `modern-icons.css` gives `.results-table` `display: block; overflow-x: auto` with
+no `tabindex`, so on a phone every calculator's result tables are scrollable regions a
+keyboard cannot reach. Its suggested PDF text assertions are not in place either.
+
+### **The accessibility round (29–30 Nov 2026)**
+
+The four findings all three external reports shared, done in one pass. Each was
+measured before and after in a real browser rather than taken on trust.
+
+**Every form control has an accessible name, and the visible text is what gives it
+one.** 304 label/control pairs across 26 pages got a unique `id` and a matching
+`for`, generated from the label's own text (`<label for="key-width-b">Key Width
+(b)</label>`). It was scripted, with the script printing anything it would have had to
+guess at instead of guessing — 6 cases, all of them genuine group headings rather than
+labels, which is how the real exceptions surfaced:
+
+- **A label above a row of repeated controls can only ever be a heading.** Single
+  bolt's "Clamped Parts" had `id="clamped-parts"` on an input inside a `@for`, so two
+  parts meant two elements with the same id. It is a `.form-group-heading` span now, and
+  each control in the row names itself with its row number
+  (`aria-label="Clamped part 2 material"`). **Nothing in the source shows this**: the
+  duplicate exists only at runtime, which is why the check that found it was a browser
+  pass counting duplicate ids, not a grep.
+- **A `<label>` that wraps only an input and a decorative span gives no name at all.**
+  The compression spring's shot-peening toggle is `<label class="toggle-switch">` around
+  a checkbox and a `.toggle-slider`; the visible "Shot Peening" above it is a heading for
+  the row. It carries `aria-label` now. The washer checkboxes next to it were already
+  fine, because their labels wrap a `<span>` with text in it.
+- **The second box of a two-box field cannot be reached by `for`.** 18 of them on
+  gear-pair share one visible label ("A_sne1 / A_sni1", "min / max", "Ambient / Rise"),
+  so each second box carries an `aria-label` written out by hand. A first attempt
+  generated those names from the label text by splitting on the slash, and it produced
+  "Micropitting Resistance 90" — the slash in *FZG GF-C 8,3/90* is part of a test name,
+  not a field separator. **Do not infer a field pair from a slash.**
+
+The measurement that matters: every calculator reports 0 controls without a name, 0
+duplicate ids and 0 controls with more than one label. `label`, `select-name` and
+`form-field-multiple-labels` are the three rules this closes.
+
+**The closed mobile drawer is `visibility: hidden`, not merely moved.** `transform:
+translateX(-100%)` leaves every link in the tab order, so a keyboard user tabbed from
+the menu button into the off-screen logo and then through the whole navigation with the
+focus ring nowhere on screen. `visibility` takes a subtree out of the tab order, and —
+unlike `inert` — it can live inside `@media (max-width: 768px)`, so the always-visible
+desktop sidebar is untouched. That matters: `inert` on the nav keyed off the open flag
+would have disabled navigation on every desktop, where the drawer is never "open".
+It is transitioned `visibility 0s linear 0.3s` closing and `0s` opening, so the drawer
+still animates both ways. Same mechanism the nav category panels already used.
+
+`shell.js` supplies the two halves CSS cannot: focus moves into the drawer when it
+opens, Escape closes it, and focus returns to the toggle when it closes — but only if
+focus is still inside the drawer, because a visitor who clicked the backdrop or followed
+a link has moved on. Escape is handled by **clicking the toggle button** rather than
+calling back into .NET: the button already owns the state, so one path sets it and the
+re-render reports the new value back. `MainLayout` makes that call from
+`OnAfterRenderAsync`, not from `ToggleNav` — a `visibility: hidden` element cannot take
+focus, so calling it before the render would focus nothing.
+
+**Overflowing result tables are reachable from a keyboard.** The `@media (max-width:
+760px)` rule that makes `.results-table` its own scroll box is what keeps the page from
+going sideways on a phone, but a scrollable region with nothing focusable in it cannot be
+scrolled without a pointer. `mekanikaTagScrollableTables` adds `tabindex="0"` and an
+`aria-label` taken from the card header — and **only to tables that actually overflow**,
+so nothing gains a tab stop on a desktop where everything fits (measured: 7 of 7 tagged
+at 360 px, 0 of 7 at 1024 px). It runs from `ScrollToResults`, which already fires
+exactly when a results view appears, and again on resize. No `role="region"`: that would
+stop the element being a table to a screen reader, which costs more than the label gains.
+
+**`--gray-600-on-tint` (#5f666e) is the same grey, dark enough for a tinted
+background.** #6c757d is 4,69:1 on white — fine — but 4,45:1 on the #f8f9fa of an
+input-group unit and 4,10:1 on the #edf0f4 of a reference card. The new one measures
+5,81 / 5,52 / 5,09 on those three. It is **not** a blanket replacement: `--gray-600`
+is still correct on white, and the rule is "use the tinted variant when the text sits
+on a tint".
+
+**Three `?v=` query strings had to move, and two of them are a pair.** `css/app.css`
+and `css/modern-icons.css` went 21 → 22 *together* — this repo has a record of one
+being bumped without the other — and `js/shell.js` 2 → 3. Without them a returning
+visitor keeps the old CSS and the old `mekanikaTagScrollableTables`, i.e. exactly the
+bugs just fixed. **The dev server hides this**: it served a cached `index.html` for
+several rounds, and two "the fix did not take" measurements were really one stale
+document. The tell is reading the live `<link>`/`<script>` tags, and the cure when
+testing is a cache-busting query on the PAGE (`/compression-spring?cb=1`), because it is
+the document that carries the version numbers.
 
 ### **The build stamp, and the Nov 2026 external QA report**
 
@@ -3186,8 +3579,8 @@ Aggressive:
 
 ---
 
-**Last Updated:** 2026-11-16
-**Template Version:** 3.5 (disc spring module, DIN 2092/2093)
+**Last Updated:** 2026-11-29
+**Template Version:** 3.11 (every control has a name; the drawer and the tables take focus)
 **Standard Format:** `Pages/KeyConnection.razor` + `Services/KeyConnectionEngine.cs`
 **Contact:** contact@mekanika.org
 **YouTube:** youtube@mekanika.org

@@ -48,3 +48,97 @@ window.mekanikaScrollToTop = function () {
         requestAnimationFrame(function () { requestAnimationFrame(go); });
     }
 };
+
+
+// ---- reachable scroll boxes --------------------------------------------------
+// On a phone .results-table becomes its own horizontal scroll box, which is what
+// keeps the page itself from going sideways. The side effect was that the right-hand
+// columns could only be reached by touch: a scrollable region with no focusable
+// content is unreachable from a keyboard, and axe reports one
+// scrollable-region-focusable violation per table.
+//
+// tabindex is added HERE rather than in the markup for two reasons: the tables are
+// written out by fourteen pages, and - more importantly - only the ones that actually
+// overflow should become tab stops. On a desktop nothing overflows, so nothing gains
+// one. Called when a results view appears, and again on resize, because rotating a
+// phone changes the answer.
+//
+// No role="region". A <table> with role="region" is no longer a table to a screen
+// reader, which costs more than the label gains; the tabindex alone satisfies the
+// rule, and aria-label names the table in its own right.
+function mekanikaTagOne(table) {
+    var overflows = table.scrollWidth > table.clientWidth + 1;
+
+    if (!overflows) {
+        if (table.getAttribute('data-mk-scroll') === '1') {
+            table.removeAttribute('tabindex');
+            table.removeAttribute('data-mk-scroll');
+        }
+        return;
+    }
+
+    table.setAttribute('tabindex', '0');
+    table.setAttribute('data-mk-scroll', '1');
+
+    if (!table.hasAttribute('aria-label')) {
+        var card = table.closest('.card');
+        var head = card ? card.querySelector('.card-header h2') : null;
+        var name = head ? head.textContent.trim() : '';
+        table.setAttribute('aria-label', name
+            ? name + ' - scrollable table, use the arrow keys'
+            : 'Scrollable table, use the arrow keys');
+    }
+}
+
+window.mekanikaTagScrollableTables = function () {
+    try {
+        document.querySelectorAll('.results-table').forEach(mekanikaTagOne);
+    } catch (e) { /* never worth throwing out of a render */ }
+};
+
+(function () {
+    var timer = null;
+    window.addEventListener('resize', function () {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(window.mekanikaTagScrollableTables, 200);
+    });
+})();
+
+// ---- the mobile drawer's focus ----------------------------------------------
+// app.css takes the closed drawer out of the tab order with visibility:hidden. These
+// are the other two halves a drawer owes a keyboard: focus goes INTO it when it opens
+// and comes BACK to the button when it closes, and Escape closes it.
+//
+// Escape is handled by clicking the toggle button rather than by calling back into
+// .NET: the button already owns the open/closed state, so one path sets it and the
+// re-render brings us back here with the new value. Nothing to keep in sync.
+var mekanikaNavEscape = null;
+
+window.mekanikaNavOpened = function (open) {
+    var toggle = document.querySelector('.nav-toggle');
+    var nav = document.getElementById('main-nav');
+
+    if (mekanikaNavEscape) {
+        document.removeEventListener('keydown', mekanikaNavEscape);
+        mekanikaNavEscape = null;
+    }
+
+    if (!open) {
+        // Only pull focus back if it is still inside the drawer - a visitor who
+        // clicked the backdrop or followed a link has moved on, and yanking focus
+        // to the menu button then would be the rudest possible response.
+        if (toggle && nav && nav.contains(document.activeElement)) toggle.focus();
+        return;
+    }
+
+    if (nav) {
+        var first = nav.querySelector('a, button, [tabindex]:not([tabindex="-1"])');
+        if (first) first.focus();
+    }
+
+    mekanikaNavEscape = function (e) {
+        if (e.key !== 'Escape' && e.key !== 'Esc') return;
+        if (toggle) toggle.click();
+    };
+    document.addEventListener('keydown', mekanikaNavEscape);
+};

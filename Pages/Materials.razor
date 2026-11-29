@@ -43,41 +43,41 @@
 
             <div class="entry-form-grid">
                 <div class="form-group">
-                    <label>Name</label>
-                    <input type="text" @bind="draft.Name" placeholder="e.g. 34CrNiMo6" />
+                    <label for="name">Name</label>
+                    <input id="name" type="text" @bind="draft.Name" placeholder="e.g. 34CrNiMo6" />
                 </div>
                 <div class="form-group">
-                    <label>Standard</label>
-                    <input type="text" @bind="draft.Standard" placeholder="e.g. EN 10083" />
+                    <label for="standard">Standard</label>
+                    <input id="standard" type="text" @bind="draft.Standard" placeholder="e.g. EN 10083" />
                 </div>
                 <div class="form-group">
-                    <label>Yield strength R<sub>e</sub> (MPa)</label>
-                    <input type="number" step="1" @bind="draft.YieldStrength" />
+                    <label for="yield-strength-r-e-mpa">Yield strength R<sub>e</sub> (MPa)</label>
+                    <input id="yield-strength-r-e-mpa" type="number" step="1" @bind="draft.YieldStrength" />
                 </div>
                 <div class="form-group">
-                    <label>Tensile strength R<sub>m</sub> (MPa)</label>
-                    <input type="number" step="1" @bind="draft.TensileStrength" />
+                    <label for="tensile-strength-r-m-mpa">Tensile strength R<sub>m</sub> (MPa)</label>
+                    <input id="tensile-strength-r-m-mpa" type="number" step="1" @bind="draft.TensileStrength" />
                 </div>
                 <div class="form-group">
-                    <label>Perm. surface pressure (MPa)</label>
-                    <input type="number" step="1" @bind="draft.PermissibleSurfacePressure" />
+                    <label for="perm-surface-pressure-mpa">Perm. surface pressure (MPa)</label>
+                    <input id="perm-surface-pressure-mpa" type="number" step="1" @bind="draft.PermissibleSurfacePressure" />
                     <small>Used by key / clamp connections</small>
                 </div>
                 <div class="form-group">
-                    <label>Elastic modulus E (GPa)</label>
-                    <input type="number" step="1" @bind="draft.ElasticModulus" />
+                    <label for="elastic-modulus-e-gpa">Elastic modulus E (GPa)</label>
+                    <input id="elastic-modulus-e-gpa" type="number" step="1" @bind="draft.ElasticModulus" />
                 </div>
                 <div class="form-group">
-                    <label>Poisson's ratio ν</label>
-                    <input type="number" step="0.01" @bind="draft.PoissonRatio" />
+                    <label for="poisson-s-ratio">Poisson's ratio ν</label>
+                    <input id="poisson-s-ratio" type="number" step="0.01" @bind="draft.PoissonRatio" />
                 </div>
                 <div class="form-group">
-                    <label>Thermal expansion α (10⁻⁶/K)</label>
-                    <input type="number" step="0.1" @bind="draft.ThermalExpansion" />
+                    <label for="thermal-expansion-10-k">Thermal expansion α (10⁻⁶/K)</label>
+                    <input id="thermal-expansion-10-k" type="number" step="0.1" @bind="draft.ThermalExpansion" />
                 </div>
                 <div class="form-group">
-                    <label>Density ρ (kg/m³)</label>
-                    <input type="number" step="10" @bind="draft.Density" />
+                    <label for="density-kg-m">Density ρ (kg/m³)</label>
+                    <input id="density-kg-m" type="number" step="10" @bind="draft.Density" />
                 </div>
             </div>
 
@@ -238,17 +238,17 @@
 
             <div class="entry-form-grid">
                 <div class="form-group">
-                    <label>Name</label>
-                    <input type="text" @bind="gearDraft.Name" placeholder="e.g. 20MnCr5" />
+                    <label for="name-2">Name</label>
+                    <input id="name-2" type="text" @bind="gearDraft.Name" placeholder="e.g. 20MnCr5" />
                 </div>
                 <div class="form-group">
-                    <label>Heat treatment</label>
-                    <input type="text" @bind="gearDraft.HeatTreatment" placeholder="e.g. Case-hardened" />
+                    <label for="heat-treatment">Heat treatment</label>
+                    <input id="heat-treatment" type="text" @bind="gearDraft.HeatTreatment" placeholder="e.g. Case-hardened" />
                     <small>Name + heat treatment together identify the grade</small>
                 </div>
                 <div class="form-group">
-                    <label>ISO 6336-5 material group</label>
-                    <select @bind="gearDraft.Iso6336Type" @bind:after="OnGearClassificationChanged">
+                    <label for="iso-6336-5-material-group">ISO 6336-5 material group</label>
+                    <select id="iso-6336-5-material-group" @bind="gearDraft.Iso6336Type" @bind:after="OnGearClassificationChanged">
                         @foreach (var t in Enum.GetValues<GearMaterialType>())
                         {
                             <option value="@t">@Iso6336Material.DisplayName(t)</option>
@@ -256,34 +256,34 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Quality grade</label>
-                    <select @bind="gearDraft.Quality" @bind:after="OnGearClassificationChanged">
+                    <label for="quality-grade">Quality grade</label>
+                    <select id="quality-grade" @bind="gearDraft.Quality" @bind:after="OnGearClassificationChanged">
                         <option value="@GearQualityGrade.ML">ML - modest demands</option>
                         <option value="@GearQualityGrade.MQ">MQ - normal demands</option>
                         <option value="@GearQualityGrade.ME">ME - high demands</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Surface hardness (HV or HBW)</label>
-                    <input type="number" step="1" @bind="gearDraft.SurfaceHardnessIso" @bind:after="OnGearClassificationChanged" />
+                    <label for="surface-hardness-hv-or-hbw">Surface hardness (HV or HBW)</label>
+                    <input id="surface-hardness-hv-or-hbw" type="number" step="1" @bind="gearDraft.SurfaceHardnessIso" @bind:after="OnGearClassificationChanged" />
                     <small>@gearHardnessScaleNote</small>
                 </div>
                 <div class="form-group">
-                    <label>Yield strength R<sub>e</sub> (MPa)</label>
-                    <input type="number" step="1" @bind="gearDraft.YieldStrength" />
+                    <label for="yield-strength-r-e-mpa-2">Yield strength R<sub>e</sub> (MPa)</label>
+                    <input id="yield-strength-r-e-mpa-2" type="number" step="1" @bind="gearDraft.YieldStrength" />
                     <small>Drives the notch sensitivity Y<sub>δrelT</sub></small>
                 </div>
                 <div class="form-group">
-                    <label>Tensile strength R<sub>m</sub> (MPa)</label>
-                    <input type="number" step="1" @bind="gearDraft.TensileStrength" />
+                    <label for="tensile-strength-r-m-mpa-2">Tensile strength R<sub>m</sub> (MPa)</label>
+                    <input id="tensile-strength-r-m-mpa-2" type="number" step="1" @bind="gearDraft.TensileStrength" />
                 </div>
                 <div class="form-group">
-                    <label>Elastic modulus E (GPa)</label>
-                    <input type="number" step="1" @bind="gearDraft.ElasticModulus" />
+                    <label for="elastic-modulus-e-gpa-2">Elastic modulus E (GPa)</label>
+                    <input id="elastic-modulus-e-gpa-2" type="number" step="1" @bind="gearDraft.ElasticModulus" />
                 </div>
                 <div class="form-group">
-                    <label>Poisson's ratio ν</label>
-                    <input type="number" step="0.01" @bind="gearDraft.PoissonRatio" />
+                    <label for="poisson-s-ratio-2">Poisson's ratio ν</label>
+                    <input id="poisson-s-ratio-2" type="number" step="0.01" @bind="gearDraft.PoissonRatio" />
                 </div>
             </div>
 

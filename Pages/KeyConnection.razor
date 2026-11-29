@@ -30,9 +30,9 @@
             </div>
             
             <div class="form-group">
-                <label>Shaft Diameter (d)</label>
+                <label for="shaft-diameter-d">Shaft Diameter (d)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.ShaftDiameter" @bind:after="OnShaftDiameterChanged" placeholder="e.g. 40" />
+                    <input id="shaft-diameter-d" type="number" step="0.1" @bind="engine.ShaftDiameter" @bind:after="OnShaftDiameterChanged" placeholder="e.g. 40" />
                     <span class="unit">mm</span>
                 </div>
             </div>
@@ -49,25 +49,25 @@
             }
             
             <div class="form-group">
-                <label>Key Width (b)</label>
+                <label for="key-width-b">Key Width (b)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.KeyWidth" />
+                    <input id="key-width-b" type="number" step="0.1" @bind="engine.KeyWidth" />
                     <span class="unit">mm</span>
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Key Height (h)</label>
+                <label for="key-height-h">Key Height (h)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.KeyHeight" />
+                    <input id="key-height-h" type="number" step="0.1" @bind="engine.KeyHeight" />
                     <span class="unit">mm</span>
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Key Length - Total (l)</label>
+                <label for="key-length-total-l">Key Length - Total (l)</label>
                 <div class="input-group">
-                    <input type="number" step="1" @bind="engine.KeyLength" placeholder="e.g. 50" />
+                    <input id="key-length-total-l" type="number" step="1" @bind="engine.KeyLength" placeholder="e.g. 50" />
                     <span class="unit">mm</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">Effective length = l - b</small>
@@ -82,24 +82,24 @@
             </div>
             
             <div class="form-group">
-                <label>Keyway Depth in Shaft (t₁)</label>
+                <label for="keyway-depth-in-shaft-t">Keyway Depth in Shaft (t₁)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.KeywayDepthShaft" />
+                    <input id="keyway-depth-in-shaft-t" type="number" step="0.1" @bind="engine.KeywayDepthShaft" />
                     <span class="unit">mm</span>
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Keyway Depth in Hub (t₂)</label>
+                <label for="keyway-depth-in-hub-t">Keyway Depth in Hub (t₂)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.KeywayDepthHub" />
+                    <input id="keyway-depth-in-hub-t" type="number" step="0.1" @bind="engine.KeywayDepthHub" />
                     <span class="unit">mm</span>
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Number of Keys</label>
-                <select @bind="engine.NumberOfKeys">
+                <label for="number-of-keys">Number of Keys</label>
+                <select id="number-of-keys" @bind="engine.NumberOfKeys">
                     <option value="1">1 Key</option>
                     <option value="2">2 Keys (180°)</option>
                     <option value="3">3 Keys (120°)</option>
@@ -115,16 +115,16 @@
             </div>
             
             <div class="form-group">
-                <label>Applied Torque (T)</label>
+                <label for="applied-torque-t">Applied Torque (T)</label>
                 <div class="input-group">
-                    <input type="number" step="1" @bind="engine.AppliedTorque" placeholder="e.g. 500" />
+                    <input id="applied-torque-t" type="number" step="1" @bind="engine.AppliedTorque" placeholder="e.g. 500" />
                     <span class="unit">Nm</span>
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Load Factor (φ)</label>
-                <select @bind="selectedLoadFactor" @bind:after="OnLoadFactorChanged">
+                <label for="load-factor">Load Factor (φ)</label>
+                <select id="load-factor" @bind="selectedLoadFactor" @bind:after="OnLoadFactorChanged">
                     <option value="1.0">1.0 - Static</option>
                     <option value="1.25">1.25 - Moderate shock</option>
                     <option value="1.5">1.5 - Heavy shock</option>
@@ -142,8 +142,8 @@
             </div>
             
             <div class="form-group">
-                <label>Shaft Material</label>
-                <select @bind="selectedShaftMaterialIndex">
+                <label for="shaft-material">Shaft Material</label>
+                <select id="shaft-material" @bind="selectedShaftMaterialIndex">
                     @for (int i = 0; i < materials.Count; i++)
                     {
                         <option value="@i">@materials[i].ToString()</option>
@@ -158,8 +158,8 @@
             </div>
             
             <div class="form-group">
-                <label>Hub Material</label>
-                <select @bind="selectedHubMaterialIndex">
+                <label for="hub-material">Hub Material</label>
+                <select id="hub-material" @bind="selectedHubMaterialIndex">
                     @for (int i = 0; i < materials.Count; i++)
                     {
                         <option value="@i">@materials[i].ToString()</option>
@@ -174,8 +174,8 @@
             </div>
             
             <div class="form-group">
-                <label>Key Material</label>
-                <select @bind="selectedKeyMaterialIndex">
+                <label for="key-material">Key Material</label>
+                <select id="key-material" @bind="selectedKeyMaterialIndex">
                     @for (int i = 0; i < materials.Count; i++)
                     {
                         <option value="@i">@materials[i].ToString()</option>
@@ -668,6 +668,10 @@ else
 
             if (validationMessages.Count > 0)
             {
+                // Back to the form, where the messages are. A shared link is a fragment-only
+                // navigation, so a link that fails validation while results are on screen would
+                // otherwise leave the PREVIOUS link's results standing under the new banner.
+                showResults = false;
                 await Analytics.TrackCalculationError("key-connection", "validation_failed", string.Join("; ", validationMessages));
                 return;
             }

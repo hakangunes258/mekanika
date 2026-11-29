@@ -32,17 +32,17 @@
             </div>
 
             <div class="form-group">
-                <label>Bolt Type (DIN Standard)</label>
-                <select @bind="boltStandard" @bind:after="OnBoltStandardChanged">
+                <label for="bolt-type-din-standard">Bolt Type (DIN Standard)</label>
+                <select id="bolt-type-din-standard" @bind="boltStandard" @bind:after="OnBoltStandardChanged">
                     <option value="ISO4014">ISO 4014 / DIN 931 (Hex Head, Partial Thread)</option>
                     <option value="DIN912">DIN 912 / ISO 4762 (Socket Head Cap Screw)</option>
                 </select>
             </div>
 
             <div class="form-group">
-                <label>Bolt Size</label>
+                <label for="bolt-size">Bolt Size</label>
                 <div class="input-group">
-                    <select @bind="input.BoltSize" @bind:after="OnBoltSizeChanged" style="flex: 1;">
+                    <select id="bolt-size" @bind="input.BoltSize" @bind:after="OnBoltSizeChanged" style="flex: 1;">
                         @foreach (var bolt in MetricBolts)
                         {
                             <option value="@bolt.Size">@bolt.Size</option>
@@ -58,8 +58,8 @@
 
 
             <div class="form-group">
-                <label>Strength Class</label>
-                <select @bind="input.StrengthClass" @bind:after="OnStrengthClassChanged">
+                <label for="strength-class">Strength Class</label>
+                <select id="strength-class" @bind="input.StrengthClass" @bind:after="OnStrengthClassChanged">
                     @foreach (var cls in StrengthClasses)
                     {
                         <option value="@cls.Class">@cls.Class</option>
@@ -68,8 +68,8 @@
             </div>
 
             <div class="form-group">
-                <label>Thread Configuration</label>
-                <select @bind="threadConfig" @bind:after="OnThreadConfigChanged">
+                <label for="thread-configuration">Thread Configuration</label>
+                <select id="thread-configuration" @bind="threadConfig" @bind:after="OnThreadConfigChanged">
                     <option value="Full">Fully Threaded</option>
                     <option value="Partial">Partially Threaded</option>
                 </select>
@@ -78,18 +78,18 @@
             @if (threadConfig == "Partial")
             {
                 <div class="form-group">
-                    <label>Unthreaded Shank Length</label>
+                    <label for="unthreaded-shank-length">Unthreaded Shank Length</label>
                     <div class="input-group">
-                        <input type="number" step="0.5" @bind="input.ShankLength" />
+                        <input id="unthreaded-shank-length" type="number" step="0.5" @bind="input.ShankLength" />
                         <span class="unit">mm</span>
                     </div>
                 </div>
             }
 
             <div class="form-group">
-                <label>Bolt Length</label>
+                <label for="bolt-length">Bolt Length</label>
                 <div class="input-group">
-                    <input type="number" step="1" min="10" @bind="boltLength" />
+                    <input id="bolt-length" type="number" step="1" min="10" @bind="boltLength" />
                     <span class="unit">mm</span>
                     <button class="btn btn-sm btn-secondary" @onclick="AutoSizeBoltLength" style="margin-left: 8px;">
                         <ModuleIcon Type="gear" Size="small" Style="default" />
@@ -141,8 +141,8 @@
             </div>
 
             <div class="form-group">
-                <label>Joint Type</label>
-                <select @bind="input.JointType" @bind:after="OnJointTypeChanged">
+                <label for="joint-type">Joint Type</label>
+                <select id="joint-type" @bind="input.JointType" @bind:after="OnJointTypeChanged">
                     <option value="@JointType.ThroughHole">Through Hole (with Nut)</option>
                     <option value="@JointType.TappedHole">Blind Hole (Tapped)</option>
                 </select>
@@ -181,9 +181,9 @@
             </div>
 
             <div class="form-group">
-                <label>Hole Diameter (dh)</label>
+                <label for="hole-diameter-dh">Hole Diameter (dh)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="holeDiameter" @bind:after="OnHoleDiameterChanged" />
+                    <input id="hole-diameter-dh" type="number" step="0.1" @bind="holeDiameter" @bind:after="OnHoleDiameterChanged" />
                     <span class="unit">mm</span>
                     <button class="btn btn-sm btn-secondary" @onclick="AutoSizeHoleDiameter" style="margin-left: 8px;">
                         <ModuleIcon Type="gear" Size="small" Style="default" />
@@ -193,35 +193,44 @@
             </div>
 
             <div class="form-group">
-                <label>Chamfer Diameter (dc)</label>
+                <label for="chamfer-diameter-dc">Chamfer Diameter (dc)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" min="0" @bind="chamferDepth" />
+                    <input id="chamfer-diameter-dc" type="number" step="0.1" min="0" @bind="chamferDepth" />
                     <span class="unit">mm</span>
                 </div>
                 <small class="hint">Diameter at chamfer surface (typically hole dia + 1-2mm)</small>
             </div>
 
             <div class="form-group">
-                <label>Outer Diameter of Clamped Parts (DA)</label>
+                <label for="outer-diameter-of-clamped-parts-da">Outer Diameter of Clamped Parts (DA)</label>
                 <div class="input-group">
-                    <input type="number" step="1" min="0" @bind="clampedPartsOuterDiameter" />
+                    <input id="outer-diameter-of-clamped-parts-da" type="number" step="1" min="0" @bind="clampedPartsOuterDiameter" />
                     <span class="unit">mm</span>
                 </div>
                 <small class="hint">Outer diameter of clamped assembly (0 = auto calculate from cone angle)</small>
             </div>
 
             <div class="form-group">
-                <label>Clamped Parts</label>
+                @*
+                    "Clamped Parts" is a heading for the rows, not a label for one control:
+                    the rows are a loop, so an id here could only ever be duplicated (it
+                    was, until Nov 2026 - two parts, two elements carrying id
+                    "clamped-parts"). Each control in the row names itself with its own
+                    row number instead.
+                *@
+                <span class="form-group-heading">Clamped Parts</span>
                 @for (int i = 0; i < clampedParts.Count; i++)
                 {
                     var index = i;
                     <div class="part-row">
                         <span class="part-num">@(index + 1)</span>
                         <input type="text" inputmode="decimal" class="thickness-input"
+                               aria-label="@($"Clamped part {index + 1} thickness in mm")"
                                value="@clampedParts[index].Thickness.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)"
                                @onchange="@(e => OnThicknessChanged(index, e))" />
                         <span class="unit-small">mm</span>
-                        <select class="material-select" value="@clampedParts[index].MaterialName"
+                        <select class="material-select" aria-label="@($"Clamped part {index + 1} material")"
+                                value="@clampedParts[index].MaterialName"
                                 @onchange="@(e => OnMaterialChanged(index, e))">
                             @foreach (var mat in materials)
                             {
@@ -254,28 +263,28 @@
             </div>
 
             <div class="form-group">
-                <label>Surface Roughness (Rz)
+                <label for="surface-roughness-rz">Surface Roughness (Rz)
                     <button type="button" class="info-btn" @onclick="ToggleRoughnessInfo" title="Show roughness values table"><ModuleIcon Type="info" Size="button" Style="default" /></button>
                 </label>
                 <div class="input-group">
-                    <input type="number" step="0.5" min="1" max="40" @bind="roughnessThread" />
+                    <input id="surface-roughness-rz" type="number" step="0.5" min="1" max="40" @bind="roughnessThread" />
                     <span class="unit">μm</span>
                 </div>
                 <small class="hint">Thread roughness (typical: 6.3 μm for rolled threads)</small>
             </div>
 
             <div class="form-group">
-                <label>Head/Nut Roughness</label>
+                <label for="head-nut-roughness">Head/Nut Roughness</label>
                 <div class="input-group">
-                    <input type="number" step="0.5" min="1" max="40" @bind="roughnessHead" />
+                    <input id="head-nut-roughness" type="number" step="0.5" min="1" max="40" @bind="roughnessHead" />
                     <span class="unit">μm</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Clamped Parts Roughness</label>
+                <label for="clamped-parts-roughness">Clamped Parts Roughness</label>
                 <div class="input-group">
-                    <input type="number" step="0.5" min="1" max="40" @bind="roughnessParts" />
+                    <input id="clamped-parts-roughness" type="number" step="0.5" min="1" max="40" @bind="roughnessParts" />
                     <span class="unit">μm</span>
                 </div>
             </div>
@@ -287,23 +296,23 @@
             </div>
 
             <div class="form-group">
-                <label>Thread (μG)</label>
+                <label for="thread-g">Thread (μG)</label>
                 <div class="input-group">
-                    <input type="number" step="0.01" min="0.04" max="0.40" @bind="frictionThread" class="no-spinner" />
+                    <input id="thread-g" type="number" step="0.01" min="0.04" max="0.40" @bind="frictionThread" class="no-spinner" />
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Head/Nut (μK)</label>
+                <label for="head-nut-k">Head/Nut (μK)</label>
                 <div class="input-group">
-                    <input type="number" step="0.01" min="0.04" max="0.40" @bind="frictionHead" class="no-spinner" />
+                    <input id="head-nut-k" type="number" step="0.01" min="0.04" max="0.40" @bind="frictionHead" class="no-spinner" />
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Interface Friction (Clamped Parts)</label>
+                <label for="interface-friction-clamped-parts">Interface Friction (Clamped Parts)</label>
                 <div class="input-group">
-                    <input type="number" step="0.01" min="0.05" max="0.50" @bind="input.InterfaceFriction" class="no-spinner" />
+                    <input id="interface-friction-clamped-parts" type="number" step="0.01" min="0.05" max="0.50" @bind="input.InterfaceFriction" class="no-spinner" />
                 </div>
             </div>
         </div>
@@ -316,8 +325,8 @@
             </div>
 
             <div class="form-group">
-                <label>Tightening Method</label>
-                <select @bind="input.TighteningMethod" @bind:after="OnTighteningMethodChanged">
+                <label for="tightening-method">Tightening Method</label>
+                <select id="tightening-method" @bind="input.TighteningMethod" @bind:after="OnTighteningMethodChanged">
                     @foreach (var method in TighteningMethods)
                     {
                         <option value="@method.Method">@method.Method</option>
@@ -326,19 +335,19 @@
             </div>
 
             <div class="form-group">
-                <label>Yield Strength Utilization Limit</label>
+                <label for="yield-strength-utilization-limit">Yield Strength Utilization Limit</label>
                 <div class="input-group">
-                    <input type="number" step="1" min="50" max="100" @bind="yieldUtilizationLimit" />
+                    <input id="yield-strength-utilization-limit" type="number" step="1" min="50" max="100" @bind="yieldUtilizationLimit" />
                     <span class="unit">%</span>
                 </div>
                 <small class="hint">Maximum allowable utilization of bolt yield strength (typical: 90%)</small>
             </div>
 
             <div class="form-group">
-                <label>Bolting Type (VDI 2230)
+                <label for="bolting-type-vdi-2230">Bolting Type (VDI 2230)
                     <button type="button" class="info-btn" @onclick="ToggleBoltingTypeInfo" title="Show bolting type info"><ModuleIcon Type="info" Size="button" Style="default" /></button>
                 </label>
-                <select @bind="selectedBoltingType" @bind:after="OnBoltingTypeChanged">
+                <select id="bolting-type-vdi-2230" @bind="selectedBoltingType" @bind:after="OnBoltingTypeChanged">
                     @if (input.JointType == JointType.ThroughHole)
                     {
                         <option value="SV1">SV 1 - Load at bolt head</option>
@@ -366,9 +375,9 @@
                    fall in n is correct FOR l_A - a load introduced further from
                    the bolt sends less of itself into the bolt - but the eccentric
                    branch that would have raised the bolt force is not modelled. *@
-                <label>Load Introduction Distance (l<sub>A</sub>)</label>
+                <label for="load-introduction-distance-l-a">Load Introduction Distance (l<sub>A</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="0.5" min="0" @bind="input.Eccentricity" />
+                    <input id="load-introduction-distance-l-a" type="number" step="0.5" min="0" @bind="input.Eccentricity" />
                     <span class="unit">mm</span>
                 </div>
                 <small class="hint">
@@ -390,7 +399,9 @@
                 @if (!autoLoadFactor)
                 {
                     <div class="input-group">
-                        <input type="number" step="0.01" min="0" max="1" @bind="input.LoadIntroductionFactor" />
+                        @* Shown only when Auto is off, and the visible "Load Factor (n)" is a
+                           heading shared with the Auto checkbox, so this one names itself. *@
+                        <input type="number" step="0.01" min="0" max="1" aria-label="Load factor n" @bind="input.LoadIntroductionFactor" />
                         <span class="unit">-</span>
                     </div>
                 }
@@ -409,50 +420,50 @@
             <div class="load-section">
                 <span class="section-label">Axial & Transverse Loads</span>
                 <div class="form-group">
-                    <label>Min Axial Force (FA,min)</label>
+                    <label for="min-axial-force-fa-min">Min Axial Force (FA,min)</label>
                     <div class="input-group">
-                        <input type="number" step="100" @bind="input.AxialForceMin" />
+                        <input id="min-axial-force-fa-min" type="number" step="100" @bind="input.AxialForceMin" />
                         <span class="unit">N</span>
                     </div>
                 </div>
                 <div class="form-group">
-                    <label>Max Axial Force (FA,max)</label>
+                    <label for="max-axial-force-fa-max">Max Axial Force (FA,max)</label>
                     <div class="input-group">
-                        <input type="number" step="100" @bind="input.AxialForceMax" />
+                        <input id="max-axial-force-fa-max" type="number" step="100" @bind="input.AxialForceMax" />
                         <span class="unit">N</span>
                     </div>
                 </div>
                 <div class="form-group">
-                    <label>Transverse Force (FQ)</label>
+                    <label for="transverse-force-fq">Transverse Force (FQ)</label>
                     <div class="input-group">
-                        <input type="number" step="100" @bind="input.ShearForce" />
+                        <input id="transverse-force-fq" type="number" step="100" @bind="input.ShearForce" />
                         <span class="unit">N</span>
                     </div>
                     <small class="hint">Shear force perpendicular to bolt axis</small>
                 </div>
 
                 <div class="form-group">
-                    <label>Bending Moment (MB)</label>
+                    <label for="bending-moment-mb">Bending Moment (MB)</label>
                     <div class="input-group">
-                        <input type="number" step="100" @bind="input.BendingMoment" />
+                        <input id="bending-moment-mb" type="number" step="100" @bind="input.BendingMoment" />
                         <span class="unit">Nmm</span>
                     </div>
                     <small class="hint">Working moment at the joint</small>
                 </div>
                 
                 <div class="form-group">
-                    <label>Required Residual Clamp Force (F<sub>Kerf</sub>)</label>
+                    <label for="required-residual-clamp-force-f-kerf">Required Residual Clamp Force (F<sub>Kerf</sub>)</label>
                     <div class="input-group">
-                        <input type="number" step="100" min="0" @bind="input.RequiredResidualClampForce" />
+                        <input id="required-residual-clamp-force-f-kerf" type="number" step="100" min="0" @bind="input.RequiredResidualClampForce" />
                         <span class="unit">N</span>
                     </div>
                     <small class="hint">Clamp force that must remain in service for sealing or to keep the interface closed. Leave 0 if only slip resistance matters.</small>
                 </div>
 
                 <div class="form-group">
-                    <label>Number of Load Cycles (N)</label>
+                    <label for="number-of-load-cycles-n">Number of Load Cycles (N)</label>
                     <div class="input-group">
-                        <input type="number" step="1000000" min="1000" @bind="input.DesignLoadCycles" />
+                        <input id="number-of-load-cycles-n" type="number" step="1000000" min="1000" @bind="input.DesignLoadCycles" />
                         <span class="unit">cycles</span>
                     </div>
                     <small class="hint">Design life in load cycles (typical: 10⁶ - 10⁷). Only used when FA,min and FA,max differ.</small>
@@ -740,35 +751,35 @@
                     </p>
 
                     <div class="form-group">
-                        <label>Inner Diameter (d₁)</label>
+                        <label for="inner-diameter-d">Inner Diameter (d₁)</label>
                         <div class="input-group">
-                            <input type="number" step="0.01" min="1" @bind="customWasher.d1" />
+                            <input id="inner-diameter-d" type="number" step="0.01" min="1" @bind="customWasher.d1" />
                             <span class="unit">mm</span>
                         </div>
                         <small class="hint">Washer inner diameter (clearance for bolt)</small>
                     </div>
 
                     <div class="form-group">
-                        <label>Outer Diameter (d₂)</label>
+                        <label for="outer-diameter-d">Outer Diameter (d₂)</label>
                         <div class="input-group">
-                            <input type="number" step="0.01" min="1" @bind="customWasher.d2" />
+                            <input id="outer-diameter-d" type="number" step="0.01" min="1" @bind="customWasher.d2" />
                             <span class="unit">mm</span>
                         </div>
                         <small class="hint">Washer outer diameter (bearing surface)</small>
                     </div>
 
                     <div class="form-group">
-                        <label>Thickness (h)</label>
+                        <label for="thickness-h">Thickness (h)</label>
                         <div class="input-group">
-                            <input type="number" step="0.1" min="0.1" @bind="customWasher.h" />
+                            <input id="thickness-h" type="number" step="0.1" min="0.1" @bind="customWasher.h" />
                             <span class="unit">mm</span>
                         </div>
                         <small class="hint">Washer thickness</small>
                     </div>
 
                     <div class="form-group">
-                        <label>Washer Material</label>
-                        <select @bind="input.WasherMaterial" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #dee2e6; border-radius: 4px;">
+                        <label for="washer-material">Washer Material</label>
+                        <select id="washer-material" @bind="input.WasherMaterial" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #dee2e6; border-radius: 4px;">
                             @foreach (var mat in materials)
                             {
                                 <option value="@mat.Name">@mat.ToString()</option>
@@ -2539,6 +2550,10 @@ else
 
             if (validationMessages.Count > 0)
             {
+                // Back to the form, where the messages are. A shared link is a fragment-only
+                // navigation, so a link that fails validation while results are on screen would
+                // otherwise leave the PREVIOUS link's results standing under the new banner.
+                showResults = false;
                 await Analytics.TrackCalculationError("single-bolt", "validation_failed", string.Join("; ", validationMessages));
                 return;
             }

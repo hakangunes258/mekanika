@@ -195,11 +195,26 @@ public class ModuleMetadataService
                 Route = "/ball-bearing",
                 Category = "Bearings",
                 Icon = "🔘",
-                Description = "Calculate ball bearing life (L10, L10h) according to ISO 281. Supports deep groove ball bearings and angular contact ball bearings. Analyze equivalent loads, bearing selection, and operating hours.",
+                Description = "Ball bearing life from the ISO 281 basic rating life (L10, L10h) with the a1 reliability factor, plus the ISO 76 static safety check. Deep groove and angular contact bearings, equivalent loads and operating hours.",
                 Keywords = "ball bearing, bearing life, L10 life, ISO 281, deep groove bearing, angular contact bearing, bearing calculation",
                 RelatedModules = new[] { "roller-bearing", "bearings", "gear-pair" },
-                IsVerified = true,
-                VerificationStandards = new[] { "ISO 281", "DIN 26281", "DIN 628" },
+                // NOT verified, and DIN 26281 is gone from the list rather than left
+                // standing: that standard is ISO/TS 16281's modified REFERENCE rating
+                // life for universally loaded bearings - internal load distribution,
+                // misalignment - and none of it is implemented. What is implemented is
+                // the ISO 281 basic rating life with a1 and the ISO 76 static check,
+                // which the description now says. aISO, the lubrication film, the
+                // contamination factor and the fatigue load limit are out of scope and
+                // the results card says so; the symbol is deliberately L_na, not L_nah,
+                // because the latter would imply a1 AND aISO.
+                //
+                // Two model simplifications of its own, both stated on the page: the 15
+                // degree angular contact series uses one catalogue e/X/Y pair across the
+                // whole i*Fa/C0 range, where ISO 281 makes them depend on it; and a
+                // matched pair's LIFE is computed as one bearing carrying the whole load
+                // (its static side does use the pair's X0/Y0 and 2*C0).
+                IsVerified = false,
+                VerificationStandards = new[] { "ISO 281", "ISO 76", "DIN 628" },
                 HasVideo = false
             },
 
@@ -210,11 +225,19 @@ public class ModuleMetadataService
                 Route = "/roller-bearing",
                 Category = "Bearings",
                 Icon = "🛞",
-                Description = "Calculate roller bearing life and load capacity according to ISO 281. Supports cylindrical roller bearings (radial loads) and tapered roller bearings (combined radial and axial loads).",
+                Description = "Roller bearing life from the ISO 281 basic rating life (L10, L10h) with the a1 reliability factor, plus the ISO 76 static safety check. Cylindrical roller bearings under radial load and tapered roller bearings under combined load.",
                 Keywords = "roller bearing, cylindrical bearing, tapered roller bearing, bearing life, ISO 281, bearing calculation, combined loads",
                 RelatedModules = new[] { "ball-bearing", "bearings", "gear-pair" },
-                IsVerified = true,
-                VerificationStandards = new[] { "ISO 281", "DIN 26281", "DIN 720" },
+                // NOT verified, for the same reasons as ball-bearing above: DIN 26281 is
+                // ISO/TS 16281's modified reference rating life and is not implemented,
+                // so it is off the list; aISO, lubrication, contamination and the fatigue
+                // load limit are out of scope. Its own simplification is the tapered
+                // pair: a single tapered roller bearing generates 0,5*Fr/Y of axial force
+                // itself, and this module takes Fa as entered rather than resolving the
+                // O or X arrangement, so a life computed at Fa = 0 is optimistic. The
+                // page warns about exactly that, with the figure.
+                IsVerified = false,
+                VerificationStandards = new[] { "ISO 281", "ISO 76", "DIN 720" },
                 HasVideo = false
             },
 
@@ -242,10 +265,19 @@ public class ModuleMetadataService
                 Route = "/compression-spring",
                 Category = "Springs",
                 Icon = "🌀",
-                Description = "Design helical compression springs according to EN 13906-1. Calculate spring rate, solid height, stresses, buckling stability, and fatigue life.",
+                Description = "Helical compression spring design based on EN 13906-1: spring rate, solid length, stresses, buckling stability and fatigue life. The static check is a conservative simplification of the standard's own method.",
                 Keywords = "compression spring, helical spring, spring design, spring rate, coil spring, buckling, EN 13906",
                 RelatedModules = new[] { "extension-spring", "torsion-spring", "materials" },
-                IsVerified = true,
+                // NOT verified, and the description says so rather than claiming the
+                // standard. Two deviations are documented on the page itself: the static
+                // check compares the Wahl-CORRECTED stress against 0,45*Rm, where
+                // EN 13906-1 checks the uncorrected stress against about 0,5*Rm (1,53
+                // against about 2,01 on the page's own example, i.e. conservative); and
+                // Rm is a single value per wire grade rather than EN 10270's
+                // diameter-dependent curve, which is NOT conservative for thick wire.
+                // Promote this only once the standard's own static method and the
+                // EN 10270 Rm table are implemented - both wait on the standards.
+                IsVerified = false,
                 VerificationStandards = new[] { "EN 13906-1", "DIN 2089" },
                 HasVideo = false
             },
@@ -257,10 +289,14 @@ public class ModuleMetadataService
                 Route = "/extension-spring",
                 Category = "Springs",
                 Icon = "🔗",
-                Description = "Design helical extension springs with hooks. Calculate spring rate, initial tension, hook stresses, deflection, and fatigue life per EN 13906-2.",
+                Description = "Helical extension spring design with hooks, based on EN 13906-2: spring rate, initial tension, hook bending and shear stresses, deflection and fatigue life.",
                 Keywords = "extension spring, tension spring, spring design, spring calculation, spring rate, hook stress",
                 RelatedModules = new[] { "compression-spring", "torsion-spring", "materials" },
-                IsVerified = true,
+                // NOT verified: Rm is a single value per wire grade rather than
+                // EN 10270's diameter-dependent curve (not conservative for thick
+                // wire), and EN 13906-2's own initial-tension band is a practice
+                // range here. The results page states the Rm limitation.
+                IsVerified = false,
                 VerificationStandards = new[] { "EN 13906-2", "DIN 2089" },
                 HasVideo = false
             },
@@ -272,10 +308,15 @@ public class ModuleMetadataService
                 Route = "/torsion-spring",
                 Category = "Springs",
                 Icon = "🔄",
-                Description = "Design helical torsion springs for rotational applications. Calculate torque-angle relationship, bending stress, and fatigue analysis per EN 13906-3.",
+                Description = "Helical torsion spring design based on EN 13906-3: torque-angle rate, bending stress, bore and mandrel clearance, and fatigue life.",
                 Keywords = "torsion spring, rotational spring, spring torque, angular deflection, bending stress, EN 13906",
                 RelatedModules = new[] { "compression-spring", "extension-spring", "materials" },
-                IsVerified = true,
+                // NOT verified: Rm is a single value per wire grade rather than
+                // EN 10270's diameter-dependent curve (not conservative for thick
+                // wire), and the reduction applied to the allowable stress for an
+                // opening load is a practice figure, not EN 13906-3's own. The
+                // results page states the Rm limitation.
+                IsVerified = false,
                 VerificationStandards = new[] { "EN 13906-3", "DIN 2089" },
                 HasVideo = false
             },

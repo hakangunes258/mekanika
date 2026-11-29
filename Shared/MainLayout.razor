@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 
 @*
     The sidebar is fixed and always visible on desktop. Below 768px app.css slides
@@ -38,9 +39,33 @@
 
 @code {
     private bool navOpen;
+    private bool navOpenLastRendered;
 
     protected override void OnInitialized()
         => Navigation.LocationChanged += OnLocationChanged;
+
+    /// <summary>
+    /// Hands the drawer's new state to the page AFTER the render that applied it.
+    /// It has to be after: the closed drawer is visibility:hidden (app.css), and a
+    /// hidden element cannot take focus, so calling this from ToggleNav would focus
+    /// nothing. shell.js then moves focus into the menu, listens for Escape, and
+    /// returns focus to the toggle when it closes.
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (navOpen == navOpenLastRendered) return;
+        navOpenLastRendered = navOpen;
+
+        try
+        {
+            await JS.InvokeVoidAsync("mekanikaNavOpened", navOpen);
+        }
+        catch
+        {
+            // Focus management is a courtesy; an old cached shell.js must not throw
+            // out of a render.
+        }
+    }
 
     private void ToggleNav() => navOpen = !navOpen;
 

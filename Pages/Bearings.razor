@@ -22,8 +22,8 @@
     
     <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
         <div class="form-group">
-            <label>Bearing Type</label>
-            <select @bind="selectedType">
+            <label for="bearing-type">Bearing Type</label>
+            <select id="bearing-type" @bind="selectedType">
                 <option value="All">All Types</option>
                 <option value="Deep Groove Ball">Deep Groove Ball</option>
                 <option value="Cylindrical Roller">Cylindrical Roller</option>
@@ -33,16 +33,16 @@
         </div>
         
         <div class="form-group">
-            <label>Bore Diameter (d)</label>
+            <label for="bore-diameter-d">Bore Diameter (d)</label>
             <div class="input-group">
-                <input type="number" @bind="filterBore" placeholder="e.g. 30" />
+                <input id="bore-diameter-d" type="number" @bind="filterBore" placeholder="e.g. 30" />
                 <span class="unit">mm</span>
             </div>
         </div>
         
         <div class="form-group">
-            <label>Search Designation</label>
-            <input type="text" @bind="searchText" placeholder="e.g. 6205" />
+            <label for="search-designation">Search Designation</label>
+            <input id="search-designation" type="text" @bind="searchText" placeholder="e.g. 6205" />
         </div>
     </div>
 </div>
@@ -76,12 +76,12 @@
 
             <div class="entry-form-grid">
                 <div class="form-group">
-                    <label>Designation</label>
-                    <input type="text" @bind="draft.Designation" placeholder="e.g. 6205-2RS-SPECIAL" />
+                    <label for="designation">Designation</label>
+                    <input id="designation" type="text" @bind="draft.Designation" placeholder="e.g. 6205-2RS-SPECIAL" />
                 </div>
                 <div class="form-group">
-                    <label>Type</label>
-                    <select @bind="draft.Type">
+                    <label for="type">Type</label>
+                    <select id="type" @bind="draft.Type">
                         <option value="@BearingService.TypeDeepGroove">Deep Groove Ball</option>
                         <option value="@BearingService.TypeCylindrical">Cylindrical Roller</option>
                         <option value="@BearingService.TypeTapered">Tapered Roller</option>
@@ -89,35 +89,35 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Bore d (mm)</label>
-                    <input type="number" step="0.1" @bind="draft.Bore" />
+                    <label for="bore-d-mm">Bore d (mm)</label>
+                    <input id="bore-d-mm" type="number" step="0.1" @bind="draft.Bore" />
                 </div>
                 <div class="form-group">
-                    <label>Outside diameter D (mm)</label>
-                    <input type="number" step="0.1" @bind="draft.Outer" />
+                    <label for="outside-diameter-d-mm">Outside diameter D (mm)</label>
+                    <input id="outside-diameter-d-mm" type="number" step="0.1" @bind="draft.Outer" />
                 </div>
                 <div class="form-group">
-                    <label>Width B/T (mm)</label>
-                    <input type="number" step="0.1" @bind="draft.Width" />
+                    <label for="width-b-t-mm">Width B/T (mm)</label>
+                    <input id="width-b-t-mm" type="number" step="0.1" @bind="draft.Width" />
                 </div>
                 <div class="form-group">
-                    <label>Dynamic rating C (kN)</label>
-                    <input type="number" step="0.1" @bind="draft.C" />
+                    <label for="dynamic-rating-c-kn">Dynamic rating C (kN)</label>
+                    <input id="dynamic-rating-c-kn" type="number" step="0.1" @bind="draft.C" />
                 </div>
                 <div class="form-group">
-                    <label>Static rating C₀ (kN)</label>
-                    <input type="number" step="0.1" @bind="draft.C0" />
+                    <label for="static-rating-c-kn">Static rating C₀ (kN)</label>
+                    <input id="static-rating-c-kn" type="number" step="0.1" @bind="draft.C0" />
                 </div>
                 <div class="form-group">
-                    <label>Limiting speed (rpm)</label>
-                    <input type="number" step="100" @bind="draft.LimitSpeed" />
+                    <label for="limiting-speed-rpm">Limiting speed (rpm)</label>
+                    <input id="limiting-speed-rpm" type="number" step="100" @bind="draft.LimitSpeed" />
                 </div>
 
                 @if (draft.IsDeepGroove)
                 {
                     <div class="form-group">
-                        <label>f₀ (ISO 76)</label>
-                        <input type="number" step="0.1" @bind="draft.f0" />
+                        <label for="f-iso-76">f₀ (ISO 76)</label>
+                        <input id="f-iso-76" type="number" step="0.1" @bind="draft.f0" />
                         <small>Drives the X/Y factors under combined load</small>
                     </div>
                 }
@@ -125,32 +125,32 @@
                 @if (draft.IsTapered || draft.IsAngular)
                 {
                     <div class="form-group">
-                        <label>e — F<sub>a</sub>/F<sub>r</sub> limit</label>
-                        <input type="number" step="0.01" @bind="draft.e" />
+                        <label for="e-f-a-f-r-limit">e — F<sub>a</sub>/F<sub>r</sub> limit</label>
+                        <input id="e-f-a-f-r-limit" type="number" step="0.01" @bind="draft.e" />
                     </div>
                     <div class="form-group">
-                        <label>Y — dynamic axial factor</label>
-                        <input type="number" step="0.01" @bind="draft.Y" />
+                        <label for="y-dynamic-axial-factor">Y — dynamic axial factor</label>
+                        <input id="y-dynamic-axial-factor" type="number" step="0.01" @bind="draft.Y" />
                     </div>
                     <div class="form-group">
-                        <label>Y₀ — static axial factor</label>
-                        <input type="number" step="0.01" @bind="draft.Y0" />
+                        <label for="y-static-axial-factor">Y₀ — static axial factor</label>
+                        <input id="y-static-axial-factor" type="number" step="0.01" @bind="draft.Y0" />
                     </div>
                 }
 
                 @if (draft.IsAngular)
                 {
                     <div class="form-group">
-                        <label>Contact angle α (°)</label>
-                        <input type="number" step="1" @bind="draft.ContactAngle" />
+                        <label for="contact-angle">Contact angle α (°)</label>
+                        <input id="contact-angle" type="number" step="1" @bind="draft.ContactAngle" />
                     </div>
                     <div class="form-group">
-                        <label>X — radial factor</label>
-                        <input type="number" step="0.01" @bind="draft.X" />
+                        <label for="x-radial-factor">X — radial factor</label>
+                        <input id="x-radial-factor" type="number" step="0.01" @bind="draft.X" />
                     </div>
                     <div class="form-group">
-                        <label>Limiting speed, oil (rpm)</label>
-                        <input type="number" step="100" @bind="draft.LimitSpeedOil" />
+                        <label for="limiting-speed-oil-rpm">Limiting speed, oil (rpm)</label>
+                        <input id="limiting-speed-oil-rpm" type="number" step="100" @bind="draft.LimitSpeedOil" />
                         <small>Left at 0, the grease value is used</small>
                     </div>
                 }

@@ -27,30 +27,30 @@
         <div class="card">
             <div class="card-header"><ModuleIcon Type="geometry" Size="medium" Style="solid" /><h2>Geometry</h2></div>
             <div class="form-group">
-                <label>Nominal Diameter (d)</label>
+                <label for="nominal-diameter-d">Nominal Diameter (d)</label>
                 <div class="input-group">
-                    <input type="number" step="0.001" @bind="engine.NominalDiameter" @bind:after="UpdateTolerances" placeholder="e.g. 50" />
+                    <input id="nominal-diameter-d" type="number" step="0.001" @bind="engine.NominalDiameter" @bind:after="UpdateTolerances" placeholder="e.g. 50" />
                     <span class="unit">mm</span>
                 </div>
             </div>
             <div class="form-group">
-                <label>Fit Length (L)</label>
+                <label for="fit-length-l">Fit Length (L)</label>
                 <div class="input-group">
-                    <input type="number" step="0.001" @bind="engine.FitLength" placeholder="e.g. 40" />
+                    <input id="fit-length-l" type="number" step="0.001" @bind="engine.FitLength" placeholder="e.g. 40" />
                     <span class="unit">mm</span>
                 </div>
             </div>
             <div class="form-group">
-                <label>Shaft Inner Diameter (di)</label>
+                <label for="shaft-inner-diameter-di">Shaft Inner Diameter (di)</label>
                 <div class="input-group">
-                    <input type="number" step="0.001" @bind="engine.ShaftInnerDiameter" placeholder="0 for solid" />
+                    <input id="shaft-inner-diameter-di" type="number" step="0.001" @bind="engine.ShaftInnerDiameter" placeholder="0 for solid" />
                     <span class="unit">mm</span>
                 </div>
             </div>
             <div class="form-group">
-                <label>Hub Outer Diameter (Da)</label>
+                <label for="hub-outer-diameter-da">Hub Outer Diameter (Da)</label>
                 <div class="input-group">
-                    <input type="number" step="0.001" @bind="engine.HubOuterDiameter" placeholder="e.g. 80" />
+                    <input id="hub-outer-diameter-da" type="number" step="0.001" @bind="engine.HubOuterDiameter" placeholder="e.g. 80" />
                     <span class="unit">mm</span>
                 </div>
             </div>
@@ -67,8 +67,8 @@
                 </div>
             }
             <div class="form-group">
-                <label>Shaft Fit</label>
-                <select @bind="selectedShaftFit" @bind:after="UpdateTolerances">
+                <label for="shaft-fit">Shaft Fit</label>
+                <select id="shaft-fit" @bind="selectedShaftFit" @bind:after="UpdateTolerances">
                     <option value="n6">n6</option>
                     <option value="p6">p6</option>
                     <option value="r6">r6</option>
@@ -79,29 +79,29 @@
                 </select>
             </div>
             <div class="form-group">
-                <label>Shaft Upper Deviation (es)</label>
-                <div class="input-group"><input type="number" step="0.1" @bind="engine.ShaftUpperDeviation" disabled="@(!isCustomShaft)" /><span class="unit">μm</span></div>
+                <label for="shaft-upper-deviation-es">Shaft Upper Deviation (es)</label>
+                <div class="input-group"><input id="shaft-upper-deviation-es" type="number" step="0.1" @bind="engine.ShaftUpperDeviation" disabled="@(!isCustomShaft)" /><span class="unit">μm</span></div>
             </div>
             <div class="form-group">
-                <label>Shaft Lower Deviation (ei)</label>
-                <div class="input-group"><input type="number" step="0.1" @bind="engine.ShaftLowerDeviation" disabled="@(!isCustomShaft)" /><span class="unit">μm</span></div>
+                <label for="shaft-lower-deviation-ei">Shaft Lower Deviation (ei)</label>
+                <div class="input-group"><input id="shaft-lower-deviation-ei" type="number" step="0.1" @bind="engine.ShaftLowerDeviation" disabled="@(!isCustomShaft)" /><span class="unit">μm</span></div>
             </div>
             <hr />
             <div class="form-group">
-                <label>Hub Fit</label>
-                <select @bind="selectedHubFit" @bind:after="UpdateTolerances">
+                <label for="hub-fit">Hub Fit</label>
+                <select id="hub-fit" @bind="selectedHubFit" @bind:after="UpdateTolerances">
                     <option value="H7">H7</option>
                     <option value="H6">H6</option>
                     <option value="custom">Custom</option>
                 </select>
             </div>
             <div class="form-group">
-                <label>Hub Upper Deviation (ES)</label>
-                <div class="input-group"><input type="number" step="0.1" @bind="engine.HubUpperDeviation" disabled="@(!isCustomHub)" /><span class="unit">μm</span></div>
+                <label for="hub-upper-deviation-es">Hub Upper Deviation (ES)</label>
+                <div class="input-group"><input id="hub-upper-deviation-es" type="number" step="0.1" @bind="engine.HubUpperDeviation" disabled="@(!isCustomHub)" /><span class="unit">μm</span></div>
             </div>
             <div class="form-group">
-                <label>Hub Lower Deviation (EI)</label>
-                <div class="input-group"><input type="number" step="0.1" @bind="engine.HubLowerDeviation" disabled="@(!isCustomHub)" /><span class="unit">μm</span></div>
+                <label for="hub-lower-deviation-ei">Hub Lower Deviation (EI)</label>
+                <div class="input-group"><input id="hub-lower-deviation-ei" type="number" step="0.1" @bind="engine.HubLowerDeviation" disabled="@(!isCustomHub)" /><span class="unit">μm</span></div>
             </div>
         </div>
 
@@ -109,29 +109,29 @@
         <div class="card">
             <div class="card-header"><ModuleIcon Type="gear" Size="medium" Style="solid" /><h2>Operating Conditions</h2></div>
             <div class="form-group">
-                <label>Rotational Speed</label>
-                <div class="input-group"><input type="number" step="100" @bind="engine.RotationalSpeed" /><span class="unit">rpm</span></div>
+                <label for="rotational-speed">Rotational Speed</label>
+                <div class="input-group"><input id="rotational-speed" type="number" step="100" @bind="engine.RotationalSpeed" /><span class="unit">rpm</span></div>
             </div>
             <div class="form-group">
-                <label>Shaft Service Temperature</label>
-                <div class="input-group"><input type="number" step="5" @bind="engine.ShaftServiceTemperature" /><span class="unit">°C</span></div>
+                <label for="shaft-service-temperature">Shaft Service Temperature</label>
+                <div class="input-group"><input id="shaft-service-temperature" type="number" step="5" @bind="engine.ShaftServiceTemperature" /><span class="unit">°C</span></div>
             </div>
             <div class="form-group">
-                <label>Hub Service Temperature</label>
-                <div class="input-group"><input type="number" step="5" @bind="engine.HubServiceTemperature" /><span class="unit">°C</span></div>
+                <label for="hub-service-temperature">Hub Service Temperature</label>
+                <div class="input-group"><input id="hub-service-temperature" type="number" step="5" @bind="engine.HubServiceTemperature" /><span class="unit">°C</span></div>
             </div>
             <hr/>
             <div class="form-group">
-                <label>Applied Torque</label>
-                <div class="input-group"><input type="number" step="1" @bind="engine.AppliedTorque" placeholder="Optional" /><span class="unit">Nm</span></div>
+                <label for="applied-torque">Applied Torque</label>
+                <div class="input-group"><input id="applied-torque" type="number" step="1" @bind="engine.AppliedTorque" placeholder="Optional" /><span class="unit">Nm</span></div>
             </div>
             <div class="form-group">
-                <label>Applied Axial Force</label>
-                <div class="input-group"><input type="number" step="10" @bind="engine.AppliedAxialForce" placeholder="Optional" /><span class="unit">N</span></div>
+                <label for="applied-axial-force">Applied Axial Force</label>
+                <div class="input-group"><input id="applied-axial-force" type="number" step="10" @bind="engine.AppliedAxialForce" placeholder="Optional" /><span class="unit">N</span></div>
             </div>
             <div class="form-group">
-                <label>Application Factor (φ)</label>
-                <select @bind="selectedLoadFactor" @bind:after="OnLoadFactorChanged">
+                <label for="application-factor">Application Factor (φ)</label>
+                <select id="application-factor" @bind="selectedLoadFactor" @bind:after="OnLoadFactorChanged">
                     <option value="1.0">1.0 - Static load</option>
                     <option value="1.25">1.25 - Light shock</option>
                     <option value="1.5">1.5 - Moderate shock</option>
@@ -145,24 +145,24 @@
         <div class="card">
             <div class="card-header"><ModuleIcon Type="surface" Size="medium" Style="solid" /><h2>Physical Properties</h2></div>
             <div class="form-group">
-                <label>Shaft Surface Roughness (Rz)</label>
-                <div class="input-group"><input type="number" step="0.1" @bind="engine.ShaftRoughness" /><span class="unit">μm</span></div>
+                <label for="shaft-surface-roughness-rz">Shaft Surface Roughness (Rz)</label>
+                <div class="input-group"><input id="shaft-surface-roughness-rz" type="number" step="0.1" @bind="engine.ShaftRoughness" /><span class="unit">μm</span></div>
                 <small style="color: #6c757d; font-size: 12px;">Peak-to-valley height</small>
             </div>
             <div class="form-group">
-                <label>Hub Surface Roughness (Rz)</label>
-                <div class="input-group"><input type="number" step="0.1" @bind="engine.HubRoughness" /><span class="unit">μm</span></div>
+                <label for="hub-surface-roughness-rz">Hub Surface Roughness (Rz)</label>
+                <div class="input-group"><input id="hub-surface-roughness-rz" type="number" step="0.1" @bind="engine.HubRoughness" /><span class="unit">μm</span></div>
                 <small style="color: #6c757d; font-size: 12px;">Peak-to-valley height</small>
             </div>
             <hr/>
             <div class="form-group">
-                <label>Friction Coefficient (Rotation/Torque)</label>
-                <div class="input-group"><input type="number" step="0.01" @bind="engine.FrictionCoefficientTorque" /><span class="unit">-</span></div>
+                <label for="friction-coefficient-rotation-torque">Friction Coefficient (Rotation/Torque)</label>
+                <div class="input-group"><input id="friction-coefficient-rotation-torque" type="number" step="0.01" @bind="engine.FrictionCoefficientTorque" /><span class="unit">-</span></div>
                 <small style="color: #6c757d; font-size: 12px;">For torque transmission</small>
             </div>
             <div class="form-group">
-                <label>Friction Coefficient (Axial/Assembly)</label>
-                <div class="input-group"><input type="number" step="0.01" @bind="engine.FrictionCoefficientAssembly" /><span class="unit">-</span></div>
+                <label for="friction-coefficient-axial-assembly">Friction Coefficient (Axial/Assembly)</label>
+                <div class="input-group"><input id="friction-coefficient-axial-assembly" type="number" step="0.01" @bind="engine.FrictionCoefficientAssembly" /><span class="unit">-</span></div>
                 <small style="color: #6c757d; font-size: 12px;">For assembly and axial force</small>
             </div>
         </div>
@@ -171,8 +171,8 @@
         <div class="card">
             <div class="card-header"><ModuleIcon Type="material" Size="medium" Style="solid" /><h2>Materials</h2></div>
             <div class="form-group">
-                <label>Shaft Material</label>
-                <select @bind="selectedShaftMaterialIndex">
+                <label for="shaft-material">Shaft Material</label>
+                <select id="shaft-material" @bind="selectedShaftMaterialIndex">
                     @for (int i = 0; i < materials.Count; i++) { <option value="@i">@materials[i].ToString()</option> }
                 </select>
                 @if (materials.Any())
@@ -183,8 +183,8 @@
                 }
             </div>
             <div class="form-group">
-                <label>Hub Material</label>
-                <select @bind="selectedHubMaterialIndex">
+                <label for="hub-material">Hub Material</label>
+                <select id="hub-material" @bind="selectedHubMaterialIndex">
                     @for (int i = 0; i < materials.Count; i++) { <option value="@i">@materials[i].ToString()</option> }
                 </select>
                 @if (materials.Any())
@@ -423,6 +423,59 @@ else
                     <tr class="@GetSafetyRowClass(engine.SafetyFactorHubStress)"><td>Hub — @engine.HubGoverningState, at the @engine.HubStressPoint</td><td>SF<sub>hub</sub></td><td>@FormatSafetyFactor(engine.SafetyFactorHubStress)</td><td>@GetSafetyStatus(engine.SafetyFactorHubStress)</td></tr>
                 </tbody>
             </table>
+
+            @*
+                The overall verdict. Without it the only sign of a failing design was the
+                colour of one row: a combined-load joint at SF_res 0,90 reported FAIL in the
+                table and said nothing anywhere else, and the resultant row is the last of
+                five - exactly the one a reader scrolling to the bottom of a long report
+                skims past. Taper fit and clamp connection have carried a verdict all along.
+
+                The advice follows the GOVERNING check, for the reason recorded in
+                ClampConnectionEngine: telling someone whose hub is yielding to tighten the
+                fit makes the only failing check worse.
+            *@
+            @{
+                string remedy = engine.GoverningCheck switch
+                {
+                    "slipping" => engine.InterferenceLossReasons.Count > 0
+                        ? "There is no interference left at the loose limit — see the reasons given under Interference & Pressure above."
+                        : "Slipping governs: a tighter shaft tolerance, a longer or larger fit, or a smoother finish on both parts raises the minimum capacity. The applied load is carried by friction alone, so nothing else changes it.",
+                    "shaft yield" => "The shaft yields first: use a looser shaft tolerance, a higher-strength shaft, or a thicker wall if it is bored — a hollow shaft peaks at its bore, not at the fit surface.",
+                    "hub yield" => "The hub yields first: increase the hub outside diameter Da, use a higher-strength hub, or choose a looser fit class.",
+                    _ => "Review the loading and the geometry."
+                };
+            }
+            @if (engine.SafetyFactorMin >= 900)
+            {
+                <div class="alert alert-success" style="margin-top: 16px;">
+                    ✓ <strong>OK:</strong> No applied load and no stress to check — enter the torque,
+                    the axial force, or both to have the joint judged.
+                </div>
+            }
+            else if (engine.SafetyFactorMin < 1.0)
+            {
+                <div class="alert alert-danger" style="margin-top: 16px;">
+                    ⚠️ <strong>Warning:</strong> Design is unsafe — the governing check is
+                    <strong>@engine.GoverningCheck</strong> at @engine.SafetyFactorMin.ToString("F2").
+                    @remedy
+                </div>
+            }
+            else if (engine.SafetyFactorMin < 1.5)
+            {
+                <div class="alert alert-warning" style="margin-top: 16px;">
+                    ⚡ <strong>Note:</strong> Safety factor is marginal — the governing check is
+                    <strong>@engine.GoverningCheck</strong> at @engine.SafetyFactorMin.ToString("F2").
+                    @remedy
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-success" style="margin-top: 16px;">
+                    ✓ <strong>OK:</strong> Design meets safety requirements. The governing check is
+                    <strong>@engine.GoverningCheck</strong> at @engine.SafetyFactorMin.ToString("F2").
+                </div>
+            }
         </div>
     </div>
 
@@ -645,6 +698,10 @@ else
 
             if (validationMessages.Count > 0)
             {
+                // Back to the form, where the messages are. A shared link is a fragment-only
+                // navigation, so a link that fails validation while results are on screen would
+                // otherwise leave the PREVIOUS link's results standing under the new banner.
+                showResults = false;
                 await Analytics.TrackCalculationError("interference-fit", "validation_failed", string.Join("; ", validationMessages));
                 return;
             }

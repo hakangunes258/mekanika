@@ -26,33 +26,33 @@
             </div>
 
             <div class="form-group">
-                <label>Outer Diameter (D<sub>e</sub>)</label>
+                <label for="outer-diameter-d-e">Outer Diameter (D<sub>e</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.OuterDiameter" placeholder="e.g. 40" />
+                    <input id="outer-diameter-d-e" type="number" step="0.1" @bind="engine.OuterDiameter" placeholder="e.g. 40" />
                     <span class="unit">mm</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Inner Diameter (D<sub>i</sub>)</label>
+                <label for="inner-diameter-d-i">Inner Diameter (D<sub>i</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.InnerDiameter" placeholder="e.g. 20.4" />
+                    <input id="inner-diameter-d-i" type="number" step="0.1" @bind="engine.InnerDiameter" placeholder="e.g. 20.4" />
                     <span class="unit">mm</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Material Thickness (t)</label>
+                <label for="material-thickness-t">Material Thickness (t)</label>
                 <div class="input-group">
-                    <input type="number" step="0.05" @bind="engine.Thickness" placeholder="e.g. 2.25" />
+                    <input id="material-thickness-t" type="number" step="0.05" @bind="engine.Thickness" placeholder="e.g. 2.25" />
                     <span class="unit">mm</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Free Overall Height (l<sub>0</sub>)</label>
+                <label for="free-overall-height-l-0">Free Overall Height (l<sub>0</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="0.05" @bind="engine.FreeHeight" placeholder="e.g. 3.15" />
+                    <input id="free-overall-height-l-0" type="number" step="0.05" @bind="engine.FreeHeight" placeholder="e.g. 3.15" />
                     <span class="unit">mm</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">
@@ -89,8 +89,8 @@
                false, so a bool-bound select cannot tell its two options apart - the gear
                module shipped a dead dialog that way. *@
             <div class="form-group">
-                <label>Contact Surfaces</label>
-                <select @bind="constructionMode" @bind:after="OnConstructionChanged">
+                <label for="contact-surfaces">Contact Surfaces</label>
+                <select id="contact-surfaces" @bind="constructionMode" @bind:after="OnConstructionChanged">
                     <option value="Plain">No contact surfaces &mdash; t' = t, K&#8324; = 1</option>
                     <option value="Contact">With contact surfaces and reduced thickness t'</option>
                 </select>
@@ -104,9 +104,9 @@
             @if (engine.HasContactSurfaces)
             {
                 <div class="form-group">
-                    <label>Reduced Thickness (t')</label>
+                    <label for="reduced-thickness-t">Reduced Thickness (t')</label>
                     <div class="input-group">
-                        <input type="number" step="0.01" @bind="engine.ReducedThickness" placeholder="blank = 0.94 t" />
+                        <input id="reduced-thickness-t" type="number" step="0.01" @bind="engine.ReducedThickness" placeholder="blank = 0.94 t" />
                         <span class="unit">mm</span>
                     </div>
                     <small style="color: #6c757d; font-size: 12px;">
@@ -120,18 +120,18 @@
             }
 
             <div class="form-group">
-                <label>Discs in Parallel (n)</label>
+                <label for="discs-in-parallel-n">Discs in Parallel (n)</label>
                 <div class="input-group">
-                    <input type="number" step="1" min="1" @bind="engine.ParallelCount" />
+                    <input id="discs-in-parallel-n" type="number" step="1" min="1" @bind="engine.ParallelCount" />
                     <span class="unit">discs</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">Nested the same way round. Multiplies force, not travel.</small>
             </div>
 
             <div class="form-group">
-                <label>Sets in Series (i)</label>
+                <label for="sets-in-series-i">Sets in Series (i)</label>
                 <div class="input-group">
-                    <input type="number" step="1" min="1" @bind="engine.SeriesCount" />
+                    <input id="sets-in-series-i" type="number" step="1" min="1" @bind="engine.SeriesCount" />
                     <span class="unit">sets</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">Alternating, face to face. Multiplies travel, not force.</small>
@@ -146,8 +146,8 @@
             </div>
 
             <div class="form-group">
-                <label>Grade</label>
-                <select @bind="selectedMaterial" @bind:after="OnMaterialChanged">
+                <label for="grade">Grade</label>
+                <select id="grade" @bind="selectedMaterial" @bind:after="OnMaterialChanged">
                     @foreach (var m in DiscSpringEngine.Materials)
                     {
                         <option value="@m.Key">@m.Value.Name</option>
@@ -156,17 +156,17 @@
             </div>
 
             <div class="form-group">
-                <label>Elastic Modulus (E)</label>
+                <label for="elastic-modulus-e">Elastic Modulus (E)</label>
                 <div class="input-group">
-                    <input type="number" step="1000" @bind="engine.ElasticModulus" />
+                    <input id="elastic-modulus-e" type="number" step="1000" @bind="engine.ElasticModulus" />
                     <span class="unit">MPa</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Poisson's Ratio (&nu;)</label>
+                <label for="poisson-s-ratio">Poisson's Ratio (&nu;)</label>
                 <div class="input-group">
-                    <input type="number" step="0.01" @bind="engine.PoissonRatio" />
+                    <input id="poisson-s-ratio" type="number" step="0.01" @bind="engine.PoissonRatio" />
                     <span class="unit">-</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">
@@ -176,9 +176,9 @@
             </div>
 
             <div class="form-group">
-                <label>Permissible Static Stress at Point I</label>
+                <label for="permissible-static-stress-at-point-i">Permissible Static Stress at Point I</label>
                 <div class="input-group">
-                    <input type="number" step="50" @bind="engine.PermissibleStaticStress" />
+                    <input id="permissible-static-stress-at-point-i" type="number" step="50" @bind="engine.PermissibleStaticStress" />
                     <span class="unit">MPa</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">
@@ -197,8 +197,8 @@
             </div>
 
             <div class="form-group">
-                <label>Given As</label>
-                <select @bind="loadInputMode" @bind:after="OnLoadInputChanged">
+                <label for="given-as">Given As</label>
+                <select id="given-as" @bind="loadInputMode" @bind:after="OnLoadInputChanged">
                     <option value="Deflection">Deflection of one disc (s&#8321;, s&#8322;)</option>
                     <option value="Force">Force on the whole stack (F&#8321;, F&#8322;)</option>
                 </select>
@@ -207,18 +207,18 @@
             @if (engine.LoadInput == DiscSpringLoadInput.Deflection)
             {
                 <div class="form-group">
-                    <label>Position 1 &mdash; Deflection (s&#8321;)</label>
+                    <label for="position-1-deflection-s">Position 1 &mdash; Deflection (s&#8321;)</label>
                     <div class="input-group">
-                        <input type="number" step="0.01" @bind="engine.Deflection1" placeholder="e.g. 0.225" />
+                        <input id="position-1-deflection-s" type="number" step="0.01" @bind="engine.Deflection1" placeholder="e.g. 0.225" />
                         <span class="unit">mm</span>
                     </div>
                     <small style="color: #6c757d; font-size: 12px;">Preloaded rest position, per disc.</small>
                 </div>
 
                 <div class="form-group">
-                    <label>Position 2 &mdash; Deflection (s&#8322;)</label>
+                    <label for="position-2-deflection-s">Position 2 &mdash; Deflection (s&#8322;)</label>
                     <div class="input-group">
-                        <input type="number" step="0.01" @bind="engine.Deflection2" placeholder="e.g. 0.675" />
+                        <input id="position-2-deflection-s" type="number" step="0.01" @bind="engine.Deflection2" placeholder="e.g. 0.675" />
                         <span class="unit">mm</span>
                     </div>
                     @if (PreviewConeHeight > 0)
@@ -233,17 +233,17 @@
             else
             {
                 <div class="form-group">
-                    <label>Position 1 &mdash; Stack Force (F&#8321;)</label>
+                    <label for="position-1-stack-force-f">Position 1 &mdash; Stack Force (F&#8321;)</label>
                     <div class="input-group">
-                        <input type="number" step="10" @bind="engine.Force1Input" placeholder="e.g. 2300" />
+                        <input id="position-1-stack-force-f" type="number" step="10" @bind="engine.Force1Input" placeholder="e.g. 2300" />
                         <span class="unit">N</span>
                     </div>
                 </div>
 
                 <div class="form-group">
-                    <label>Position 2 &mdash; Stack Force (F&#8322;)</label>
+                    <label for="position-2-stack-force-f">Position 2 &mdash; Stack Force (F&#8322;)</label>
                     <div class="input-group">
-                        <input type="number" step="10" @bind="engine.Force2Input" placeholder="e.g. 6500" />
+                        <input id="position-2-stack-force-f" type="number" step="10" @bind="engine.Force2Input" placeholder="e.g. 6500" />
                         <span class="unit">N</span>
                     </div>
                     <small style="color: #6c757d; font-size: 12px;">
@@ -255,9 +255,9 @@
             }
 
             <div class="form-group">
-                <label>Permissible Upper Stress (&sigma;<sub>O,zul</sub>)</label>
+                <label for="permissible-upper-stress-o-zul">Permissible Upper Stress (&sigma;<sub>O,zul</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="50" @bind="engine.PermissibleUpperStress" placeholder="optional" />
+                    <input id="permissible-upper-stress-o-zul" type="number" step="50" @bind="engine.PermissibleUpperStress" placeholder="optional" />
                     <span class="unit">MPa</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">
@@ -314,6 +314,7 @@ else
                 <span>Save as PDF</span>
             }
         </button>
+        <Viewer3D Module="disc-spring" Parameters="@Build3dParameters()" />
         <ShareCalculation Module="disc-spring" State="@BuildShareState()" />
         <SaveCalculation Module="disc-spring" State="@BuildShareState()" />
     </div>
@@ -944,8 +945,15 @@ else
     /// from a computed 0.75 × 0.9 in the last bit of a double — which printed
     /// "Travel Margin −0.000 mm" under a verdict reading "s₂ is 0.000 mm beyond the
     /// limit". The engine's own warning carries the same tolerance.
+    ///
+    /// The tolerance is half of the last digit the page prints for a deflection
+    /// (0,001 mm), not a machine epsilon. Both matter and the larger one is the one
+    /// that bites: entering the FORCE the results show (1 decimal) and solving back
+    /// for s lands about 1e-6 mm past the limit, a thousand times the epsilon, and
+    /// the page then warned about an overshoot it printed as 0,000 mm. If two
+    /// deflections print the same, they are the same.
     /// </summary>
-    private double TravelTolerance => Math.Max(engine.ConeHeight, 1.0) * 1e-9;
+    private double TravelTolerance => Math.Max(5e-4, engine.ConeHeight * 1e-9);
 
     private double RawTravelMargin => 0.75 * engine.ConeHeight - engine.Position2.Deflection;
     private double TravelMargin => Math.Abs(RawTravelMargin) < TravelTolerance ? 0 : RawTravelMargin;
@@ -1099,6 +1107,10 @@ else
 
             if (validationMessages.Count > 0)
             {
+                // Back to the form, where the messages are. A shared link is a fragment-only
+                // navigation, so a link that fails validation while results are on screen would
+                // otherwise leave the PREVIOUS link's results standing under the new banner.
+                showResults = false;
                 await Analytics.TrackCalculationError("disc-spring", "validation_failed", string.Join("; ", validationMessages));
                 return;
             }
@@ -1183,6 +1195,33 @@ else
         .Set("s2", engine.Deflection2)
         .Set("F1", engine.Force1Input)
         .Set("F2", engine.Force2Input);
+
+    /// <summary>
+    /// Geometry handed to the 3D viewer. Engine values only — the viewer draws this
+    /// calculation, not a catalogue disc.
+    ///
+    /// Every key is lowercase because IJSRuntime serialises with
+    /// JsonSerializerDefaults.Web and camelCases property names on the way out;
+    /// <c>caseInsensitiveParams</c> in viewer3d.js bridges either spelling, but a
+    /// key that only reads correctly in one case is the trap that once had four
+    /// viewers drawing hardcoded defaults.
+    ///
+    /// <c>s2</c> is the per-disc working deflection and may legitimately be 0, so the
+    /// builder reads it signed — <c>num()</c> would substitute a default for it.
+    /// </summary>
+    private object Build3dParameters() => new
+    {
+        de = engine.OuterDiameter,
+        di = engine.InnerDiameter,
+        t = engine.Thickness,
+        tc = engine.CalcThickness,        // t', reduced when contact surfaces are ground
+        l0 = engine.FreeHeight,
+        h0 = engine.ConeHeight,
+        angle = engine.ConeAngle,
+        n = engine.ParallelCount,
+        i = engine.SeriesCount,
+        s2 = engine.Position2.Deflection
+    };
 
     /// <summary>
     /// Restores a state produced by <see cref="BuildShareState"/> and recalculates,

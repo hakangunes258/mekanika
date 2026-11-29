@@ -27,33 +27,33 @@
             </div>
             
             <div class="form-group">
-                <label>Mean Diameter (dm)</label>
+                <label for="mean-diameter-dm">Mean Diameter (dm)</label>
                 <div class="input-group">
-                    <input type="number" step="0.001" @bind="engine.MeanDiameter" placeholder="e.g. 50" />
+                    <input id="mean-diameter-dm" type="number" step="0.001" @bind="engine.MeanDiameter" placeholder="e.g. 50" />
                     <span class="unit">mm</span>
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Fit Length (L)</label>
+                <label for="fit-length-l">Fit Length (L)</label>
                 <div class="input-group">
-                    <input type="number" step="0.001" @bind="engine.FitLength" placeholder="e.g. 60" />
+                    <input id="fit-length-l" type="number" step="0.001" @bind="engine.FitLength" placeholder="e.g. 60" />
                     <span class="unit">mm</span>
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Shaft Inner Diameter (di) - for hollow shaft</label>
+                <label for="shaft-inner-diameter-di-for-hollow-shaft">Shaft Inner Diameter (di) - for hollow shaft</label>
                 <div class="input-group">
-                    <input type="number" step="0.001" @bind="engine.ShaftInnerDiameter" placeholder="0 for solid" />
+                    <input id="shaft-inner-diameter-di-for-hollow-shaft" type="number" step="0.001" @bind="engine.ShaftInnerDiameter" placeholder="0 for solid" />
                     <span class="unit">mm</span>
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Hub Outer Diameter (Da)</label>
+                <label for="hub-outer-diameter-da">Hub Outer Diameter (Da)</label>
                 <div class="input-group">
-                    <input type="number" step="0.001" @bind="engine.HubOuterDiameter" placeholder="e.g. 90" />
+                    <input id="hub-outer-diameter-da" type="number" step="0.001" @bind="engine.HubOuterDiameter" placeholder="e.g. 90" />
                     <span class="unit">mm</span>
                 </div>
             </div>
@@ -67,8 +67,8 @@
             </div>
             
             <div class="form-group">
-                <label>Standard Taper</label>
-                <select @bind="selectedTaper" @bind:after="OnTaperChanged">
+                <label for="standard-taper">Standard Taper</label>
+                <select id="standard-taper" @bind="selectedTaper" @bind:after="OnTaperChanged">
                     <option value="">-- Select --</option>
                     @foreach (var taper in TaperFitEngine.StandardTapers)
                     {
@@ -79,9 +79,9 @@
             </div>
             
             <div class="form-group">
-                <label>Taper Ratio (1:X)</label>
+                <label for="taper-ratio-1-x">Taper Ratio (1:X)</label>
                 <div class="input-group">
-                    <input type="number" step="0.001" @bind="engine.TaperRatio" disabled="@(!isCustomTaper)" />
+                    <input id="taper-ratio-1-x" type="number" step="0.001" @bind="engine.TaperRatio" disabled="@(!isCustomTaper)" />
                     <span class="unit">1:X</span>
                 </div>
             </div>
@@ -89,9 +89,9 @@
             <hr style="margin: 16px 0; border: none; border-top: 1px solid #eee;" />
             
             <div class="form-group">
-                <label>Axial Displacement (Δs)</label>
+                <label for="axial-displacement-s">Axial Displacement (Δs)</label>
                 <div class="input-group">
-                    <input type="number" step="0.001" @bind="engine.AxialDisplacement" placeholder="e.g. 0.5" />
+                    <input id="axial-displacement-s" type="number" step="0.001" @bind="engine.AxialDisplacement" placeholder="e.g. 0.5" />
                     <span class="unit">mm</span>
                 </div>
             </div>
@@ -99,17 +99,17 @@
             <hr style="margin: 16px 0; border: none; border-top: 1px solid #eee;" />
 
             <div class="form-group">
-                <label>Shaft Surface Roughness (Rz)</label>
+                <label for="shaft-surface-roughness-rz">Shaft Surface Roughness (Rz)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.ShaftRoughnessRz" />
+                    <input id="shaft-surface-roughness-rz" type="number" step="0.1" @bind="engine.ShaftRoughnessRz" />
                     <span class="unit">μm</span>
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Hub Surface Roughness (Rz)</label>
+                <label for="hub-surface-roughness-rz">Hub Surface Roughness (Rz)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.HubRoughnessRz" />
+                    <input id="hub-surface-roughness-rz" type="number" step="0.1" @bind="engine.HubRoughnessRz" />
                     <span class="unit">μm</span>
                 </div>
             </div>
@@ -123,17 +123,17 @@
             </div>
 
             <div class="form-group">
-                <label>Static Friction Coefficient (μs)</label>
+                <label for="static-friction-coefficient-s">Static Friction Coefficient (μs)</label>
                 <div class="input-group">
-                    <input type="number" step="0.01" @bind="engine.FrictionCoefficientStatic" />
+                    <input id="static-friction-coefficient-s" type="number" step="0.01" @bind="engine.FrictionCoefficientStatic" />
                     <span class="unit">-</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Dynamic Friction Coefficient (μd)</label>
+                <label for="dynamic-friction-coefficient-d">Dynamic Friction Coefficient (μd)</label>
                 <div class="input-group">
-                    <input type="number" step="0.01" @bind="engine.FrictionCoefficientDynamic" />
+                    <input id="dynamic-friction-coefficient-d" type="number" step="0.01" @bind="engine.FrictionCoefficientDynamic" />
                     <span class="unit">-</span>
                 </div>
             </div>
@@ -141,24 +141,24 @@
             <hr style="margin: 16px 0; border: none; border-top: 1px solid #eee;" />
             
             <div class="form-group">
-                <label>Applied Torque</label>
+                <label for="applied-torque">Applied Torque</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.AppliedTorque" placeholder="Optional" />
+                    <input id="applied-torque" type="number" step="0.1" @bind="engine.AppliedTorque" placeholder="Optional" />
                     <span class="unit">Nm</span>
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Applied Axial Force</label>
+                <label for="applied-axial-force">Applied Axial Force</label>
                 <div class="input-group">
-                    <input type="number" step="1" @bind="engine.AppliedAxialForce" placeholder="Optional" />
+                    <input id="applied-axial-force" type="number" step="1" @bind="engine.AppliedAxialForce" placeholder="Optional" />
                     <span class="unit">N</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Load Factor (φ)</label>
-                <select @bind="selectedLoadFactor" @bind:after="OnLoadFactorChanged">
+                <label for="load-factor">Load Factor (φ)</label>
+                <select id="load-factor" @bind="selectedLoadFactor" @bind:after="OnLoadFactorChanged">
                     <option value="1.0">1.0 - Static</option>
                     <option value="1.25">1.25 - Moderate shock</option>
                     <option value="1.5">1.5 - Heavy shock</option>
@@ -176,8 +176,8 @@
             </div>
             
             <div class="form-group">
-                <label>Shaft Material</label>
-                <select @bind="selectedShaftMaterialIndex">
+                <label for="shaft-material">Shaft Material</label>
+                <select id="shaft-material" @bind="selectedShaftMaterialIndex">
                     @for (int i = 0; i < materials.Count; i++)
                     {
                         <option value="@i">@materials[i].ToString()</option>
@@ -192,8 +192,8 @@
             </div>
             
             <div class="form-group">
-                <label>Hub Material</label>
-                <select @bind="selectedHubMaterialIndex">
+                <label for="hub-material">Hub Material</label>
+                <select id="hub-material" @bind="selectedHubMaterialIndex">
                     @for (int i = 0; i < materials.Count; i++)
                     {
                         <option value="@i">@materials[i].ToString()</option>
@@ -671,7 +671,9 @@ else
         // Default values
         engine.ShaftRoughnessRz = 6.3;
         engine.HubRoughnessRz = 6.3;
-        engine.TaperRatio = 10;
+        // TaperRatio is deliberately left at 0: the select starts on "-- Select --",
+        // and seeding 10 here is a cone the visitor never chose. OnTaperChanged
+        // fills it from the standard table, or seeds the custom field.
         engine.FrictionCoefficientStatic = 0.15;
         engine.FrictionCoefficientDynamic = 0.12;
 
@@ -706,15 +708,28 @@ else
             engine.LoadFactor = factor;
     }
 
+    /// <summary>
+    /// Keeps the ratio and the select in step, in all three states. Nothing selected
+    /// has to CLEAR the ratio, not leave the last one standing: the field is disabled
+    /// then, so a value left in it is one the visitor cannot see the origin of and
+    /// cannot change. Custom keeps whatever is already there and seeds 1:10 only when
+    /// there is nothing to keep.
+    /// </summary>
     private void OnTaperChanged()
     {
         isCustomTaper = selectedTaper == "custom";
-        if (!isCustomTaper && !string.IsNullOrEmpty(selectedTaper) && selectedTaper != "custom")
+
+        if (isCustomTaper)
         {
-            if (TaperFitEngine.StandardTapers.TryGetValue(selectedTaper, out double ratio))
-            {
-                engine.TaperRatio = ratio;
-            }
+            if (engine.TaperRatio <= 0) engine.TaperRatio = 10;
+        }
+        else if (TaperFitEngine.StandardTapers.TryGetValue(selectedTaper, out double ratio))
+        {
+            engine.TaperRatio = ratio;
+        }
+        else
+        {
+            engine.TaperRatio = 0;
         }
     }
 
@@ -729,7 +744,15 @@ else
             validationMessages.Clear();
             if (engine.MeanDiameter <= 0) validationMessages.Add("Mean diameter (dm) must be greater than 0.");
             if (engine.FitLength <= 0) validationMessages.Add("Fit length (L) must be greater than 0.");
-            if (engine.TaperRatio <= 0) validationMessages.Add("Taper ratio must be greater than 0.");
+            // A taper ratio has to be CHOSEN. The select starts on "-- Select --", and
+            // calculating from a default nobody picked is the one answer that is always
+            // wrong here: every pressure, force and the self-locking verdict follow from
+            // the cone angle. Only one of the two messages is shown - "must be greater
+            // than 0" on an untouched select sends the reader to a disabled field.
+            if (string.IsNullOrEmpty(selectedTaper))
+                validationMessages.Add("Select a taper ratio. Every result below follows from the cone angle, so there is no sensible default - pick a standard taper or choose Custom and enter the ratio.");
+            else if (engine.TaperRatio <= 0)
+                validationMessages.Add("Taper ratio must be greater than 0.");
             if (engine.HubOuterDiameter <= engine.MeanDiameter)
                 validationMessages.Add($"Hub outer diameter (Da) must be larger than the mean diameter ({engine.MeanDiameter:F1} mm).");
 
@@ -771,6 +794,10 @@ else
 
             if (validationMessages.Count > 0)
             {
+                // Back to the form, where the messages are. A shared link is a fragment-only
+                // navigation, so a link that fails validation while results are on screen would
+                // otherwise leave the PREVIOUS link's results standing under the new banner.
+                showResults = false;
                 await Analytics.TrackCalculationError("taper-fit", "validation_failed", string.Join("; ", validationMessages));
                 return;
             }
@@ -894,7 +921,6 @@ else
         {
             ShaftRoughnessRz = 6.3,
             HubRoughnessRz = 6.3,
-            TaperRatio = 10,
             FrictionCoefficientStatic = 0.15,
             FrictionCoefficientDynamic = 0.12
         };

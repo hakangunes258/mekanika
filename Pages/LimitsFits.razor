@@ -29,9 +29,9 @@
             </div>
 
             <div class="form-group">
-                <label>Nominal Size (D)</label>
+                <label for="nominal-size-d">Nominal Size (D)</label>
                 <div class="input-group">
-                    <input type="number" step="0.001" min="0" max="3150" @bind="engine.NominalSize" placeholder="e.g. 36" />
+                    <input id="nominal-size-d" type="number" step="0.001" min="0" max="3150" @bind="engine.NominalSize" placeholder="e.g. 36" />
                     <span class="unit">mm</span>
                 </div>
                 <small class="field-note">Common to the hole and the shaft (ISO 286-1, 3.4.1). Covered: above 0 up to and including 3150 mm.</small>
@@ -57,8 +57,8 @@
             </div>
             <div class="class-picker">
                 <div class="form-group">
-                    <label>Deviation</label>
-                    <select @bind="holeId" @bind:after="SyncClasses">
+                    <label for="deviation">Deviation</label>
+                    <select id="deviation" @bind="holeId" @bind:after="SyncClasses">
                         <option value="">— none —</option>
                         @foreach (var id in Iso286.HoleIdentifiers)
                         {
@@ -67,8 +67,8 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Grade (IT)</label>
-                    <select @bind="holeGrade" @bind:after="SyncClasses" disabled="@(holeId == "")">
+                    <label for="grade-it">Grade (IT)</label>
+                    <select id="grade-it" @bind="holeGrade" @bind:after="SyncClasses" disabled="@(holeId == "")">
                         @foreach (var g in Iso286.Grades)
                         {
                             <option value="@g">@g</option>
@@ -87,8 +87,8 @@
             </div>
             <div class="class-picker">
                 <div class="form-group">
-                    <label>Deviation</label>
-                    <select @bind="shaftId" @bind:after="SyncClasses">
+                    <label for="deviation-2">Deviation</label>
+                    <select id="deviation-2" @bind="shaftId" @bind:after="SyncClasses">
                         <option value="">— none —</option>
                         @foreach (var id in Iso286.ShaftIdentifiers)
                         {
@@ -97,8 +97,8 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Grade (IT)</label>
-                    <select @bind="shaftGrade" @bind:after="SyncClasses" disabled="@(shaftId == "")">
+                    <label for="grade-it-2">Grade (IT)</label>
+                    <select id="grade-it-2" @bind="shaftGrade" @bind:after="SyncClasses" disabled="@(shaftId == "")">
                         @foreach (var g in Iso286.Grades)
                         {
                             <option value="@g">@g</option>
@@ -116,8 +116,8 @@
                 <h2>Preferable Fits</h2>
             </div>
             <div class="form-group">
-                <label>ISO 286-1 Figures 12 and 13</label>
-                <select @bind="selectedPreferable" @bind:after="ApplyPreferable">
+                <label for="iso-286-1-figures-12-and-13">ISO 286-1 Figures 12 and 13</label>
+                <select id="iso-286-1-figures-12-and-13" @bind="selectedPreferable" @bind:after="ApplyPreferable">
                     <option value="">Choose a fit…</option>
                     <optgroup label="Hole-basis system (Figure 12)">
                         @foreach (var f in LimitsFitsEngine.PreferableFits.Where(f => f.HoleBasis))

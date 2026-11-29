@@ -68,8 +68,12 @@ function cleanText(raw) {
         .replace(/θ/g, 'theta')
         .replace(/ρ/g, 'rho')
         .replace(/ω/g, 'omega')
+        .replace(/ν/g, 'nu')
+        .replace(/κ/g, 'kappa')
         .replace(/Σ/g, 'Sigma')
         .replace(/Δ/g, 'Delta')
+        .replace(/Θ/g, 'Theta')
+        .replace(/Φ/g, 'Phi')
         // Subscript/superscript digits (Unicode blocks U+2080–U+2089, U+00B2 etc.)
         .replace(/₀/g, '0').replace(/₁/g, '1').replace(/₂/g, '2')
         .replace(/₃/g, '3').replace(/₄/g, '4').replace(/₅/g, '5')
@@ -102,6 +106,13 @@ function cleanText(raw) {
         .replace(/°/g,  'deg')
         .replace(/±/g,  '+/-')
         .replace(/·/g,  '.')
+        .replace(/−/g, '-')   // MINUS SIGN, not hyphen
+        .replace(/⁻/g, '-')   // superscript minus
+        .replace(/≈/g, '~')
+        .replace(/√/g, 'sqrt')
+        .replace(/★/g, '*')   // the preferable-fit star
+        .replace(/ₒ/g, 'o').replace(/ₑ/g, 'e')
+        .replace(/ₙ/g, 'n').replace(/ᵢ/g, 'i')
         // Arrows
         .replace(/→/g, '->')
         .replace(/←/g, '<-')
@@ -227,6 +238,246 @@ window.generatePdf = async function (elementId, fileName) {
 
         addHeader();
 
+        // ---- Result content, in document order ----
+        //
+        // Everything a result card can hold, dispatched by element type, in the DOM's
+        // own order: querySelectorAll with a comma-separated selector returns document
+        // order, which is what keeps a note under the table it belongs to. Three
+        // grouped passes (all tables, then all alerts, then all images) is how this
+        // used to work, and it both reordered a card's content and dropped everything
+        // that was neither a table nor an alert - the whole of disc spring's scope
+        // list, and the compression spring's note that its static check is NOT
+        // EN 13906-1's own method. A report that keeps the numbers and loses the
+        // sentence qualifying them is worse than one that keeps neither.
+        const BLOCK_SELECTOR = 'table, .alert, img[src^="data:image"], p, ul, ol, h3, h4';
+
+        function cardBlocks(card) {
+            return Array.from(card.querySelectorAll(BLOCK_SELECTOR)).filter(function (el) {
+                // Skip anything inside a block already drawn as a whole: a <p> in an
+                // alert, a <p> in a table cell. <li> is never selected - its list draws it.
+                var owner = el.parentElement && el.parentElement.closest('table, .alert');
+                return !owner;
+            });
+        }
+
+        // The source newlines and indentation come along with textContent, and
+        // splitTextToSize honours them - which printed result prose with twenty
+        // spaces in front of every line but the first. Collapse before wrapping.
+        function flowText(el) {
+            return cleanText(el.textContent).replace(/\s+/g, ' ').trim();
+        }
+
+        // Wrapped body text. The style is re-applied per line because checkBreak may
+        // start a new page, and addHeader() leaves its own font and colour behind.
+        function drawWrapped(txt, opts) {
+            var o = opts || {};
+            var size = o.size || 8.5;
+            var style = o.style || 'normal';
+            var colour = o.colour || [90, 90, 90];
+            var indent = o.indent || 3;
+            var lead = o.lead || 4.3;
+            var pad = o.bullet ? 4 : 0;
+            doc.setFontSize(size);
+            doc.setFont('helvetica', style);
+            var lines = doc.splitTextToSize(txt, cW - indent - 3 - pad);
+            lines.forEach(function (line, i) {
+                checkBreak(lead + 2);
+                doc.setFontSize(size);
+                doc.setFont('helvetica', style);
+                doc.setTextColor(colour[0], colour[1], colour[2]);
+                if (o.bullet && i === 0) doc.text('-', margin + indent, curY);
+                doc.text(line, margin + indent + pad, curY);
+                curY += lead;
+            });
+        }
+
+        function drawParagraph(el) {
+            var txt = flowText(el);
+            if (!txt) return;
+            curY += 1.5;
+            drawWrapped(txt);
+            curY += 2.5;
+        }
+
+        function drawList(el) {
+            var items = Array.prototype.filter.call(el.children, function (li) {
+                return li.tagName === 'LI';
+            });
+            if (items.length === 0) return;
+            curY += 1.5;
+            items.forEach(function (li) {
+                var txt = flowText(li);
+                if (txt) drawWrapped(txt, { bullet: true, indent: 4 });
+                curY += 1.2;
+            });
+            curY += 1.5;
+        }
+
+        function drawSubheading(el) {
+            var txt = flowText(el);
+            if (!txt) return;
+            checkBreak(16);
+            curY += 3;
+            doc.setFontSize(10);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(52, 73, 94);
+            doc.text(txt, margin + 3, curY);
+            curY += 6;
+        }
+
+        // Alerts wrap. They used to be forced onto one line by deleting characters off
+        // the end until the line fit, so whatever followed the first clause - the
+        // remedy, usually - was simply not in the report.
+        function drawAlert(alert) {
+            var txt = flowText(alert);
+            if (!txt) return;
+            var bg, fg;
+            if (alert.classList.contains('alert-danger')) { bg = [248, 215, 218]; fg = [114, 28, 36]; }
+            else if (alert.classList.contains('alert-warning')) { bg = [255, 243, 205]; fg = [133, 100, 4]; }
+            else if (alert.classList.contains('alert-success')) { bg = [212, 237, 218]; fg = [21, 87, 36]; }
+            else { bg = [209, 236, 241]; fg = [12, 84, 96]; }
+
+            doc.setFontSize(9);
+            doc.setFont('helvetica', 'bold');
+            var lines = doc.splitTextToSize(txt, cW - 10);
+            var boxH = lines.length * 4.4 + 5.6;
+
+            // The box is drawn in one piece, so it has to fit in one piece. One too
+            // tall for any page is written as plain text in the alert's own colour
+            // rather than clipped.
+            if (boxH + 4 > pageH - 54) {
+                drawWrapped(txt, { size: 9, style: 'bold', colour: fg });
+                curY += 3;
+                return;
+            }
+            checkBreak(boxH + 4);
+            doc.setFillColor(bg[0], bg[1], bg[2]);
+            doc.roundedRect(margin, curY, cW, boxH, 1.5, 1.5, 'F');
+            doc.setFontSize(9);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(fg[0], fg[1], fg[2]);
+            lines.forEach(function (line, i) {
+                doc.text(line, margin + 5, curY + 5.6 + i * 4.4);
+            });
+            curY += boxH + 3;
+        }
+
+        function drawImage(img) {
+            checkBreak(65);
+            try {
+                var iW = 90;
+                var iX = (pageW - iW) / 2;
+                doc.addImage(img.src, 'PNG', iX, curY, iW, 0);
+                curY += 58;
+            } catch (e) { console.warn('[PDF v7] Image error:', e); }
+        }
+
+        function drawTable(table) {
+        // Build rows array
+        const body = [];
+        table.querySelectorAll('tbody tr').forEach((row) => {
+            const tds   = row.querySelectorAll('td');
+            const count = tds.length;
+            const fill  = rowFill(row);
+
+            // Determine column content
+            let rowData;
+            if (count >= 4) {
+                rowData = [
+                    cellText(tds[0]),
+                    cellText(tds[1]),
+                    cellText(tds[2]),
+                    cellText(tds[3])
+                ];
+            } else if (count === 3) {
+                rowData = [cellText(tds[0]), '', cellText(tds[1]), cellText(tds[2])];
+            } else if (count === 2) {
+                rowData = [cellText(tds[0]), '', cellText(tds[1]), ''];
+            } else {
+                rowData = [cellText(tds[0]), '', '', ''];
+            }
+
+            const isBold = row.classList.contains('highlight') ||
+                           row.classList.contains('danger')    ||
+                           row.classList.contains('warning')   ||
+                           row.classList.contains('success');
+
+            // Build cell style overrides
+            const cellStyles = {};
+            if (fill) {
+                for (let i = 0; i < 4; i++) {
+                    cellStyles[i] = { fillColor: fill };
+                }
+            }
+
+            body.push({
+                cells:      rowData,
+                isBold:     isBold,
+                cellStyles: cellStyles
+            });
+        });
+
+        if (body.length === 0) return;
+
+        // Column widths: Description | Symbol | Value | Unit
+        const colWidths = [cW * 0.44, cW * 0.16, cW * 0.24, cW * 0.16];
+
+        doc.autoTable({
+            startY:    curY,
+            margin:    { left: margin, right: margin },
+            tableWidth: cW,
+            head: [[
+                { content: 'Description', styles: { halign: 'left'   } },
+                { content: 'Symbol',      styles: { halign: 'center' } },
+                { content: 'Value',       styles: { halign: 'right'  } },
+                { content: 'Unit',        styles: { halign: 'center' } }
+            ]],
+            body: body.map(r => r.cells),
+            columnStyles: {
+                0: { cellWidth: colWidths[0], halign: 'left',   fontStyle: 'normal' },
+                1: { cellWidth: colWidths[1], halign: 'center', fontStyle: 'italic', textColor: [100, 100, 100] },
+                2: { cellWidth: colWidths[2], halign: 'right',  fontStyle: 'normal' },
+                3: { cellWidth: colWidths[3], halign: 'center', textColor: [100, 100, 100] }
+            },
+            headStyles: {
+                fillColor:  [248, 249, 250],
+                textColor:  [44,  62,  80],
+                fontStyle:  'bold',
+                fontSize:   9,
+                lineWidth:  0,
+                lineColor:  [222, 226, 230]
+            },
+            bodyStyles: {
+                fontSize:   9,
+                cellPadding: { top: 2.2, bottom: 2.2, left: 3, right: 3 },
+                lineColor:  [238, 238, 238],
+                lineWidth:  0.2,
+                textColor:  [50, 50, 50]
+            },
+            alternateRowStyles: { fillColor: [255, 255, 255] },
+            // Per-row styling via willDrawCell
+            willDrawCell: (data) => {
+                if (data.section !== 'body') return;
+                const rowMeta = body[data.row.index];
+                if (!rowMeta) return;
+                const fill = rowMeta.cellStyles[data.column.index];
+                if (fill && fill.fillColor) {
+                    data.cell.styles.fillColor = fill.fillColor;
+                }
+                if (rowMeta.isBold) {
+                    data.cell.styles.fontStyle = 'bold';
+                }
+            },
+            didDrawPage: (data) => {
+                // Re-draw header on new page
+                if (data.pageNumber > 1) addHeader();
+            }
+        });
+
+        curY = doc.lastAutoTable.finalY + 4;
+    
+        }
+
         // ---- Process each .card ----
         const cards = element.querySelectorAll('.card');
         console.log(`[PDF v7] Found ${cards.length} cards`);
@@ -236,7 +487,9 @@ window.generatePdf = async function (elementId, fileName) {
             const headerEl  = card.querySelector('.card-header h2');
             const headerTxt = headerEl ? cleanText(headerEl.textContent) : `Section ${ci + 1}`;
 
-            checkBreak(18);
+            // The header plus something under it. 18 reserved the bar alone, which is
+            // how disc spring's last page came out as a title and nothing else.
+            checkBreak(34);
             doc.setFillColor(102, 126, 234);
             doc.roundedRect(margin, curY, cW, 9, 1.5, 1.5, 'F');
             doc.setFontSize(11);
@@ -245,150 +498,13 @@ window.generatePdf = async function (elementId, fileName) {
             doc.text(headerTxt, margin + 4, curY + 6.2);
             curY += 12;
 
-            // ---- Tables via autoTable ----
-            const tables = card.querySelectorAll('table');
-            tables.forEach((table) => {
-                // Build rows array
-                const body = [];
-                table.querySelectorAll('tbody tr').forEach((row) => {
-                    const tds   = row.querySelectorAll('td');
-                    const count = tds.length;
-                    const fill  = rowFill(row);
-
-                    // Determine column content
-                    let rowData;
-                    if (count >= 4) {
-                        rowData = [
-                            cellText(tds[0]),
-                            cellText(tds[1]),
-                            cellText(tds[2]),
-                            cellText(tds[3])
-                        ];
-                    } else if (count === 3) {
-                        rowData = [cellText(tds[0]), '', cellText(tds[1]), cellText(tds[2])];
-                    } else if (count === 2) {
-                        rowData = [cellText(tds[0]), '', cellText(tds[1]), ''];
-                    } else {
-                        rowData = [cellText(tds[0]), '', '', ''];
-                    }
-
-                    const isBold = row.classList.contains('highlight') ||
-                                   row.classList.contains('danger')    ||
-                                   row.classList.contains('warning')   ||
-                                   row.classList.contains('success');
-
-                    // Build cell style overrides
-                    const cellStyles = {};
-                    if (fill) {
-                        for (let i = 0; i < 4; i++) {
-                            cellStyles[i] = { fillColor: fill };
-                        }
-                    }
-
-                    body.push({
-                        cells:      rowData,
-                        isBold:     isBold,
-                        cellStyles: cellStyles
-                    });
-                });
-
-                if (body.length === 0) return;
-
-                // Column widths: Description | Symbol | Value | Unit
-                const colWidths = [cW * 0.44, cW * 0.16, cW * 0.24, cW * 0.16];
-
-                doc.autoTable({
-                    startY:    curY,
-                    margin:    { left: margin, right: margin },
-                    tableWidth: cW,
-                    head: [[
-                        { content: 'Description', styles: { halign: 'left'   } },
-                        { content: 'Symbol',      styles: { halign: 'center' } },
-                        { content: 'Value',       styles: { halign: 'right'  } },
-                        { content: 'Unit',        styles: { halign: 'center' } }
-                    ]],
-                    body: body.map(r => r.cells),
-                    columnStyles: {
-                        0: { cellWidth: colWidths[0], halign: 'left',   fontStyle: 'normal' },
-                        1: { cellWidth: colWidths[1], halign: 'center', fontStyle: 'italic', textColor: [100, 100, 100] },
-                        2: { cellWidth: colWidths[2], halign: 'right',  fontStyle: 'normal' },
-                        3: { cellWidth: colWidths[3], halign: 'center', textColor: [100, 100, 100] }
-                    },
-                    headStyles: {
-                        fillColor:  [248, 249, 250],
-                        textColor:  [44,  62,  80],
-                        fontStyle:  'bold',
-                        fontSize:   9,
-                        lineWidth:  0,
-                        lineColor:  [222, 226, 230]
-                    },
-                    bodyStyles: {
-                        fontSize:   9,
-                        cellPadding: { top: 2.2, bottom: 2.2, left: 3, right: 3 },
-                        lineColor:  [238, 238, 238],
-                        lineWidth:  0.2,
-                        textColor:  [50, 50, 50]
-                    },
-                    alternateRowStyles: { fillColor: [255, 255, 255] },
-                    // Per-row styling via willDrawCell
-                    willDrawCell: (data) => {
-                        if (data.section !== 'body') return;
-                        const rowMeta = body[data.row.index];
-                        if (!rowMeta) return;
-                        const fill = rowMeta.cellStyles[data.column.index];
-                        if (fill && fill.fillColor) {
-                            data.cell.styles.fillColor = fill.fillColor;
-                        }
-                        if (rowMeta.isBold) {
-                            data.cell.styles.fontStyle = 'bold';
-                        }
-                    },
-                    didDrawPage: (data) => {
-                        // Re-draw header on new page
-                        if (data.pageNumber > 1) addHeader();
-                    }
-                });
-
-                curY = doc.lastAutoTable.finalY + 4;
-            });
-
-            // ---- Alert boxes ----
-            card.querySelectorAll('.alert').forEach((alert) => {
-                checkBreak(14);
-                const txt = cleanText(alert.textContent);
-                let bg, fg;
-                if (alert.classList.contains('alert-danger')) {
-                    bg = [248, 215, 218]; fg = [114, 28, 36];
-                } else if (alert.classList.contains('alert-warning')) {
-                    bg = [255, 243, 205]; fg = [133, 100, 4];
-                } else if (alert.classList.contains('alert-success')) {
-                    bg = [212, 237, 218]; fg = [21, 87, 36];
-                } else {
-                    bg = [209, 236, 241]; fg = [12, 84, 96];
-                }
-                doc.setFillColor(...bg);
-                doc.roundedRect(margin, curY, cW, 10, 1.5, 1.5, 'F');
-                doc.setFontSize(9);
-                doc.setTextColor(...fg);
-                doc.setFont('helvetica', 'bold');
-                // Truncate to page width
-                let alertLine = txt;
-                while (doc.getTextWidth(alertLine) > cW - 10 && alertLine.length > 4) {
-                    alertLine = alertLine.slice(0, -1);
-                }
-                doc.text(alertLine, margin + 5, curY + 6.5);
-                curY += 13;
-            });
-
-            // ---- Inline images (base64, e.g. MomentOfInertia SVG) ----
-            card.querySelectorAll('img[src^="data:image"]').forEach((img) => {
-                checkBreak(65);
-                try {
-                    const iW = 90;
-                    const iX = (pageW - iW) / 2;
-                    doc.addImage(img.src, 'PNG', iX, curY, iW, 0);
-                    curY += 58;
-                } catch (e) { console.warn('[PDF v7] Image error:', e); }
+            cardBlocks(card).forEach(function (el) {
+                if (el.tagName === 'TABLE') drawTable(el);
+                else if (el.classList.contains('alert')) drawAlert(el);
+                else if (el.tagName === 'IMG') drawImage(el);
+                else if (el.tagName === 'UL' || el.tagName === 'OL') drawList(el);
+                else if (el.tagName === 'H3' || el.tagName === 'H4') drawSubheading(el);
+                else drawParagraph(el);
             });
 
             curY += 5; // gap between cards

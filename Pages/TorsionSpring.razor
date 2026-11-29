@@ -26,9 +26,9 @@
             </div>
 
             <div class="form-group">
-                <label>Wire Diameter (d)</label>
+                <label for="wire-diameter-d">Wire Diameter (d)</label>
                 <div class="input-group">
-                    <select @bind="engine.WireDiameter" style="flex: 1; padding: 10px; border: 1px solid #ced4da; border-radius: 8px 0 0 8px;">
+                    <select id="wire-diameter-d" @bind="engine.WireDiameter" style="flex: 1; padding: 10px; border: 1px solid #ced4da; border-radius: 8px 0 0 8px;">
                         <option value="0">-- Select --</option>
                         @foreach (var d in TorsionSpringEngine.StandardWireDiameters)
                         {
@@ -40,24 +40,24 @@
             </div>
 
             <div class="form-group">
-                <label>Mean Coil Diameter (Dm)</label>
+                <label for="mean-coil-diameter-dm">Mean Coil Diameter (Dm)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.MeanCoilDiameter" placeholder="e.g. 15" />
+                    <input id="mean-coil-diameter-dm" type="number" step="0.1" @bind="engine.MeanCoilDiameter" placeholder="e.g. 15" />
                     <span class="unit">mm</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Active Coils (n)</label>
+                <label for="active-coils-n">Active Coils (n)</label>
                 <div class="input-group">
-                    <input type="number" step="0.5" @bind="engine.ActiveCoils" placeholder="e.g. 5" />
+                    <input id="active-coils-n" type="number" step="0.5" @bind="engine.ActiveCoils" placeholder="e.g. 5" />
                     <span class="unit">coils</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Winding Direction</label>
-                <select @bind="engine.WindingDirection">
+                <label for="winding-direction">Winding Direction</label>
+                <select id="winding-direction" @bind="engine.WindingDirection">
                     <option value="Right">Right-hand (clockwise)</option>
                     <option value="Left">Left-hand (counter-clockwise)</option>
                 </select>
@@ -68,11 +68,11 @@
             </div>
 
             <div class="form-group">
-                <label>Load Direction</label>
+                <label for="load-direction">Load Direction</label>
                 @* The input that actually changes the result, and it did not exist.
                    The page used to claim right-hand = closing and left-hand = opening,
                    and then produced identical numbers for both. *@
-                <select @bind="engine.LoadDirection">
+                <select id="load-direction" @bind="engine.LoadDirection">
                     <option value="Closing">Closing &mdash; the load winds the coil tighter (usual)</option>
                     <option value="Opening">Opening &mdash; the load unwinds the coil</option>
                 </select>
@@ -83,9 +83,9 @@
             </div>
 
             <div class="form-group">
-                <label>Mandrel Diameter</label>
+                <label for="mandrel-diameter">Mandrel Diameter</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.MandrelDiameter" placeholder="optional" />
+                    <input id="mandrel-diameter" type="number" step="0.1" @bind="engine.MandrelDiameter" placeholder="optional" />
                     <span class="unit">mm</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">
@@ -102,8 +102,8 @@
             </div>
 
             <div class="form-group">
-                <label>Leg Type</label>
-                <select @bind="engine.LegType">
+                <label for="leg-type">Leg Type</label>
+                <select id="leg-type" @bind="engine.LegType">
                     @foreach (var leg in TorsionSpringEngine.LegTypes)
                     {
                         <option value="@leg.Key">@leg.Value.Description</option>
@@ -112,17 +112,17 @@
             </div>
 
             <div class="form-group">
-                <label>Leg 1 Length (L₁)</label>
+                <label for="leg-1-length-l">Leg 1 Length (L₁)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.Leg1Length" placeholder="e.g. 20" />
+                    <input id="leg-1-length-l" type="number" step="0.1" @bind="engine.Leg1Length" placeholder="e.g. 20" />
                     <span class="unit">mm</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Leg 2 Length (L₂)</label>
+                <label for="leg-2-length-l">Leg 2 Length (L₂)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.Leg2Length" placeholder="e.g. 20" />
+                    <input id="leg-2-length-l" type="number" step="0.1" @bind="engine.Leg2Length" placeholder="e.g. 20" />
                     <span class="unit">mm</span>
                 </div>
             </div>
@@ -136,8 +136,8 @@
             </div>
 
             <div class="form-group">
-                <label>Material Grade</label>
-                <select @bind="selectedMaterial" @bind:after="OnMaterialChanged">
+                <label for="material-grade">Material Grade</label>
+                <select id="material-grade" @bind="selectedMaterial" @bind:after="OnMaterialChanged">
                     @foreach (var mat in TorsionSpringEngine.Materials)
                     {
                         <option value="@mat.Key">@mat.Value.Name</option>
@@ -146,17 +146,17 @@
             </div>
 
             <div class="form-group">
-                <label>Elastic Modulus (E)</label>
+                <label for="elastic-modulus-e">Elastic Modulus (E)</label>
                 <div class="input-group">
-                    <input type="number" step="1000" @bind="engine.ElasticModulus" />
+                    <input id="elastic-modulus-e" type="number" step="1000" @bind="engine.ElasticModulus" />
                     <span class="unit">MPa</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Tensile Strength (Rm)</label>
+                <label for="tensile-strength-rm">Tensile Strength (Rm)</label>
                 <div class="input-group">
-                    <input type="number" step="10" @bind="engine.TensileStrength" />
+                    <input id="tensile-strength-rm" type="number" step="10" @bind="engine.TensileStrength" />
                     <span class="unit">MPa</span>
                 </div>
             </div>
@@ -174,18 +174,18 @@
             </p>
 
             <div class="form-group">
-                <label>Position 1 - Deflection Angle (α₁)</label>
+                <label for="position-1-deflection-angle">Position 1 - Deflection Angle (α₁)</label>
                 <div class="input-group">
-                    <input type="number" step="1" @bind="engine.Angle1Input" placeholder="e.g. 30" />
+                    <input id="position-1-deflection-angle" type="number" step="1" @bind="engine.Angle1Input" placeholder="e.g. 30" />
                     <span class="unit">°</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">Preload position (minimum operating angle)</small>
             </div>
 
             <div class="form-group">
-                <label>Position 2 - Deflection Angle (α₂)</label>
+                <label for="position-2-deflection-angle">Position 2 - Deflection Angle (α₂)</label>
                 <div class="input-group">
-                    <input type="number" step="1" @bind="engine.Angle2Input" placeholder="e.g. 90" />
+                    <input id="position-2-deflection-angle" type="number" step="1" @bind="engine.Angle2Input" placeholder="e.g. 90" />
                     <span class="unit">°</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">Maximum operating angle</small>
@@ -427,6 +427,10 @@ else
                     <tr><td>Allowable Bending Stress (@(engine.TensileStrength > 0 ? (engine.AllowableBendingStress / engine.TensileStrength).ToString("0.00") : "—")×R<sub>m</sub>@(engine.AllowableStressReducedForOpening ? ", reduced for an opening load" : ""))</td><td>σ<sub>zul</sub></td><td>@engine.AllowableBendingStress.ToString("F0")</td><td>MPa</td></tr>
                 </tbody>
             </table>
+
+            <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+                Tensile strength is one value per wire grade here; EN 10270 lets R<sub>m</sub> fall as the wire gets thicker, so a thick wire is credited with more strength than the standard allows and a thin one with less.
+            </p>
         </div>
 
         <!-- Safety Factors -->
@@ -754,6 +758,10 @@ else
 
             if (validationMessages.Count > 0)
             {
+                // Back to the form, where the messages are. A shared link is a fragment-only
+                // navigation, so a link that fails validation while results are on screen would
+                // otherwise leave the PREVIOUS link's results standing under the new banner.
+                showResults = false;
                 await Analytics.TrackCalculationError("torsion-spring", "validation_failed", string.Join("; ", validationMessages));
                 return;
             }

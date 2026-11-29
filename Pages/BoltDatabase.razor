@@ -23,15 +23,15 @@
     </div>
     <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
         <div class="form-group">
-            <label>Bolt Standard</label>
-            <select @bind="selectedStandard" @bind:after="RefreshData">
+            <label for="bolt-standard">Bolt Standard</label>
+            <select id="bolt-standard" @bind="selectedStandard" @bind:after="RefreshData">
                 <option value="ISO4014">ISO 4014/4017 - Hex Head Bolts</option>
                 <option value="DIN912">DIN 912 / ISO 4762 - Socket Head Cap Screws</option>
             </select>
         </div>
         <div class="form-group">
-            <label>Bolt Size</label>
-            <select @bind="selectedSize" @bind:after="RefreshData">
+            <label for="bolt-size">Bolt Size</label>
+            <select id="bolt-size" @bind="selectedSize" @bind:after="RefreshData">
                 <option value="All">All Sizes</option>
                 @foreach (var size in GetAvailableSizes())
                 {

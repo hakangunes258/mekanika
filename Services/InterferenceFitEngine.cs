@@ -108,6 +108,9 @@ public class InterferenceFitEngine
     public double SafetyFactorCombined { get; set; }     // Against sliding (resultant)
     public double SafetyFactorShaftStress { get; set; }  // Shaft yield safety
     public double SafetyFactorHubStress { get; set; }    // Hub yield safety
+    public double SafetyFactorMin { get; set; }          // Lowest of the governing checks
+    /// <summary>Which check produced <see cref="SafetyFactorMin"/>, for the design advice.</summary>
+    public string GoverningCheck { get; set; } = "";
 
     // Why the interference was lost, when it was
     /// <summary>True when the tolerance pair can produce clearance at its loose limit.</summary>
@@ -523,6 +526,31 @@ public class InterferenceFitEngine
         // Against yield
         SafetyFactorShaftStress = ShaftVonMisesStress > 0 ? ShaftMaterial.YieldStrength / ShaftVonMisesStress : 999;
         SafetyFactorHubStress = HubVonMisesStress > 0 ? HubMaterial.YieldStrength / HubVonMisesStress : 999;
+
+        // The lowest of the governing checks, and which one it was, so the page can
+        // state a verdict instead of leaving a FAIL to be spotted in a table row.
+        //
+        // The torque-only and axial-only factors are deliberately NOT in this list.
+        // They are components of the resultant, which shares one friction interface
+        // and is never higher than either of them - including them could only repeat
+        // the same slipping check under a name that is not the governing one.
+        var checks = new (double Value, string Name)[]
+        {
+            (SafetyFactorCombined, "slipping"),
+            (SafetyFactorShaftStress, "shaft yield"),
+            (SafetyFactorHubStress, "hub yield")
+        };
+
+        SafetyFactorMin = 999;
+        GoverningCheck = "";
+        foreach (var check in checks)
+        {
+            if (check.Value < SafetyFactorMin)
+            {
+                SafetyFactorMin = check.Value;
+                GoverningCheck = check.Name;
+            }
+        }
     }
 
     /// <summary>

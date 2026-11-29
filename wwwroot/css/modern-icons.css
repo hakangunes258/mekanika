@@ -501,7 +501,7 @@
     border-left: none;
     border-radius: 0 8px 8px 0;
     font-size: 13px;
-    color: #6c757d;
+    color: var(--gray-600-on-tint, #5f666e);
     font-weight: 500;
     min-width: 50px;
     text-align: center;
@@ -545,7 +545,11 @@ select:focus {
     margin-bottom: 0;
 }
 
-.form-group label {
+.form-group label,
+/* A heading for a group of controls rather than a label for one of them - a row of
+   repeated fields, where an id could only be duplicated. Same look, no false
+   label-to-control promise. */
+.form-group .form-group-heading {
     display: block;
     font-size: 13px;
     font-weight: 600;
@@ -726,6 +730,18 @@ select:focus {
         overflow-x: auto;
         white-space: nowrap;
     }
+}
+
+/* A scroll box a keyboard can reach. The rule above is what keeps the page from
+   going sideways on a phone, but it made every result table a scrollable region
+   with no way into it: axe counts one scrollable-region-focusable violation per
+   table, and a keyboard-only visitor simply cannot see the right-hand columns.
+   mekanikaTagScrollableTables (js/shell.js) adds the tabindex, the role and the
+   label, and only to the tables that actually overflow - so nothing gains a tab
+   stop on a desktop where everything fits. This is the focus ring for it. */
+.results-table[tabindex]:focus-visible {
+    outline: 2px solid var(--signal, #E07A30);
+    outline-offset: 2px;
 }
 
 /* Grid and flex items default to min-width:auto, so a single wide child (a <select>
@@ -1243,7 +1259,7 @@ select:focus {
     width: 16%;
 }
 
-.module-content table.mc-sym td:last-child { color: #6c757d; width: 14%; }
+.module-content table.mc-sym td:last-child { color: var(--gray-600-on-tint, #5f666e); width: 14%; }
 
 /* Native <details>, so the section works before Blazor boots and without
    JavaScript at all. The marker is a CSS chevron; the default triangle is

@@ -290,6 +290,138 @@ public class InterferenceFitTests
         Assert.Equal(cases, engine.StressCases.Count);
     }
 
+    /// <summary>
+    /// The module's own worked example, with the 10 kN axial force added: the
+    /// combined-load case the November 2026 report found reporting FAIL in a table
+    /// row and nowhere else. These are the numbers printed in
+    /// wwwroot/content/interference-fit.html, so this test is what keeps the page,
+    /// the reference section and the engine saying the same thing.
+    ///
+    /// O50 H7/s6 (shaft +59/+43, hub +25/0), L 60, D_a 90, C45 on C45, Rz 6,3 on
+    /// both, mu 0,12 for torque and 0,15 for assembly, 250 Nm and 10 kN.
+    ///
+    ///   loss      0,8 (6,3 + 6,3)                     = 10,08 um
+    ///   C         50 (0,7 + 2,192857) / 206000        = 7,02151e-4 mm/MPa
+    ///   p_min     0,00792 / C                         = 11,28 MPa
+    ///   F_t       2000 . 250 / 50                     = 10,00 kN
+    ///   F_res     sqrt(2) . 10 kN                     = 14,14 kN
+    ///   capacity  0,12 . 11,28 . pi . 50 . 60         = 12,76 kN
+    /// </summary>
+    [Fact]
+    public void CombinedLoadGovernsTheWorkedExample()
+    {
+        var engine = WorkedExample();
+        engine.AppliedAxialForce = 10000;
+        engine.Calculate();
+
+        Assert.Equal(48.92, engine.EffectiveMaxInterference, 2);
+        Assert.Equal(7.92, engine.EffectiveMinInterference, 2);
+        Assert.Equal(69.67, engine.MaxContactPressure, 2);
+        Assert.Equal(11.28, engine.MinContactPressure, 2);
+
+        Assert.Equal(10000.0, engine.TangentialForce, 0);
+        Assert.Equal(14142.1, engine.ResultantForce, 1);
+        Assert.Equal(12757.0, engine.MinResultantCapacity, 0);
+
+        // Separately the joint passes twice over; together it slips.
+        Assert.Equal(1.28, engine.SafetyFactorSliding, 2);
+        Assert.Equal(1.59, engine.SafetyFactorAxial, 2);
+        Assert.Equal(0.90, engine.SafetyFactorCombined, 2);
+
+        Assert.Equal("slipping", engine.GoverningCheck);
+        Assert.Equal(engine.SafetyFactorCombined, engine.SafetyFactorMin, 10);
+        Assert.True(engine.SafetyFactorMin < 1.0, "the verdict on the page hangs on this being a FAIL");
+    }
+
+    /// <summary>
+    /// The governing check has to follow the design, not a fixed order. Over-tighten
+    /// the fit and drop the torque and the hub yields long before the joint slips -
+    /// the advice has to change with it, because a verdict that always blamed
+    /// slipping would send a reader to tighten a fit whose hub is the failing part.
+    ///
+    /// Note which way a THIN hub goes: it is more compliant, so it lowers the
+    /// pressure and makes slipping worse, not hub yield. The hub only governs when
+    /// there is pressure to yield it, which is why this fixture tightens the fit
+    /// rather than thinning the ring.
+    /// </summary>
+    [Fact]
+    public void GoverningCheckFollowsTheFailingPart()
+    {
+        var engine = WorkedExample();
+        engine.ShaftUpperDeviation = 160;   // far tighter than s6, deliberately
+        engine.ShaftLowerDeviation = 140;
+        engine.AppliedTorque = 50;
+        engine.Calculate();
+
+        Assert.Equal("hub yield", engine.GoverningCheck);
+        Assert.Equal(engine.SafetyFactorHubStress, engine.SafetyFactorMin, 10);
+        Assert.True(engine.SafetyFactorHubStress < 1.0);
+        // A solid shaft sees only -p; the hub bore sees the hoop stress on top of it.
+        Assert.True(engine.SafetyFactorHubStress < engine.SafetyFactorShaftStress);
+        Assert.True(engine.SafetyFactorHubStress < engine.SafetyFactorCombined);
+    }
+
+    /// <summary>
+    /// The torque-only and axial-only factors are components of the resultant and
+    /// must never be named as the governing check. They sit above it by construction,
+    /// so quoting one of them as the verdict overstates the joint.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(10000)]
+    [InlineData(40000)]
+    public void GoverningCheckIsNeverASingleLoadComponent(double axialForce)
+    {
+        var engine = WorkedExample();
+        engine.AppliedAxialForce = axialForce;
+        engine.Calculate();
+
+        Assert.Contains(engine.GoverningCheck, new[] { "slipping", "shaft yield", "hub yield" });
+        Assert.True(engine.SafetyFactorCombined <= engine.SafetyFactorSliding + 1e-9);
+        Assert.True(engine.SafetyFactorMin <= engine.SafetyFactorCombined + 1e-9);
+    }
+
+    /// <summary>
+    /// The interference fit reference example: O50 H7/s6 in C45, as printed in
+    /// wwwroot/content/interference-fit.html.
+    /// </summary>
+    private static InterferenceFitEngine WorkedExample() => new()
+    {
+        NominalDiameter = 50,
+        FitLength = 60,
+        ShaftInnerDiameter = 0,
+        HubOuterDiameter = 90,
+        ShaftUpperDeviation = 59,
+        ShaftLowerDeviation = 43,
+        HubUpperDeviation = 25,
+        HubLowerDeviation = 0,
+        ShaftRoughness = 6.3,
+        HubRoughness = 6.3,
+        FrictionCoefficientTorque = 0.12,
+        FrictionCoefficientAssembly = 0.15,
+        AmbientTemperature = 20,
+        ShaftServiceTemperature = 20,
+        HubServiceTemperature = 20,
+        RotationalSpeed = 0,
+        AppliedTorque = 250,
+        AppliedAxialForce = 0,
+        LoadFactor = 1.0,
+        ShaftMaterial = C45(),
+        HubMaterial = C45()
+    };
+
+    /// <summary>C45 as MaterialService carries it, copied so the database cannot move a golden value.</summary>
+    private static MechanicalCalculatorWeb.Models.Material C45() => new()
+    {
+        Name = "C45",
+        YieldStrength = 430,
+        TensileStrength = 650,
+        ElasticModulus = 206,
+        PoissonRatio = 0.3,
+        ThermalExpansion = 11.5,
+        Density = 7850
+    };
+
     private static InterferenceFitEngine SolidSteelJoint() => new()
     {
         NominalDiameter = 50,

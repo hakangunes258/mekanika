@@ -623,11 +623,16 @@ public class DiscSpringEngine
             w.Add($"Diameter ratio delta = {DiameterRatio:F2} is outside the usual 1,5-3,5. " +
                   "DIN 2093 sizes sit near 2,0-2,3; the Almen-Laszlo theory loses accuracy as delta approaches 1.");
 
-        // The comparisons carry a relative tolerance because the two interesting
-        // deflections are the limits themselves. s₂ typed as 0.675 against a
-        // computed 0.75 x 0.9 differ in the last bit of a double, which fired the
-        // warning AT the recommended limit - and printed "0.68 mm is above 0.68 mm".
-        double tol = Math.Max(ConeHeight, 1.0) * 1e-9;
+        // The comparisons carry a tolerance because the two interesting deflections
+        // are the limits themselves. s₂ typed as 0.675 against a computed
+        // 0.75 x 0.9 differ in the last bit of a double, which fired the warning AT
+        // the recommended limit - and printed "0.68 mm is above 0.68 mm".
+        //
+        // It is half of the last digit a deflection is PRINTED to (0.001 mm), not a
+        // machine epsilon: re-entering the force the results show, which carries one
+        // decimal, inverts to an s about 1e-6 mm past the limit - a thousand times
+        // the epsilon, and indistinguishable from the limit on screen.
+        double tol = Math.Max(5e-4, ConeHeight * 1e-9);
 
         if (Deflection2 > ConeHeight + tol)
             w.Add($"Deflection s₂ = {Deflection2:F3} mm exceeds the flat position h₀ = {ConeHeight:F3} mm. " +

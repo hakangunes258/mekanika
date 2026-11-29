@@ -38,8 +38,8 @@
         else
         {
             <div class="form-group">
-                <label>Email address</label>
-                <input type="email" class="auth-input" @bind="email" @bind:event="oninput"
+                <label for="email-address">Email address</label>
+                <input id="email-address" type="email" class="auth-input" @bind="email" @bind:event="oninput"
                        placeholder="you@@company.com" @onkeydown="OnKeyDown" />
             </div>
 

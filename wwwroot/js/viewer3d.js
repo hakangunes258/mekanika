@@ -532,6 +532,183 @@ window.mekanika3d = (function () {
         };
     };
 
+    /* --------------------------------------------------------- disc spring */
+    BUILDERS['disc-spring'] = function (THREE, p, H) {
+        /*
+         * num() substitutes its default for anything <= 0. That is right for every
+         * dimension here, and wrong for the deflection: s = 0 IS the free state and
+         * has to survive, so it is read signed and clamped afterwards.
+         */
+        const snum = (v, d) => {
+            const n = typeof v === 'number' ? v : parseFloat(v);
+            return isFinite(n) ? n : d;
+        };
+
+        const De = num(p.de, 40);
+        const Di = Math.min(num(p.di, De * 0.51), De * 0.96);
+        const t = num(p.t, 2.25);
+        const tc = Math.min(num(p.tc, t), t);            // t', the reduced calc thickness
+        const l0 = num(p.l0, tc + 0.9);
+        const h0 = Math.max(snum(p.h0, l0 - tc), 0);     // cone height, free state
+        const n = Math.max(1, Math.round(num(p.n, 1)));  // discs nested per set
+        const i = Math.max(1, Math.round(num(p.i, 1)));  // sets stacked in series
+        const s2 = Math.max(0, Math.min(snum(p.s2, 0), h0));
+
+        const ro = De / 2, ri = Di / 2;
+
+        /*
+         * A disc is a surface of revolution, so the whole column goes through
+         * H.lathe - mixing in a prism or a bare CylinderGeometry would put a part
+         * 90 degrees out (see the angular-convention table in CLAUDE.md). On the
+         * lathe route [0, 1.5pi] leaves the +Y/+Z quadrant empty, which is the one
+         * the default camera looks into.
+         */
+        const PHI0 = 0, PHILEN = Math.PI * 1.5;
+
+        /*
+         * The meridian is a parallelogram with AXIAL sides of t', so one disc is
+         * h0 + t' = l0 tall exactly - the number the results table reports. The
+         * thickness measured perpendicular to the flanks is then t'*cos(phi), 0,4 %
+         * under t' at the module's own worked example (phi = 5,25 deg). Where
+         * contact surfaces are ground t' < t; the ground flats are not an engine
+         * input, so they are not drawn and the legend says what the section is.
+         */
+        const mDisc = H.mat(0x9EA3AB, { metalness: 0.8, roughness: 0.32,
+                                        side: THREE.DoubleSide });
+        const mAlt = H.mat(0x4CB38C, { metalness: 0.5, roughness: 0.42,
+                                       side: THREE.DoubleSide });
+        const mPlate = H.mat(0x3E8578, { metalness: 0.35, roughness: 0.6,
+                                         transparent: true, opacity: 0.5,
+                                         side: THREE.DoubleSide });
+
+        const setHeight = s => (n - 1) * t + Math.max(h0 - s, 0) + tc;
+        const colLength = s => i * setHeight(s);
+
+        const gSets = [];
+        for (let j = 0; j < i; j++) gSets.push(new THREE.Group());
+        const gPlates = new THREE.Group();
+
+        const plateR = Math.max(ro * 1.22, ro + t);
+        const plateT = Math.max(t * 0.8, De * 0.03);
+
+        function dropChildren(g) {
+            g.children.slice().forEach(c => {
+                g.remove(c);
+                c.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+            });
+        }
+
+        function rebuild(s) {
+            const rise = Math.max(h0 - s, 0);
+            const Hs = setHeight(s);
+            const Ltot = i * Hs;
+
+            gSets.forEach((g, j) => {
+                dropChildren(g);
+
+                /*
+                 * Parallel discs nest the same way round, offset by the MATERIAL
+                 * thickness t - which is what makes a parallel set l0 + (n-1)*t
+                 * tall. Successive sets alternate: set 0 presents its inner edge
+                 * upward, set 1 meets it inner edge to inner edge, set 2 meets
+                 * set 1 outer edge to outer edge, and so on up the column.
+                 *
+                 * u runs from a set's outer-edge contact face to its inner-edge
+                 * contact face; toX() maps u into world X for either orientation,
+                 * so both orientations come out of one construction.
+                 */
+                const up = (j % 2 === 0);
+                const X0 = -Ltot / 2 + j * Hs;
+                const toX = up ? (u => X0 + u) : (u => X0 + Hs - u);
+
+                for (let k = 0; k < n; k++) {
+                    const u0 = k * t;
+                    const prof = [
+                        [u0, ro],
+                        [u0 + rise, ri],
+                        [u0 + rise + tc, ri],
+                        [u0 + tc, ro]
+                    ].map(q => [toX(q[0]), q[1]]);
+                    if (!up) prof.reverse();          // one winding either way round
+                    g.add(H.lathe(prof, PHI0, PHILEN, up ? mDisc : mAlt));
+                }
+            });
+
+            dropChildren(gPlates);
+            [-1, 1].forEach(sgn => {
+                const a = sgn * Ltot / 2, b = sgn * (Ltot / 2 + plateT);
+                const x0 = Math.min(a, b), x1 = Math.max(a, b);
+                gPlates.add(H.lathe([[x0, 0], [x0, plateR], [x1, plateR], [x1, 0]],
+                                    PHI0, PHILEN, mPlate));
+            });
+        }
+
+        // The DEFLECTED state is drawn first: the viewer shows this calculation,
+        // not a catalogue picture. Free and flat follow on the state button.
+        const states = [];
+        if (s2 > 1e-6) {
+            states.push({ s: s2, label: 'At s₂ = ' + fmt(s2) + ' /disc · L = ' +
+                                        fmt(colLength(s2)) });
+        }
+        states.push({ s: 0, label: 'Free · L₀ = ' + fmt(colLength(0)) });
+        if (h0 - s2 > 1e-6) {
+            states.push({ s: h0, label: 'Flat · s = h₀ = ' + fmt(h0) +
+                                        ' · L = ' + fmt(colLength(h0)) });
+        }
+        rebuild(states[0].s);
+
+        const layers = { plates: gPlates };
+        gSets.forEach((g, j) => { layers['set' + (j + 1)] = g; });
+
+        // Exploded view spreads the series sets along the axis, which is where the
+        // alternation is; the plates stay with the column ends.
+        const Hfree = setHeight(0);
+        const explode = { plates: [0, 0, 0] };
+        gSets.forEach((g, j) => {
+            explode['set' + (j + 1)] = [(j - (i - 1) / 2) * Hfree * 0.9, 0, 0];
+        });
+
+        const legend = [
+            { color: '#9EA3AB', label: 'Disc Ø' + fmt(De) + '/Ø' + fmt(Di) +
+                                       ' × ' + fmt(t) + ' mm, outer edge seated' }
+        ];
+        if (i > 1) {
+            legend.push({ color: '#4CB38C',
+                          label: 'Inverted set — sets meet face to face' });
+        }
+        legend.push({ color: '#3E8578',
+                      label: 'Bearing plates (representative, not an engine input)' });
+        if (tc < t - 1e-9) {
+            legend.push({ color: '#6c757d',
+                          label: 'Ground contact surfaces: section drawn at the reduced ' +
+                                 't′ = ' + fmt(tc) + ' mm, so the column matches l₀' });
+        }
+        legend.push({ color: '#6c757d',
+                      label: 'Dₑ and Dᵢ held constant as the disc flattens; ' +
+                             'the guide pin or sleeve is not drawn' });
+
+        return {
+            title: 'Ø' + fmt(De) + '/Ø' + fmt(Di) + ' × ' + fmt(t) +
+                   ' · l₀=' + fmt(l0) + ' · h₀=' + fmt(h0) +
+                   ' · ' + n + '×' + i + ' discs · L₀=' +
+                   fmt(colLength(0)) + ' mm (DIN 2092)',
+            legend: legend,
+            layers: layers,
+            explode: explode,
+            ghosts: [mPlate],
+            // A disc spring is a wide, short part, so the floor is kept close to the
+            // real extent - the shared fitCamera() takes the larger of this and the
+            // radius that actually encloses the geometry, and a generous floor here
+            // would win and leave the column small in the middle of the frame.
+            camera: { radius: Math.max(De * 1.8, colLength(0) * 2.4, 90), target: [0, 0, 0] },
+            extra: {
+                label: 'State',
+                states: states.map(s => s.label),
+                apply: k => rebuild(states[Math.min(k, states.length - 1)].s)
+            }
+        };
+    };
+
     /* ----------------------------------------------------------- gear pair */
     BUILDERS['gear-pair'] = function (THREE, p, H) {
         /*

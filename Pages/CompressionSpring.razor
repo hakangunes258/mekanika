@@ -42,9 +42,9 @@
             </div>
 
             <div class="form-group">
-                <label>Wire Diameter (d)</label>
+                <label for="wire-diameter-d">Wire Diameter (d)</label>
                 <div class="input-group">
-                    <select @bind="engine.WireDiameter" style="flex: 1; padding: 10px; border: 1px solid #ced4da; border-radius: 8px 0 0 8px;">
+                    <select id="wire-diameter-d" @bind="engine.WireDiameter" style="flex: 1; padding: 10px; border: 1px solid #ced4da; border-radius: 8px 0 0 8px;">
                         <option value="0">-- Select --</option>
                         @foreach (var d in SpringEngine.StandardWireDiameters)
                         {
@@ -56,31 +56,31 @@
             </div>
             
             <div class="form-group">
-                <label>Mean Coil Diameter (Dm)</label>
+                <label for="mean-coil-diameter-dm">Mean Coil Diameter (Dm)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.MeanCoilDiameter" placeholder="e.g. 20" />
+                    <input id="mean-coil-diameter-dm" type="number" step="0.1" @bind="engine.MeanCoilDiameter" placeholder="e.g. 20" />
                     <span class="unit">mm</span>
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Free Length (L₀)</label>
+                <label for="free-length-l">Free Length (L₀)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.FreeLength" placeholder="e.g. 50" />
+                    <input id="free-length-l" type="number" step="0.1" @bind="engine.FreeLength" placeholder="e.g. 50" />
                     <span class="unit">mm</span>
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Active Coils (n)</label>
+                <label for="active-coils-n">Active Coils (n)</label>
                 <div class="input-group">
-                    <input type="number" step="0.5" @bind="engine.ActiveCoils" placeholder="e.g. 8" />
+                    <input id="active-coils-n" type="number" step="0.5" @bind="engine.ActiveCoils" placeholder="e.g. 8" />
                     <span class="unit">coils</span>
                 </div>
             </div>
             
             <div class="form-group">
-                <label>
+                <label for="end-type-n-active-working-coils-the-value-yo">
                     End Type
                     <SchematicHelp Src="schematics/compression-spring/02-coils-end-types.svg"
                                    Width="1000" Height="470"
@@ -98,7 +98,7 @@
                         </div>
                     </SchematicHelp>
                 </label>
-                <select @bind="engine.EndType">
+                <select id="end-type-n-active-working-coils-the-value-yo" @bind="engine.EndType">
                     <option value="ClosedGround">Closed & Ground</option>
                     <option value="Closed">Closed (not ground)</option>
                     <option value="Open">Open</option>
@@ -114,8 +114,8 @@
             </div>
 
             <div class="form-group">
-                <label>Material Grade</label>
-                <select @bind="selectedMaterial" @bind:after="OnMaterialChanged">
+                <label for="material-grade">Material Grade</label>
+                <select id="material-grade" @bind="selectedMaterial" @bind:after="OnMaterialChanged">
                     @foreach (var mat in SpringEngine.Materials)
                     {
                         <option value="@mat.Key">@mat.Value.Name</option>
@@ -124,17 +124,17 @@
             </div>
 
             <div class="form-group">
-                <label>Shear Modulus (G)</label>
+                <label for="shear-modulus-g">Shear Modulus (G)</label>
                 <div class="input-group">
-                    <input type="number" step="100" @bind="engine.ShearModulus" />
+                    <input id="shear-modulus-g" type="number" step="100" @bind="engine.ShearModulus" />
                     <span class="unit">MPa</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Tensile Strength (Rm)</label>
+                <label for="tensile-strength-rm">Tensile Strength (Rm)</label>
                 <div class="input-group">
-                    <input type="number" step="10" @bind="engine.TensileStrength" />
+                    <input id="tensile-strength-rm" type="number" step="10" @bind="engine.TensileStrength" />
                     <span class="unit">MPa</span>
                 </div>
             </div>
@@ -142,8 +142,11 @@
             <div class="form-group">
                 <label>Shot Peening</label>
                 <div class="toggle-row">
+                    @* The wrapping label holds only the input and the slider span, so it
+                       gives the checkbox no accessible name - hence aria-label. The visible
+                       "Shot Peening" above is a heading for the row, not this control's label. *@
                     <label class="toggle-switch">
-                        <input type="checkbox" @bind="engine.ShotPeened" />
+                        <input type="checkbox" aria-label="Shot peening" @bind="engine.ShotPeened" />
                         <span class="toggle-slider"></span>
                     </label>
                     <span class="toggle-label">@(engine.ShotPeened ? "Yes — fatigue limit +27% (τe = 0.38 × Rm)" : "No — standard fatigue limit (τe = 0.30 × Rm)")</span>
@@ -161,8 +164,8 @@
 
             <!-- Load Type -->
             <div class="form-group">
-                <label>Load Type</label>
-                <select @bind="loadType" @bind:after="OnLoadTypeChanged" class="form-select" style="padding: 10px; border: 1px solid #ced4da; border-radius: 8px;">
+                <label for="load-type">Load Type</label>
+                <select id="load-type" @bind="loadType" @bind:after="OnLoadTypeChanged" class="form-select" style="padding: 10px; border: 1px solid #ced4da; border-radius: 8px;">
                     <option value="Static">Static: Constant or slowly varying load</option>
                     <option value="Dynamic">Dynamic: Cyclic / fluctuating load</option>
                 </select>
@@ -170,7 +173,7 @@
 
             <!-- End Support with info button -->
             <div class="form-group">
-                <label>
+                <label for="spring-end-support">
                     Spring End Support
                     <button type="button" class="info-btn" @onclick="ToggleEndConditionInfo" title="Show support types diagram"><ModuleIcon Type="info" Size="button" Style="default" /></button>
                 </label>
@@ -180,7 +183,7 @@
                    nu = 0,5, not 1,0. The labels used to put flat plates at 1,0 and
                    call 0,5 a "guided rod", which is not a seating case at all: a guide
                    rod prevents buckling outright rather than changing its length. *@
-                <select @bind="engine.EndCondition">
+                <select id="spring-end-support" @bind="engine.EndCondition">
                     <option value="BothFlat">Both ends ground, on flat parallel surfaces (ν = 0.5)</option>
                     <option value="OneFixedOneFlat">One end on a flat surface, other end hinged (ν = 0.7)</option>
                     <option value="BothHinged">Both ends hinged / ball-seated (ν = 1.0)</option>
@@ -197,7 +200,7 @@
             {
                 <!-- Static: single working position → L1 only -->
                 <div class="form-group">
-                    <label>
+                    <label for="working-length-l-l-0-free-length-unloaded-l">
                         Working Length — L₁ <span style="color: #e74c3c;">*</span>
                         <SchematicHelp Src="schematics/compression-spring/03a-lengths-static.svg"
                                        Width="870" Height="460"
@@ -212,7 +215,7 @@
                         </SchematicHelp>
                     </label>
                     <div class="input-group">
-                        <input type="number" step="0.1" @bind="assembledLength" placeholder="e.g. 40" />
+                        <input id="working-length-l-l-0-free-length-unloaded-l" type="number" step="0.1" @bind="assembledLength" placeholder="e.g. 40" />
                         <span class="unit">mm</span>
                     </div>
                     <small style="color: #6c757d; font-size: 12px;">Spring length at the static working position (under constant load)</small>
@@ -222,7 +225,7 @@
             {
                 <!-- Dynamic: oscillates between L1 (preload) and L2 (max compression) -->
                 <div class="form-group">
-                    <label>
+                    <label for="assembled-length-l-l-0-free-length-unloaded">
                         Assembled Length — L₁ <span style="color: #e74c3c;">*</span>
                         <SchematicHelp Src="schematics/compression-spring/03b-lengths-dynamic.svg"
                                        Width="1040" Height="460"
@@ -242,15 +245,15 @@
                         </SchematicHelp>
                     </label>
                     <div class="input-group">
-                        <input type="number" step="0.1" @bind="assembledLength" placeholder="e.g. 45" />
+                        <input id="assembled-length-l-l-0-free-length-unloaded" type="number" step="0.1" @bind="assembledLength" placeholder="e.g. 45" />
                         <span class="unit">mm</span>
                     </div>
                     <small style="color: #6c757d; font-size: 12px;">Spring length at preload / minimum compression position</small>
                 </div>
                 <div class="form-group">
-                    <label>Compressed Length — L₂ <span style="color: #e74c3c;">*</span></label>
+                    <label for="compressed-length-l">Compressed Length — L₂ <span style="color: #e74c3c;">*</span></label>
                     <div class="input-group">
-                        <input type="number" step="0.1" @bind="compressedLength" placeholder="e.g. 35" />
+                        <input id="compressed-length-l" type="number" step="0.1" @bind="compressedLength" placeholder="e.g. 35" />
                         <span class="unit">mm</span>
                     </div>
                     <small style="color: #6c757d; font-size: 12px;">Spring length at maximum compression position</small>
@@ -1291,6 +1294,10 @@ else
 
         if (validationMessages.Count > 0)
         {
+            // Back to the form, where the messages are. A shared link is a fragment-only
+            // navigation, so a link that fails validation while results are on screen would
+            // otherwise leave the PREVIOUS link's results standing under the new banner.
+            showResults = false;
             await Analytics.TrackCalculationError("compression-spring", "validation_failed", string.Join("; ", validationMessages));
             return;
         }

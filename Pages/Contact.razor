@@ -30,12 +30,12 @@
     {
         <div class="form-grid" style="grid-template-columns: 1fr 1fr;">
             <div class="form-group">
-                <label>Your Name <span style="color: #adb5bd; font-weight: 400;">(optional)</span></label>
-                <input type="text" @bind="senderName" placeholder="e.g. Alex Engineer" />
+                <label for="your-name-optional">Your Name <span style="color: #adb5bd; font-weight: 400;">(optional)</span></label>
+                <input id="your-name-optional" type="text" @bind="senderName" placeholder="e.g. Alex Engineer" />
             </div>
             <div class="form-group">
-                <label>Category</label>
-                <select @bind="selectedCategory" @bind:after="OnCategoryChanged">
+                <label for="category">Category</label>
+                <select id="category" @bind="selectedCategory" @bind:after="OnCategoryChanged">
                     <option value="">— Select a category —</option>
                     <option value="bug">Bug Report</option>
                     <option value="feature">Feature Request</option>
@@ -47,13 +47,13 @@
         </div>
 
         <div class="form-group">
-            <label>Subject</label>
-            <input type="text" @bind="subject" placeholder="@GetSubjectPlaceholder()" />
+            <label for="subject">Subject</label>
+            <input id="subject" type="text" @bind="subject" placeholder="@GetSubjectPlaceholder()" />
         </div>
 
         <div class="form-group">
-            <label>Message</label>
-            <textarea @bind="message" placeholder="@GetMessagePlaceholder()" rows="6"></textarea>
+            <label for="message">Message</label>
+            <textarea id="message" @bind="message" placeholder="@GetMessagePlaceholder()" rows="6"></textarea>
         </div>
 
         @if (selectedCategory == "bug")

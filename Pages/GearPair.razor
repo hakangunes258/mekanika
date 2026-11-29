@@ -37,34 +37,34 @@
             </div>
 
             <div class="form-group">
-                <label>Normal Module (m<sub>n</sub>)</label>
+                <label for="normal-module-m-n">Normal Module (m<sub>n</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.NormalModule" @bind:after="OnGeometryChanged" placeholder="e.g. 1.5" />
+                    <input id="normal-module-m-n" type="number" step="0.1" @bind="engine.NormalModule" @bind:after="OnGeometryChanged" placeholder="e.g. 1.5" />
                     <span class="unit">mm</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Pressure Angle (&#945;<sub>n</sub>)</label>
+                <label for="pressure-angle-n">Pressure Angle (&#945;<sub>n</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="0.5" @bind="engine.PressureAngle" @bind:after="OnGeometryChanged" placeholder="e.g. 20" />
+                    <input id="pressure-angle-n" type="number" step="0.5" @bind="engine.PressureAngle" @bind:after="OnGeometryChanged" placeholder="e.g. 20" />
                     <span class="unit">&#176;</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Helix Angle (&#946;)</label>
+                <label for="helix-angle">Helix Angle (&#946;)</label>
                 <div class="input-group">
-                    <input type="number" step="1" @bind="engine.HelixAngle" @bind:after="OnGeometryChanged" placeholder="e.g. 0 or 25" />
+                    <input id="helix-angle" type="number" step="1" @bind="engine.HelixAngle" @bind:after="OnGeometryChanged" placeholder="e.g. 0 or 25" />
                     <span class="unit">&#176;</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">0&#176; for spur gear, 15-30&#176; for helical</small>
             </div>
 
             <div class="form-group">
-                <label>Center Distance (a)</label>
+                <label for="center-distance-a">Center Distance (a)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.CenterDistance" @bind:after="OnGeometryChanged" placeholder="e.g. 48.9" />
+                    <input id="center-distance-a" type="number" step="0.1" @bind="engine.CenterDistance" @bind:after="OnGeometryChanged" placeholder="e.g. 48.9" />
                     <span class="unit">mm</span>
                 </div>
                 @if (engine.ReferenceCentreDistance() > 0)
@@ -86,9 +86,9 @@
             </div>
 
             <div class="form-group">
-                <label>Number of Teeth (z<sub>1</sub>)</label>
+                <label for="number-of-teeth-z-1">Number of Teeth (z<sub>1</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="1" @bind="engine.NumberOfTeeth1" @bind:after="OnGeometryChanged" placeholder="e.g. 16" />
+                    <input id="number-of-teeth-z-1" type="number" step="1" @bind="engine.NumberOfTeeth1" @bind:after="OnGeometryChanged" placeholder="e.g. 16" />
                     <span class="unit">-</span>
                 </div>
                 @* These two bind to an int, so a fractional entry never parses and the
@@ -98,27 +98,27 @@
             </div>
 
             <div class="form-group">
-                <label>Face Width (b<sub>1</sub>)</label>
+                <label for="face-width-b-1">Face Width (b<sub>1</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="0.5" @bind="engine.FaceWidth1" placeholder="e.g. 14" />
+                    <input id="face-width-b-1" type="number" step="0.5" @bind="engine.FaceWidth1" placeholder="e.g. 14" />
                     <span class="unit">mm</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Profile Shift Coefficient (x<sub>1</sub>)</label>
+                <label for="profile-shift-coefficient-x-1">Profile Shift Coefficient (x<sub>1</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="0.01" @bind="engine.ProfileShiftCoeff1" @bind:after="OnGeometryChanged" placeholder="e.g. 0.3" />
+                    <input id="profile-shift-coefficient-x-1" type="number" step="0.01" @bind="engine.ProfileShiftCoeff1" @bind:after="OnGeometryChanged" placeholder="e.g. 0.3" />
                     <span class="unit">-</span>
                 </div>
             </div>
 
             <div class="form-group">
                 <div class="label-row">
-                    <label>Quality Grade (ISO 1328)</label>
+                    <label for="quality-grade-iso-1328">Quality Grade (ISO 1328)</label>
                     @QualityPicker(1)
                 </div>
-                <select @bind="engine.QualityGrade1">
+                <select id="quality-grade-iso-1328" @bind="engine.QualityGrade1">
                     @foreach (var (grade, label) in QualityGradeChoices)
                     {
                         <option value="@grade">@label</option>
@@ -137,27 +137,27 @@
             </div>
 
             <div class="form-group">
-                <label>Number of Teeth (z<sub>2</sub>)</label>
+                <label for="number-of-teeth-z-2">Number of Teeth (z<sub>2</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="1" @bind="engine.NumberOfTeeth2" @bind:after="OnGeometryChanged" placeholder="e.g. 43" />
+                    <input id="number-of-teeth-z-2" type="number" step="1" @bind="engine.NumberOfTeeth2" @bind:after="OnGeometryChanged" placeholder="e.g. 43" />
                     <span class="unit">-</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Face Width (b<sub>2</sub>)</label>
+                <label for="face-width-b-2">Face Width (b<sub>2</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="0.5" @bind="engine.FaceWidth2" placeholder="e.g. 14.5" />
+                    <input id="face-width-b-2" type="number" step="0.5" @bind="engine.FaceWidth2" placeholder="e.g. 14.5" />
                     <span class="unit">mm</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Profile Shift Coefficient (x<sub>2</sub>)</label>
+                <label for="profile-shift-coefficient-x-2">Profile Shift Coefficient (x<sub>2</sub>)</label>
                 <div class="input-group">
                     @* Not @bind: two-way binding round-trips the full double and printed
                        -0,2709082744758868 in a read-only box. *@
-                    <input type="number" step="0.01" readonly
+                    <input id="profile-shift-coefficient-x-2" type="number" step="0.01" readonly
                            value="@engine.ProfileShiftCoeff2.ToString("F4", Inv)" />
                     <span class="unit">-</span>
                 </div>
@@ -177,9 +177,9 @@
             @if (Internal)
             {
                 <div class="form-group">
-                    <label>Rim Outside Diameter (D<sub>o</sub>)</label>
+                    <label for="rim-outside-diameter-d-o">Rim Outside Diameter (D<sub>o</sub>)</label>
                     <div class="input-group">
-                        <input type="number" step="1" min="0" @bind="engine.RingOuterDiameter" placeholder="e.g. 110" />
+                        <input id="rim-outside-diameter-d-o" type="number" step="1" min="0" @bind="engine.RingOuterDiameter" placeholder="e.g. 110" />
                         <span class="unit">mm</span>
                     </div>
                     <small style="color: #6c757d; font-size: 12px;">
@@ -210,10 +210,10 @@
 
             <div class="form-group">
                 <div class="label-row">
-                    <label>Quality Grade (ISO 1328)</label>
+                    <label for="quality-grade-iso-1328-2">Quality Grade (ISO 1328)</label>
                     @QualityPicker(2)
                 </div>
-                <select @bind="engine.QualityGrade2">
+                <select id="quality-grade-iso-1328-2" @bind="engine.QualityGrade2">
                     @foreach (var (grade, label) in QualityGradeChoices)
                     {
                         <option value="@grade">@label</option>
@@ -231,8 +231,8 @@
             </div>
 
             <div class="form-group">
-                <label>Pinion Material</label>
-                <select @bind="selectedMaterial1Index">
+                <label for="pinion-material">Pinion Material</label>
+                <select id="pinion-material" @bind="selectedMaterial1Index">
                     @for (int i = 0; i < gearMaterials.Count; i++)
                     {
                         <option value="@i">@gearMaterials[i].Label@(gearMaterials[i].IsCustom ? " · mine" : "")</option>
@@ -249,8 +249,8 @@
             </div>
 
             <div class="form-group">
-                <label>@(Internal ? "Internal Gear Material" : "Wheel Material")</label>
-                <select @bind="selectedMaterial2Index">
+                <label for="internal-internal-gear-material-wheel-materi">@(Internal ? "Internal Gear Material" : "Wheel Material")</label>
+                <select id="internal-internal-gear-material-wheel-materi" @bind="selectedMaterial2Index">
                     @for (int i = 0; i < gearMaterials.Count; i++)
                     {
                         <option value="@i">@gearMaterials[i].Label@(gearMaterials[i].IsCustom ? " · mine" : "")</option>
@@ -288,11 +288,11 @@
                made "Grease" look like an alternative to "Mineral" rather than something with a
                mineral base oil of its own. *@
             <div class="form-group">
-                <label>Lubricant</label>
+                <label for="lubricant">Lubricant</label>
                 @* Filtered by the lubrication method: greases when the mesh is grease-packed,
                    oils otherwise. Offering both at once is what made "Grease" read as an
                    alternative to a base oil type rather than a state the lubricant is in. *@
-                <select @bind="selectedLubricant" @bind:after="OnLubricantChanged">
+                <select id="lubricant" @bind="selectedLubricant" @bind:after="OnLubricantChanged">
                     @foreach (var l in LubricantPreset.For(engine.LubricationMethod))
                     {
                         <option value="@l.Name">@l.Name</option>
@@ -314,7 +314,7 @@
 
             <div class="form-group">
                 <div class="label-row">
-                    <label>Lubrication Method</label>
+                    <label for="lubrication-method">Lubrication Method</label>
                     <DialogButton Title="Lubrication Method &#8212; ISO/TR 13989-1 Eq. (22)" MaxWidth="620">
                         <Intro>
                             The method does not change the flash temperature, which is set by the
@@ -357,7 +357,7 @@
                         </Footer>
                     </DialogButton>
                 </div>
-                <select @bind="engine.LubricationMethod" @bind:after="OnLubricationMethodChanged">
+                <select id="lubrication-method" @bind="engine.LubricationMethod" @bind:after="OnLubricationMethodChanged">
                     <option value="@LubricationMethod.Spray">Injected spray</option>
                     <option value="@LubricationMethod.Dip">Dip (splash)</option>
                     <option value="@LubricationMethod.Submerged">Submerged in oil</option>
@@ -378,8 +378,8 @@
             </div>
 
             <div class="form-group">
-                <label>Oil Temperature (&#920;<sub>oil</sub>)</label>
-                <select @bind="OilTemperatureSource">
+                <label for="oil-temperature-oil">Oil Temperature (&#920;<sub>oil</sub>)</label>
+                <select id="oil-temperature-oil" @bind="OilTemperatureSource">
                     <option value="ambient">From ambient + rise</option>
                     <option value="direct">Entered directly</option>
                 </select>
@@ -391,11 +391,11 @@
                     <div class="dual-field">
                         <div class="dual-box">
                             <span class="dual-cap">Ambient (&#176;C)</span>
-                            <input type="number" step="1" @bind="engine.AmbientTemperature" />
+                            <input aria-label="Ambient temperature in degrees C" type="number" step="1" @bind="engine.AmbientTemperature" />
                         </div>
                         <div class="dual-box">
                             <span class="dual-cap">Rise (K)</span>
-                            <input type="number" step="1" min="0" @bind="engine.OilTemperatureRise" />
+                            <input aria-label="Oil temperature rise in K" type="number" step="1" min="0" @bind="engine.OilTemperatureRise" />
                         </div>
                     </div>
                     <small style="color: #6c757d; font-size: 12px;">
@@ -410,7 +410,7 @@
             {
                 <div class="form-group">
                     <div class="input-group">
-                        <input type="number" step="1" @bind="engine.OilTemperatureDirect" />
+                        <input aria-label="Oil temperature in degrees C" type="number" step="1" @bind="engine.OilTemperatureDirect" />
                         <span class="unit">&#176;C</span>
                     </div>
                 </div>
@@ -426,33 +426,33 @@
             </div>
 
             <div class="form-group">
-                <label>Addendum Coefficient (h*<sub>aP</sub>)</label>
+                <label for="addendum-coefficient-h-ap">Addendum Coefficient (h*<sub>aP</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="0.05" @bind="engine.AddendumCoeff" />
+                    <input id="addendum-coefficient-h-ap" type="number" step="0.05" @bind="engine.AddendumCoeff" />
                     <span class="unit">-</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Dedendum Coefficient (h*<sub>fP</sub>)</label>
+                <label for="dedendum-coefficient-h-fp">Dedendum Coefficient (h*<sub>fP</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="0.05" @bind="engine.DedendumCoeff" />
+                    <input id="dedendum-coefficient-h-fp" type="number" step="0.05" @bind="engine.DedendumCoeff" />
                     <span class="unit">-</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Root Radius Coefficient (&#961;*<sub>fP</sub>)</label>
+                <label for="root-radius-coefficient-fp">Root Radius Coefficient (&#961;*<sub>fP</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="0.05" @bind="engine.RootRadiusCoeff" />
+                    <input id="root-radius-coefficient-fp" type="number" step="0.05" @bind="engine.RootRadiusCoeff" />
                     <span class="unit">-</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">ISO 53 profile A: 0.38, profile B: 0.30</small>
             </div>
 
             <div class="form-group">
-                <label>Tip Alteration (k)</label>
-                <select @bind="engine.TipAlterationMode" @bind:after="OnGeometryChanged">
+                <label for="tip-alteration-k">Tip Alteration (k)</label>
+                <select id="tip-alteration-k" @bind="engine.TipAlterationMode" @bind:after="OnGeometryChanged">
                     <option value="@TipAlterationSource.None">None &#8212; full depth, k = 0</option>
                     <option value="@TipAlterationSource.Calculated">Calculated &#8212; k = y &#8722; &#931;x, keeps the tip clearance</option>
                     <option value="@TipAlterationSource.Manual">Manual &#8212; enter k</option>
@@ -462,9 +462,9 @@
             @if (engine.TipAlterationMode == TipAlterationSource.Manual)
             {
                 <div class="form-group">
-                    <label>k</label>
+                    <label for="k">k</label>
                     <div class="input-group">
-                        <input type="number" step="0.01" @bind="engine.TipAlterationCoeff" />
+                        <input id="k" type="number" step="0.01" @bind="engine.TipAlterationCoeff" />
                         <span class="unit">-</span>
                     </div>
                     <small style="color: #6c757d; font-size: 12px;">Negative shortens the teeth.</small>
@@ -487,13 +487,13 @@
 
             <div class="form-group">
                 <div class="label-row">
-                    <label>Tooth Thickness Tolerance</label>
+                    <label for="tooth-thickness-tolerance">Tooth Thickness Tolerance</label>
                     @if (ToleranceSource == "manual")
                     {
                         @ToleranceDialog()
                     }
                 </div>
-                <select @bind="ToleranceSource">
+                <select id="tooth-thickness-tolerance" @bind="ToleranceSource">
                     <option value="auto">Automatic &#8212; ISO/TR 10064-2 minimum backlash</option>
                     <option value="din3967">DIN 3967 tolerance zone (e.g. 27cd)</option>
                     <option value="manual">From a measurement or a required backlash&#8230;</option>
@@ -522,7 +522,7 @@
             {
                 <div class="form-group">
                     <div class="label-row">
-                        <label>Allowance Series (A<sub>sne</sub>)</label>
+                        <label for="allowance-series-a-sne">Allowance Series (A<sub>sne</sub>)</label>
                         <DialogButton Title="DIN 3967 Allowance Series &#8212; Table 1"
                                       MaxWidth="700"
                                       Disabled="@Din3967PickerBlocked()"
@@ -577,7 +577,7 @@
                             </Footer>
                         </DialogButton>
                     </div>
-                    <select @bind="engine.Din3967AllowanceSeries">
+                    <select id="allowance-series-a-sne" @bind="engine.Din3967AllowanceSeries">
                         @foreach (var letter in Din3967.AllowanceSeries)
                         {
                             <option value="@letter">@letter</option>
@@ -586,15 +586,15 @@
                 </div>
 
                 <div class="form-group">
-                    <label>Tolerance Series T<sub>sn</sub> (gear 1 / gear 2)</label>
+                    <label for="tolerance-series-t-sn-gear-1-gear-2">Tolerance Series T<sub>sn</sub> (gear 1 / gear 2)</label>
                     <div class="input-group">
-                        <select @bind="engine.Din3967ToleranceSeries1">
+                        <select id="tolerance-series-t-sn-gear-1-gear-2" @bind="engine.Din3967ToleranceSeries1">
                             @foreach (var s in Din3967.ToleranceSeries)
                             {
                                 <option value="@s">@s@(Din3967.IsPreferredToleranceSeries(s) ? " (preferred)" : "")</option>
                             }
                         </select>
-                        <select @bind="engine.Din3967ToleranceSeries2" style="margin-left:8px;">
+                        <select aria-label="Tolerance series Tsn, gear 2" @bind="engine.Din3967ToleranceSeries2" style="margin-left:8px;">
                             @foreach (var s in Din3967.ToleranceSeries)
                             {
                                 <option value="@s">@s@(Din3967.IsPreferredToleranceSeries(s) ? " (preferred)" : "")</option>
@@ -612,7 +612,7 @@
 
             <div class="form-group">
                 <div class="label-row">
-                    <label>Center Distance Tolerance</label>
+                    <label for="center-distance-tolerance">Center Distance Tolerance</label>
                     <DialogButton Title="Centre Distance Tolerance &#8212; ISO 286"
                                   MaxWidth="640"
                                   Disabled="@(engine.CenterDistance <= 0)"
@@ -657,7 +657,7 @@
                         </Footer>
                     </DialogButton>
                 </div>
-                <select @bind="engine.CentreDistanceToleranceField" @bind:after="OnCentreDistanceFieldChanged">
+                <select id="center-distance-tolerance" @bind="engine.CentreDistanceToleranceField" @bind:after="OnCentreDistanceFieldChanged">
                     @foreach (var field in CentreDistanceFieldOptions)
                     {
                         <option value="@field">@field</option>
@@ -667,16 +667,16 @@
             </div>
 
             <div class="form-group">
-                <label>Center Distance Deviation (A<sub>a</sub>)</label>
+                <label for="center-distance-deviation-a-a">Center Distance Deviation (A<sub>a</sub>)</label>
                 <div class="dual-field">
                     <div class="dual-box">
                         <span class="dual-cap">Upper</span>
-                        <input type="number" step="1" @bind="aaUpperMicron"
+                        <input id="center-distance-deviation-a-a" type="number" step="1" @bind="aaUpperMicron"
                                readonly="@(engine.CentreDistanceToleranceField != "custom")" />
                     </div>
                     <div class="dual-box">
                         <span class="dual-cap">Lower</span>
-                        <input type="number" step="1" @bind="aaLowerMicron"
+                        <input aria-label="Center distance deviation, lower" type="number" step="1" @bind="aaLowerMicron"
                                readonly="@(engine.CentreDistanceToleranceField != "custom")" />
                     </div>
                     <span class="unit">&#956;m</span>
@@ -695,30 +695,30 @@
             </div>
 
             <div class="form-group">
-                <label>Tip Diameter Deviation (d<sub>a</sub>)</label>
+                <label for="tip-diameter-deviation-d-a">Tip Diameter Deviation (d<sub>a</sub>)</label>
                 <div class="dual-field">
                     <div class="dual-box">
                         <span class="dual-cap">Upper</span>
-                        <input type="number" step="1" @bind="daUpperMicron" />
+                        <input id="tip-diameter-deviation-d-a" type="number" step="1" @bind="daUpperMicron" />
                     </div>
                     <div class="dual-box">
                         <span class="dual-cap">Lower</span>
-                        <input type="number" step="1" @bind="daLowerMicron" />
+                        <input aria-label="Tip diameter deviation, lower" type="number" step="1" @bind="daLowerMicron" />
                     </div>
                     <span class="unit">&#956;m</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Root Diameter Deviation (d<sub>f</sub>)</label>
+                <label for="root-diameter-deviation-d-f">Root Diameter Deviation (d<sub>f</sub>)</label>
                 <div class="dual-field">
                     <div class="dual-box">
                         <span class="dual-cap">Upper</span>
-                        <input type="number" step="1" @bind="dfUpperMicron" />
+                        <input id="root-diameter-deviation-d-f" type="number" step="1" @bind="dfUpperMicron" />
                     </div>
                     <div class="dual-box">
                         <span class="dual-cap">Lower</span>
-                        <input type="number" step="1" @bind="dfLowerMicron" />
+                        <input aria-label="Root diameter deviation, lower" type="number" step="1" @bind="dfLowerMicron" />
                     </div>
                     <span class="unit">&#956;m</span>
                 </div>
@@ -739,11 +739,11 @@
 
             <div class="form-group">
                 <div class="label-row">
-                    <label>Dynamic Factor (K<sub>V</sub>)</label>
+                    <label for="dynamic-factor-k-v">Dynamic Factor (K<sub>V</sub>)</label>
                     @DynamicFactorDialog()
                 </div>
                 <div class="input-group">
-                    <input type="number" step="0.01" min="1" @bind="KvShown" />
+                    <input id="dynamic-factor-k-v" type="number" step="0.01" min="1" @bind="KvShown" />
                     <span class="unit">-</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">
@@ -770,11 +770,11 @@
 
             <div class="form-group">
                 <div class="label-row">
-                    <label>Face Load Factor (K<sub>H&#946;</sub>)</label>
+                    <label for="face-load-factor-k-h">Face Load Factor (K<sub>H&#946;</sub>)</label>
                     @FaceLoadFactorDialog()
                 </div>
                 <div class="input-group">
-                    <input type="number" step="0.01" min="1" @bind="KhbShown" />
+                    <input id="face-load-factor-k-h" type="number" step="0.01" min="1" @bind="KhbShown" />
                     <span class="unit">-</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">
@@ -809,9 +809,9 @@
             </div>
 
             <div class="form-group">
-                <label>Transverse Load Factor (K<sub>H&#945;</sub>)</label>
+                <label for="transverse-load-factor-k-h">Transverse Load Factor (K<sub>H&#945;</sub>)</label>
                 <div class="input-group">
-                    <input type="number" value="@engine.TransverseLoadFactorFlank.ToString("F3")" readonly />
+                    <input id="transverse-load-factor-k-h" type="number" value="@engine.TransverseLoadFactorFlank.ToString("F3")" readonly />
                     <span class="unit">-</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">
@@ -829,24 +829,24 @@
             </div>
 
             <div class="form-group">
-                <label>Power (P)</label>
+                <label for="power-p">Power (P)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.Power" placeholder="e.g. 3.5" />
+                    <input id="power-p" type="number" step="0.1" @bind="engine.Power" placeholder="e.g. 3.5" />
                     <span class="unit">kW</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Pinion Speed (n<sub>1</sub>)</label>
+                <label for="pinion-speed-n-1">Pinion Speed (n<sub>1</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="1" @bind="engine.Speed1" placeholder="e.g. 2500" />
+                    <input id="pinion-speed-n-1" type="number" step="1" @bind="engine.Speed1" placeholder="e.g. 2500" />
                     <span class="unit">rpm</span>
                 </div>
             </div>
 
             <div class="form-group">
                 <div class="label-row">
-                    <label>Application Factor (K<sub>A</sub>)</label>
+                    <label for="application-factor-k-a">Application Factor (K<sub>A</sub>)</label>
                     @* Title is rendered as escaped text and Unicode has no subscript A, so the
                        heading says K_A rather than an entity that would show up verbatim.
                        Keep Razor comments OUT of a component's attribute list: one placed
@@ -909,7 +909,7 @@
                         </Footer>
                     </DialogButton>
                 </div>
-                <select @bind="selectedApplicationFactor" @bind:after="OnApplicationFactorChanged">
+                <select id="application-factor-k-a" @bind="selectedApplicationFactor" @bind:after="OnApplicationFactorChanged">
                     @foreach (var (value, label) in ApplicationFactorChoices)
                     {
                         <option value="@value">@label</option>
@@ -921,17 +921,17 @@
             </div>
 
             <div class="form-group">
-                <label>Driving Gear</label>
-                <select @bind="DrivingGear">
+                <label for="driving-gear">Driving Gear</label>
+                <select id="driving-gear" @bind="DrivingGear">
                     <option value="pinion">Gear 1 (pinion) drives &#8212; speed reducing</option>
                     <option value="wheel">Gear 2 (@(Internal ? "internal gear" : "wheel")) drives &#8212; speed increasing</option>
                 </select>
             </div>
 
             <div class="form-group">
-                <label>Required Service Life (H)</label>
+                <label for="required-service-life-h">Required Service Life (H)</label>
                 <div class="input-group">
-                    <input type="number" step="100" @bind="engine.RequiredServiceLife" placeholder="e.g. 10000" />
+                    <input id="required-service-life-h" type="number" step="100" @bind="engine.RequiredServiceLife" placeholder="e.g. 10000" />
                     <span class="unit">h</span>
                 </div>
             </div>
@@ -2443,8 +2443,8 @@ else
         </Intro>
         <ChildContent>
             <div class="form-group">
-                <label>Specify By</label>
-                <select @bind="engine.AllowanceMode">
+                <label for="specify-by">Specify By</label>
+                <select id="specify-by" @bind="engine.AllowanceMode">
                     <option value="@ToothThicknessAllowanceMode.Manual">Tooth thickness allowance A<sub>sne</sub> / A<sub>sni</sub></option>
                     <option value="@ToothThicknessAllowanceMode.NormalBacklash">Normal backlash j<sub>bn</sub></option>
                     <option value="@ToothThicknessAllowanceMode.CircumferentialBacklash">Circumferential backlash j<sub>wt</sub></option>
@@ -2461,19 +2461,19 @@ else
             @if (engine.AllowanceMode == ToothThicknessAllowanceMode.Manual)
             {
                 <div class="form-group">
-                    <label>Gear 1 Allowance (A<sub>sne1</sub> / A<sub>sni1</sub>)</label>
+                    <label for="gear-1-allowance-a-sne1-a-sni1">Gear 1 Allowance (A<sub>sne1</sub> / A<sub>sni1</sub>)</label>
                     <div class="input-group">
-                        <input type="number" step="1" max="0" @bind="asne1Micron" />
-                        <input type="number" step="1" max="0" @bind="asni1Micron" style="margin-left:8px;" />
+                        <input id="gear-1-allowance-a-sne1-a-sni1" type="number" step="1" max="0" @bind="asne1Micron" />
+                        <input aria-label="Gear 1 allowance A_sni1" type="number" step="1" max="0" @bind="asni1Micron" style="margin-left:8px;" />
                         <span class="unit">&#956;m</span>
                     </div>
                 </div>
 
                 <div class="form-group">
-                    <label>Gear 2 Allowance (A<sub>sne2</sub> / A<sub>sni2</sub>)</label>
+                    <label for="gear-2-allowance-a-sne2-a-sni2">Gear 2 Allowance (A<sub>sne2</sub> / A<sub>sni2</sub>)</label>
                     <div class="input-group">
-                        <input type="number" step="1" max="0" @bind="asne2Micron" />
-                        <input type="number" step="1" max="0" @bind="asni2Micron" style="margin-left:8px;" />
+                        <input id="gear-2-allowance-a-sne2-a-sni2" type="number" step="1" max="0" @bind="asne2Micron" />
+                        <input aria-label="Gear 2 allowance A_sni2" type="number" step="1" max="0" @bind="asni2Micron" style="margin-left:8px;" />
                         <span class="unit">&#956;m</span>
                     </div>
                     <small style="color: #6c757d; font-size: 12px;">
@@ -2484,10 +2484,10 @@ else
             else if (IsBacklashMode(engine.AllowanceMode))
             {
                 <div class="form-group">
-                    <label>@BacklashModeLabel(engine.AllowanceMode) (min / max)</label>
+                    <label for="min-max">@BacklashModeLabel(engine.AllowanceMode) (min / max)</label>
                     <div class="input-group">
-                        <input type="number" step="1" min="0" @bind="jMinMicron" />
-                        <input type="number" step="1" min="0" @bind="jMaxMicron" style="margin-left:8px;" />
+                        <input id="min-max" type="number" step="1" min="0" @bind="jMinMicron" />
+                        <input aria-label="Backlash, maximum" type="number" step="1" min="0" @bind="jMaxMicron" style="margin-left:8px;" />
                         <span class="unit">&#956;m</span>
                     </div>
                     <small style="color: #6c757d; font-size: 12px;">
@@ -2497,8 +2497,8 @@ else
                 </div>
 
                 <div class="form-group">
-                    <label>Share the Thinning</label>
-                    <select @bind="engine.SplitRule">
+                    <label for="share-the-thinning">Share the Thinning</label>
+                    <select id="share-the-thinning" @bind="engine.SplitRule">
                         <option value="@BacklashSplit.Even">Evenly between both gears</option>
                         <option value="@BacklashSplit.PinionOnly">All on the pinion</option>
                         <option value="@BacklashSplit.WheelOnly">All on the wheel</option>
@@ -2511,15 +2511,15 @@ else
             else if (engine.AllowanceMode == ToothThicknessAllowanceMode.SpanLimits)
             {
                 <div class="form-group">
-                    <label>Teeth Spanned (k)</label>
+                    <label for="teeth-spanned-k">Teeth Spanned (k)</label>
                     <div class="dual-field">
                         <div class="dual-box">
                             <span class="dual-cap">Gear 1</span>
-                            <input type="number" step="1" min="0" @bind="engine.SpanTeeth1" />
+                            <input id="teeth-spanned-k" type="number" step="1" min="0" @bind="engine.SpanTeeth1" />
                         </div>
                         <div class="dual-box">
                             <span class="dual-cap">Gear 2</span>
-                            <input type="number" step="1" min="0" @bind="engine.SpanTeeth2" />
+                            <input aria-label="Teeth spanned k, gear 2" type="number" step="1" min="0" @bind="engine.SpanTeeth2" />
                         </div>
                     </div>
                     <small style="color: #6c757d; font-size: 12px;">
@@ -2531,19 +2531,19 @@ else
                 </div>
 
                 <div class="form-group">
-                    <label>Gear 1 W<sub>k</sub> (largest / smallest permitted)</label>
+                    <label for="gear-1-w-k-largest-smallest-permitted">Gear 1 W<sub>k</sub> (largest / smallest permitted)</label>
                     <div class="input-group">
-                        <input type="number" step="0.001" min="0" @bind="engine.SpanLimitUpper1" />
-                        <input type="number" step="0.001" min="0" @bind="engine.SpanLimitLower1" style="margin-left:8px;" />
+                        <input id="gear-1-w-k-largest-smallest-permitted" type="number" step="0.001" min="0" @bind="engine.SpanLimitUpper1" />
+                        <input aria-label="Gear 1 W_k, smallest permitted" type="number" step="0.001" min="0" @bind="engine.SpanLimitLower1" style="margin-left:8px;" />
                         <span class="unit">mm</span>
                     </div>
                 </div>
 
                 <div class="form-group">
-                    <label>Gear 2 W<sub>k</sub> (largest / smallest permitted)</label>
+                    <label for="gear-2-w-k-largest-smallest-permitted">Gear 2 W<sub>k</sub> (largest / smallest permitted)</label>
                     <div class="input-group">
-                        <input type="number" step="0.001" min="0" @bind="engine.SpanLimitUpper2" />
-                        <input type="number" step="0.001" min="0" @bind="engine.SpanLimitLower2" style="margin-left:8px;" />
+                        <input id="gear-2-w-k-largest-smallest-permitted" type="number" step="0.001" min="0" @bind="engine.SpanLimitUpper2" />
+                        <input aria-label="Gear 2 W_k, smallest permitted" type="number" step="0.001" min="0" @bind="engine.SpanLimitLower2" style="margin-left:8px;" />
                         <span class="unit">mm</span>
                     </div>
                     <small style="color: #6c757d; font-size: 12px;">
@@ -2564,19 +2564,19 @@ else
             else if (engine.AllowanceMode == ToothThicknessAllowanceMode.BallLimits)
             {
                 <div class="form-group">
-                    <label>Gear 1 M<sub>d</sub> (largest / smallest permitted)</label>
+                    <label for="gear-1-m-d-largest-smallest-permitted">Gear 1 M<sub>d</sub> (largest / smallest permitted)</label>
                     <div class="input-group">
-                        <input type="number" step="0.001" min="0" @bind="engine.BallLimitUpper1" />
-                        <input type="number" step="0.001" min="0" @bind="engine.BallLimitLower1" style="margin-left:8px;" />
+                        <input id="gear-1-m-d-largest-smallest-permitted" type="number" step="0.001" min="0" @bind="engine.BallLimitUpper1" />
+                        <input aria-label="Gear 1 M_d, smallest permitted" type="number" step="0.001" min="0" @bind="engine.BallLimitLower1" style="margin-left:8px;" />
                         <span class="unit">mm</span>
                     </div>
                 </div>
 
                 <div class="form-group">
-                    <label>Gear 2 @(Internal ? "M_i, between balls" : "M_d") (largest / smallest permitted)</label>
+                    <label for="gear-2-internal-m-i-between-balls-m-d-larges">Gear 2 @(Internal ? "M_i, between balls" : "M_d") (largest / smallest permitted)</label>
                     <div class="input-group">
-                        <input type="number" step="0.001" min="0" @bind="engine.BallLimitUpper2" />
-                        <input type="number" step="0.001" min="0" @bind="engine.BallLimitLower2" style="margin-left:8px;" />
+                        <input id="gear-2-internal-m-i-between-balls-m-d-larges" type="number" step="0.001" min="0" @bind="engine.BallLimitUpper2" />
+                        <input aria-label="Gear 2, smallest permitted dimension between balls" type="number" step="0.001" min="0" @bind="engine.BallLimitLower2" style="margin-left:8px;" />
                         <span class="unit">mm</span>
                     </div>
                     <small style="color: #6c757d; font-size: 12px;">
@@ -2978,8 +2978,8 @@ else
                     @{ var lp = LubricantPreset.Find(selectedLubricant); }
 
                     <div class="form-group">
-                        <label>Base Oil Type</label>
-                        <select @bind="engine.OilType" disabled="@(lp is not null)">
+                        <label for="base-oil-type">Base Oil Type</label>
+                        <select id="base-oil-type" @bind="engine.OilType" disabled="@(lp is not null)">
                             <option value="@LubricantType.Mineral">Mineral</option>
                             <option value="@LubricantType.PolyglycolWaterSoluble">Polyglycol, water soluble</option>
                             <option value="@LubricantType.PolyglycolNonWaterSoluble">Polyglycol, non water soluble</option>
@@ -3010,9 +3010,9 @@ else
                     </table>
 
                     <div class="form-group" style="margin-top: 16px;">
-                        <label>Viscosity at 40&#176;C (&#957;<sub>40</sub>)</label>
+                        <label for="viscosity-at-40-c-40">Viscosity at 40&#176;C (&#957;<sub>40</sub>)</label>
                         <div class="input-group">
-                            <input type="number" step="1" min="1" @bind="engine.LubricantViscosity40"
+                            <input id="viscosity-at-40-c-40" type="number" step="1" min="1" @bind="engine.LubricantViscosity40"
                                    disabled="@(lp is not null)" />
                             <span class="unit">mm&#178;/s</span>
                         </div>
@@ -3024,9 +3024,9 @@ else
                     </div>
 
                     <div class="form-group">
-                        <label>Viscosity at 100&#176;C (&#957;<sub>100</sub>)</label>
+                        <label for="viscosity-at-100-c-100">Viscosity at 100&#176;C (&#957;<sub>100</sub>)</label>
                         <div class="input-group">
-                            <input type="number" step="1" min="0" @bind="engine.LubricantViscosity100"
+                            <input id="viscosity-at-100-c-100" type="number" step="1" min="0" @bind="engine.LubricantViscosity100"
                                    placeholder="leave 0 to estimate" disabled="@(lp is not null)" />
                             <span class="unit">mm&#178;/s</span>
                         </div>
@@ -3039,9 +3039,9 @@ else
                     </div>
 
                     <div class="form-group">
-                        <label>Density at 15&#176;C (&#961;)</label>
+                        <label for="density-at-15-c">Density at 15&#176;C (&#961;)</label>
                         <div class="input-group">
-                            <input type="number" step="0.005" min="0.5" max="1.5" @bind="engine.OilDensity"
+                            <input id="density-at-15-c" type="number" step="0.005" min="0.5" max="1.5" @bind="engine.OilDensity"
                                    disabled="@(lp is not null)" />
                             <span class="unit">kg/dm&#179;</span>
                         </div>
@@ -3053,9 +3053,9 @@ else
                     </div>
 
                     <div class="form-group">
-                        <label>Scuffing Resistance (FZG A/8,3/90)</label>
+                        <label for="scuffing-resistance-fzg-a-8-3-90">Scuffing Resistance (FZG A/8,3/90)</label>
                         <div class="input-group">
-                            <input type="number" step="1" min="1" max="14" @bind="engine.FzgLoadStage"
+                            <input id="scuffing-resistance-fzg-a-8-3-90" type="number" step="1" min="1" max="14" @bind="engine.FzgLoadStage"
                                    disabled="@(lp != null && lp.FzgStageA8390 != null)" />
                             <span class="unit">stage</span>
                         </div>
@@ -3071,16 +3071,16 @@ else
                     </div>
 
                     <div class="form-group">
-                        <label>Micropitting Resistance (FVA 54, FZG GF-C/8,3/90)</label>
+                        <label for="micropitting-resistance-fva-54-fzg-gf-c-8-3">Micropitting Resistance (FVA 54, FZG GF-C/8,3/90)</label>
                         <div class="dual-field">
                             <div class="dual-box">
                                 <span class="dual-cap">Load stage SKS</span>
-                                <input type="number" step="1" min="5" max="10" @bind="engine.MicropittingLoadStage"
+                                <input id="micropitting-resistance-fva-54-fzg-gf-c-8-3" type="number" step="1" min="5" max="10" @bind="engine.MicropittingLoadStage"
                                        disabled="@(lp != null && lp.MicropittingStage != null)" />
                             </div>
                             <div class="dual-box">
                                 <span class="dual-cap">or &#955;<sub>GFP</sub> directly</span>
-                                <input type="number" step="0.01" min="0" @bind="engine.PermissibleFilmThickness" />
+                                <input aria-label="Permissible film thickness lambda_GFP, entered directly" type="number" step="0.01" min="0" @bind="engine.PermissibleFilmThickness" />
                             </div>
                         </div>
                         <small style="color: #6c757d; font-size: 12px;">
@@ -3136,8 +3136,8 @@ else
             </div>
 
             <div class="form-group">
-                <label>Tooth Deviations</label>
-                <select @bind="DeviationSource">
+                <label for="tooth-deviations">Tooth Deviations</label>
+                <select id="tooth-deviations" @bind="DeviationSource">
                     <option value="class">From the wheel's ISO 1328-1 class &#8212; Clause 6.4.3</option>
                     <option value="measured">Measured on the gears &#8212; enter them below</option>
                 </select>
@@ -3162,27 +3162,27 @@ else
             </div>
 
             <div class="form-group">
-                <label>Base Pitch Deviation (f<sub>pb</sub>)</label>
+                <label for="base-pitch-deviation-f-pb">Base Pitch Deviation (f<sub>pb</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" min="0" @bind="engine.BasePitchDeviation"
+                    <input id="base-pitch-deviation-f-pb" type="number" step="0.1" min="0" @bind="engine.BasePitchDeviation"
                            readonly="@(!engine.UseMeasuredDeviations)" />
                     <span class="unit">&#956;m</span>
                 </div>
             </div>
             <div class="form-group">
-                <label>Profile Form Deviation (f<sub>f&#945;</sub>)</label>
+                <label for="profile-form-deviation-f-f">Profile Form Deviation (f<sub>f&#945;</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" min="0" @bind="engine.ProfileFormDeviation"
+                    <input id="profile-form-deviation-f-f" type="number" step="0.1" min="0" @bind="engine.ProfileFormDeviation"
                            readonly="@(!engine.UseMeasuredDeviations)" />
                     <span class="unit">&#956;m</span>
                 </div>
             </div>
             <div class="form-group">
-                <label>Running-in Allowances (y<sub>p</sub> / y<sub>f</sub>)</label>
+                <label for="running-in-allowances-y-p-y-f">Running-in Allowances (y<sub>p</sub> / y<sub>f</sub>)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" min="0" @bind="engine.RunningInAllowanceP"
+                    <input id="running-in-allowances-y-p-y-f" type="number" step="0.1" min="0" @bind="engine.RunningInAllowanceP"
                            readonly="@(!engine.UseMeasuredDeviations)" />
-                    <input type="number" step="0.1" min="0" @bind="engine.RunningInAllowanceF"
+                    <input aria-label="Running-in allowance y_f" type="number" step="0.1" min="0" @bind="engine.RunningInAllowanceF"
                            readonly="@(!engine.UseMeasuredDeviations)" style="margin-left:8px;" />
                     <span class="unit">&#956;m</span>
                 </div>
@@ -3242,8 +3242,8 @@ else
             @if (__)
             {
                 <div class="form-group">
-                    <label>Helix Modification (ISO 6336-1 Table 8)</label>
-                    <select @bind="engine.HelixMod">
+                    <label for="helix-modification-iso-6336-1-table-8">Helix Modification (ISO 6336-1 Table 8)</label>
+                    <select id="helix-modification-iso-6336-1-table-8" @bind="engine.HelixMod">
                         <option value="@Iso6336FaceLoadFactor.HelixModification.None">None</option>
                         <option value="@Iso6336FaceLoadFactor.HelixModification.CentralCrowningFma">Central crowning (C&#946; = 0.5 f<sub>ma</sub>)</option>
                         <option value="@Iso6336FaceLoadFactor.HelixModification.CentralCrowningFmaFsh">Central crowning (C&#946; = 0.5 (f<sub>ma</sub>+f<sub>sh</sub>))</option>
@@ -3254,8 +3254,8 @@ else
                 </div>
 
                 <div class="form-group">
-                    <label>Shaft Deflection (f<sub>sh</sub>)</label>
-                    <select @bind="engine.FshSource">
+                    <label for="shaft-deflection-f-sh">Shaft Deflection (f<sub>sh</sub>)</label>
+                    <select id="shaft-deflection-f-sh" @bind="engine.FshSource">
                         <option value="@ShaftDeflectionSource.Calculated">Calculate from the shaft dimensions (ISO 6336-1 Eq. 57)</option>
                         <option value="@ShaftDeflectionSource.Manual">Enter f_sh directly (from a shaft analysis)</option>
                         <option value="@ShaftDeflectionSource.Neglected">Neglect &#8212; rigid shaft, f_sh = 0</option>
@@ -3270,9 +3270,9 @@ else
                 @if (engine.FshSource == ShaftDeflectionSource.Manual)
                 {
                     <div class="form-group">
-                        <label>f<sub>sh</sub></label>
+                        <label for="f-sh">f<sub>sh</sub></label>
                         <div class="input-group">
-                            <input type="number" step="0.5" min="0" @bind="engine.ShaftDeflectionFsh" />
+                            <input id="f-sh" type="number" step="0.5" min="0" @bind="engine.ShaftDeflectionFsh" />
                             <span class="unit">&#956;m</span>
                         </div>
                     </div>
@@ -3280,9 +3280,9 @@ else
                 else if (engine.FshSource == ShaftDeflectionSource.Calculated)
                 {
                     <div class="form-group">
-                        <label>Bearing Span (l)</label>
+                        <label for="bearing-span-l">Bearing Span (l)</label>
                         <div class="input-group">
-                            <input type="number" step="1" min="0" @bind="engine.ShaftBearingSpan" />
+                            <input id="bearing-span-l" type="number" step="1" min="0" @bind="engine.ShaftBearingSpan" />
                             <span class="unit">mm</span>
                         </div>
                         <small style="color: #6c757d; font-size: 12px;">
@@ -3291,9 +3291,9 @@ else
                     </div>
 
                     <div class="form-group">
-                        <label>Pinion Offset (s)</label>
+                        <label for="pinion-offset-s">Pinion Offset (s)</label>
                         <div class="input-group">
-                            <input type="number" step="1" min="0" @bind="engine.PinionOffset" />
+                            <input id="pinion-offset-s" type="number" step="1" min="0" @bind="engine.PinionOffset" />
                             <span class="unit">mm</span>
                         </div>
                         <small style="color: #6c757d; font-size: 12px;">
@@ -3303,10 +3303,10 @@ else
                     </div>
 
                     <div class="form-group">
-                        <label>Shaft Diameter (d<sub>sh</sub> / bore)</label>
+                        <label for="shaft-diameter-d-sh-bore">Shaft Diameter (d<sub>sh</sub> / bore)</label>
                         <div class="input-group">
-                            <input type="number" step="1" min="0" @bind="engine.ShaftDiameter" />
-                            <input type="number" step="1" min="0" @bind="engine.ShaftBoreDiameter" style="margin-left:8px;" />
+                            <input id="shaft-diameter-d-sh-bore" type="number" step="1" min="0" @bind="engine.ShaftDiameter" />
+                            <input aria-label="Shaft bore diameter" type="number" step="1" min="0" @bind="engine.ShaftBoreDiameter" style="margin-left:8px;" />
                             <span class="unit">mm</span>
                         </div>
                         <small style="color: #6c757d; font-size: 12px;">
@@ -3316,8 +3316,8 @@ else
                     </div>
 
                     <div class="form-group">
-                        <label>Mounting Arrangement (ISO 6336-1 Figure 13)</label>
-                        <select @bind="engine.ShaftArrangement">
+                        <label for="mounting-arrangement-iso-6336-1-figure-13">Mounting Arrangement (ISO 6336-1 Figure 13)</label>
+                        <select id="mounting-arrangement-iso-6336-1-figure-13" @bind="engine.ShaftArrangement">
                             @foreach (var a in Enum.GetValues<Iso6336ShaftDeflection.Arrangement>())
                             {
                                 <option value="@a">@Iso6336ShaftDeflection.Description(a)</option>
@@ -3369,8 +3369,8 @@ else
             <h4 style="margin: 0 0 12px; font-size: 14px; color: #2c3e50;">Surface finish</h4>
             <div class="dialog-form">
                 <div class="form-group full">
-                    <label>Finishing Route</label>
-                    <select value="@(gear == 1 ? finishingRoute1 : finishingRoute2)"
+                    <label for="finishing-route">Finishing Route</label>
+                    <select id="finishing-route" value="@(gear == 1 ? finishingRoute1 : finishingRoute2)"
                             @onchange="e => SetFinishingRoute(gear, e.Value?.ToString())">
                         @foreach (var r in FinishingRoutes)
                         {
@@ -3384,9 +3384,9 @@ else
                 </div>
 
                 <div class="form-group">
-                    <label>Flank R<sub>z</sub> after running-in</label>
+                    <label for="flank-r-z-after-running-in">Flank R<sub>z</sub> after running-in</label>
                     <div class="input-group">
-                        <input type="number" step="0.1" min="0.1"
+                        <input id="flank-r-z-after-running-in" type="number" step="0.1" min="0.1"
                                value="@(gear == 1 ? engine.FlankRoughnessRz1 : engine.FlankRoughnessRz2)"
                                @onchange="e => SetFlankRz(gear, e.Value?.ToString())" />
                         <span class="unit">&#956;m</span>
@@ -3397,9 +3397,9 @@ else
                 </div>
 
                 <div class="form-group">
-                    <label>Flank R<sub>a</sub></label>
+                    <label for="flank-r-a">Flank R<sub>a</sub></label>
                     <div class="input-group">
-                        <input type="number" step="0.05" min="0"
+                        <input id="flank-r-a" type="number" step="0.05" min="0"
                                placeholder="@FlankRaPlaceholder(gear)"
                                value="@FlankRaValue(gear)"
                                @onchange="e => SetFlankRa(gear, e.Value?.ToString())" />
@@ -3414,9 +3414,9 @@ else
                 </div>
 
                 <div class="form-group">
-                    <label>Tip Relief (C<sub>a</sub>)</label>
+                    <label for="tip-relief-c-a">Tip Relief (C<sub>a</sub>)</label>
                     <div class="input-group">
-                        <input type="number" step="1" min="0"
+                        <input id="tip-relief-c-a" type="number" step="1" min="0"
                                value="@(gear == 1 ? engine.TipRelief1 : engine.TipRelief2)"
                                @onchange="e => SetTipRelief(gear, e.Value?.ToString())" />
                         <span class="unit">&#956;m</span>
@@ -3429,9 +3429,9 @@ else
                 </div>
 
                 <div class="form-group">
-                    <label>Root Fillet R<sub>z</sub></label>
+                    <label for="root-fillet-r-z">Root Fillet R<sub>z</sub></label>
                     <div class="input-group">
-                        <input type="number" step="0.5" min="0.1"
+                        <input id="root-fillet-r-z" type="number" step="0.5" min="0.1"
                                value="@(gear == 1 ? engine.RootRoughnessRz1 : engine.RootRoughnessRz2)"
                                @onchange="e => SetRootRz(gear, e.Value?.ToString())" />
                         <span class="unit">&#956;m</span>
@@ -3442,9 +3442,9 @@ else
                 </div>
 
                 <div class="form-group full">
-                    <label>Ball / Pin Diameter for @if (Internal && gear == 2) {<text>M<sub>i</sub></text>} else {<text>M<sub>d</sub></text>} (D<sub>M</sub>)</label>
+                    <label for="ball-pin-diameter-for-internal-gear-2-m-i-el">Ball / Pin Diameter for @if (Internal && gear == 2) {<text>M<sub>i</sub></text>} else {<text>M<sub>d</sub></text>} (D<sub>M</sub>)</label>
                     <div class="input-group">
-                        <input type="number" step="0.1" min="0"
+                        <input id="ball-pin-diameter-for-internal-gear-2-m-i-el" type="number" step="0.1" min="0"
                                value="@(gear == 1 ? engine.BallDiameter1 : engine.BallDiameter2)"
                                @onchange="e => SetBallDiameter(gear, e.Value?.ToString())" />
                         <span class="unit">mm</span>
@@ -3485,9 +3485,9 @@ else
             <h4 style="margin: 18px 0 12px; font-size: 14px; color: #2c3e50;">Rim and hub</h4>
             <div class="dialog-form">
                 <div class="form-group">
-                    <label>Bore Diameter (d<sub>i</sub>)</label>
+                    <label for="bore-diameter-d-i">Bore Diameter (d<sub>i</sub>)</label>
                     <div class="input-group">
-                        <input type="number" step="1" min="0"
+                        <input id="bore-diameter-d-i" type="number" step="1" min="0"
                                value="@(gear == 1 ? engine.BoreDiameter1 : engine.BoreDiameter2)"
                                @onchange="e => SetBore(gear, e.Value?.ToString())" />
                         <span class="unit">mm</span>
@@ -3498,8 +3498,8 @@ else
                 </div>
 
                 <div class="form-group">
-                    <label>Blank Type</label>
-                    <select value="@(gear == 1 ? blankType1 : blankType2)"
+                    <label for="blank-type">Blank Type</label>
+                    <select id="blank-type" value="@(gear == 1 ? blankType1 : blankType2)"
                             @onchange="e => SetBlankType(gear, e.Value?.ToString())">
                         <option value="Solid">Solid disc</option>
                         <option value="Webbed">Rim + web + hub</option>
@@ -3509,9 +3509,9 @@ else
                 @if ((gear == 1 ? blankType1 : blankType2) == "Webbed")
                 {
                     <div class="form-group">
-                        <label>Rim Inner &#216; (d<sub>R</sub>)</label>
+                        <label for="rim-inner-d-r">Rim Inner &#216; (d<sub>R</sub>)</label>
                         <div class="input-group">
-                            <input type="number" step="1" min="0"
+                            <input id="rim-inner-d-r" type="number" step="1" min="0"
                                    value="@(gear == 1 ? rimInnerDia1 : rimInnerDia2)"
                                    @onchange="e => SetRimInner(gear, e.Value?.ToString())" />
                             <span class="unit">mm</span>
@@ -3519,9 +3519,9 @@ else
                     </div>
 
                     <div class="form-group">
-                        <label>Hub &#216; (d<sub>N</sub>)</label>
+                        <label for="hub-d-n">Hub &#216; (d<sub>N</sub>)</label>
                         <div class="input-group">
-                            <input type="number" step="1" min="0"
+                            <input id="hub-d-n" type="number" step="1" min="0"
                                    value="@(gear == 1 ? hubDia1 : hubDia2)"
                                    @onchange="e => SetHubDia(gear, e.Value?.ToString())" />
                             <span class="unit">mm</span>
@@ -3529,9 +3529,9 @@ else
                     </div>
 
                     <div class="form-group">
-                        <label>Web Thickness (s<sub>W</sub>)</label>
+                        <label for="web-thickness-s-w">Web Thickness (s<sub>W</sub>)</label>
                         <div class="input-group">
-                            <input type="number" step="1" min="0"
+                            <input id="web-thickness-s-w" type="number" step="1" min="0"
                                    value="@(gear == 1 ? webThickness1 : webThickness2)"
                                    @onchange="e => SetWebThickness(gear, e.Value?.ToString())" />
                             <span class="unit">mm</span>
@@ -4264,6 +4264,10 @@ else
         if (validationMessages.Count > 0)
         {
             isCalculating = false;
+            // Back to the form, where the messages are. A shared link is a fragment-only
+            // navigation, so a link that fails validation while results are on screen would
+            // otherwise leave the PREVIOUS link's results standing under the new banner.
+            showResults = false;
             await Analytics.TrackCalculationError(ModuleKey, "validation_failed", string.Join("; ", validationMessages));
             return;
         }

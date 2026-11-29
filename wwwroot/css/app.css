@@ -21,6 +21,13 @@
     --gray-400: #ced4da;
     --gray-500: #adb5bd;
     --gray-600: #6c757d;
+    /* The same grey, dark enough to clear WCAG AA for normal text on the TINTED
+       backgrounds. #6c757d is 4,69:1 on white - fine - but only 4,45:1 on the
+       #f8f9fa of an input-group unit and 4,10:1 on the #edf0f4 of a reference
+       card, both under the 4,5 that 13px text needs. This one measures 5,81 /
+       5,52 / 5,09 on those three. Use it wherever secondary text sits on a tint,
+       not as a blanket replacement: --gray-600 is correct on white. */
+    --gray-600-on-tint: #5f666e;
     --gray-700: #495057;
     --gray-800: #343a40;
     --white: #ffffff;
@@ -412,13 +419,26 @@ html, body {
 }
 
 @media (max-width: 768px) {
+    /* The closed drawer is hidden, not merely moved. transform alone leaves every
+       link in the tab order: a keyboard user tabbed from the menu button straight
+       into the off-screen logo and then through the whole navigation, with the
+       focus ring nowhere on screen. visibility:hidden takes a subtree out of the
+       tab order, which is the same reason the nav category panels carry it (see
+       .nav-panel) - and unlike `inert` it can live inside this media query, so the
+       always-visible desktop sidebar is untouched.
+
+       visible applies at once so the drawer can animate in; hidden waits out the
+       transform so it can animate out. */
     .sidebar {
         transform: translateX(-100%);
-        transition: transform 0.3s;
+        visibility: hidden;
+        transition: transform 0.3s, visibility 0s linear 0.3s;
     }
 
     .sidebar.open {
         transform: translateX(0);
+        visibility: visible;
+        transition: transform 0.3s, visibility 0s;
     }
 
     .main-content {

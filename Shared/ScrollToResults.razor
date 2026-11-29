@@ -28,6 +28,10 @@
         try
         {
             await JS.InvokeVoidAsync("mekanikaScrollToTop");
+
+            // Same hook, same reason: this is the moment the result tables exist.
+            // Only the ones that actually overflow become tab stops - see shell.js.
+            await JS.InvokeVoidAsync("mekanikaTagScrollableTables");
         }
         catch
         {

@@ -29,16 +29,16 @@
 
             <!-- Bearing Type Selector -->
             <div class="form-group">
-                <label>Bearing Type</label>
-                <select @bind="selectedBearingType" @bind:after="OnBearingTypeChanged">
+                <label for="bearing-type">Bearing Type</label>
+                <select id="bearing-type" @bind="selectedBearingType" @bind:after="OnBearingTypeChanged">
                     <option value="Cylindrical">Cylindrical Roller Bearing (NU series)</option>
                     <option value="Tapered">Tapered Roller Bearing (3xxxx series)</option>
                 </select>
             </div>
 
             <div class="form-group">
-                <label>Select Bearing</label>
-                <select @bind="selectedBearingIndex" @bind:after="OnBearingSelected">
+                <label for="select-bearing">Select Bearing</label>
+                <select id="select-bearing" @bind="selectedBearingIndex" @bind:after="OnBearingSelected">
                     <option value="-1">-- Select bearing --</option>
                     @if (selectedBearingType == "Cylindrical")
                     {
@@ -60,17 +60,17 @@
             </div>
 
             <div class="form-group">
-                <label>Dynamic Load Rating (C)</label>
+                <label for="dynamic-load-rating-c">Dynamic Load Rating (C)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="dynamicRating" />
+                    <input id="dynamic-load-rating-c" type="number" step="0.1" @bind="dynamicRating" />
                     <span class="unit">kN</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Static Load Rating (C₀)</label>
+                <label for="static-load-rating-c">Static Load Rating (C₀)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="staticRating" />
+                    <input id="static-load-rating-c" type="number" step="0.1" @bind="staticRating" />
                     <span class="unit">kN</span>
                 </div>
             </div>
@@ -82,26 +82,26 @@
             @if (selectedBearingType == "Tapered")
             {
                 <div class="form-group">
-                    <label>Axial Load Factor (e)</label>
+                    <label for="axial-load-factor-e">Axial Load Factor (e)</label>
                     <div class="input-group">
-                        <input type="number" step="0.01" @bind="eFactor" placeholder="e.g. 0.37" />
+                        <input id="axial-load-factor-e" type="number" step="0.01" @bind="eFactor" placeholder="e.g. 0.37" />
                         <span class="unit">-</span>
                     </div>
                     <small style="color: #6c757d; font-size: 12px;">From the bearing catalogue. Fa/Fr &gt; e switches to X = 0.4.</small>
                 </div>
 
                 <div class="form-group">
-                    <label>Axial Load Factor (Y)</label>
+                    <label for="axial-load-factor-y">Axial Load Factor (Y)</label>
                     <div class="input-group">
-                        <input type="number" step="0.01" @bind="yFactor" placeholder="e.g. 1.60" />
+                        <input id="axial-load-factor-y" type="number" step="0.01" @bind="yFactor" placeholder="e.g. 1.60" />
                         <span class="unit">-</span>
                     </div>
                 </div>
 
                 <div class="form-group">
-                    <label>Static Axial Factor (Y₀)</label>
+                    <label for="static-axial-factor-y">Static Axial Factor (Y₀)</label>
                     <div class="input-group">
-                        <input type="number" step="0.01" @bind="y0Factor" placeholder="e.g. 0.88" />
+                        <input id="static-axial-factor-y" type="number" step="0.01" @bind="y0Factor" placeholder="e.g. 0.88" />
                         <span class="unit">-</span>
                     </div>
                     <small style="color: #6c757d; font-size: 12px;">Used for P₀ = 0.5·F<sub>r</sub> + Y₀·F<sub>a</sub> (ISO 76).</small>
@@ -117,19 +117,19 @@
             </div>
 
             <div class="form-group">
-                <label>Radial Load (Fr)</label>
+                <label for="radial-load-fr">Radial Load (Fr)</label>
                 <div class="input-group">
-                    <input type="number" step="1" @bind="radialLoad" placeholder="e.g. 5000" />
+                    <input id="radial-load-fr" type="number" step="1" @bind="radialLoad" placeholder="e.g. 5000" />
                     <span class="unit">N</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Axial Load (Fa)</label>
+                <label for="axial-load-fa">Axial Load (Fa)</label>
                 @if (selectedBearingType == "Cylindrical")
                 {
                     <div class="input-group">
-                        <input type="number" value="0" disabled style="background: #f8f9fa;" />
+                        <input id="axial-load-fa" type="number" value="0" disabled style="background: #f8f9fa;" />
                         <span class="unit">N</span>
                     </div>
                     <small style="color: #6c757d;">Cylindrical roller bearings support radial load only</small>
@@ -145,9 +145,9 @@
             </div>
 
             <div class="form-group">
-                <label>Rotational Speed (n)</label>
+                <label for="rotational-speed-n">Rotational Speed (n)</label>
                 <div class="input-group">
-                    <input type="number" step="1" @bind="speed" placeholder="e.g. 1500" />
+                    <input id="rotational-speed-n" type="number" step="1" @bind="speed" placeholder="e.g. 1500" />
                     <span class="unit">rpm</span>
                 </div>
             </div>
@@ -161,8 +161,8 @@
             </div>
 
             <div class="form-group">
-                <label>Machine Factor (fw)</label>
-                <select @bind="selectedMachineFactor">
+                <label for="machine-factor-fw">Machine Factor (fw)</label>
+                <select id="machine-factor-fw" @bind="selectedMachineFactor">
                     @foreach (var mf in BearingService.MachineFactors)
                     {
                         <option value="@mf.Value">@mf.Factor - @mf.Description</option>
@@ -171,8 +171,8 @@
             </div>
 
             <div class="form-group">
-                <label>Reliability</label>
-                <select @bind="selectedReliability">
+                <label for="reliability">Reliability</label>
+                <select id="reliability" @bind="selectedReliability">
                     @foreach (var rf in BearingService.ReliabilityFactors)
                     {
                         <option value="@rf.Key">@(rf.Key)% (a₁ = @(rf.Value))</option>
@@ -644,6 +644,10 @@ else
 
             if (validationMessages.Count > 0)
             {
+                // Back to the form, where the messages are. A shared link is a fragment-only
+                // navigation, so a link that fails validation while results are on screen would
+                // otherwise leave the PREVIOUS link's results standing under the new banner.
+                showResults = false;
                 await Analytics.TrackCalculationError("roller-bearing", "validation_failed", string.Join("; ", validationMessages));
                 return;
             }
@@ -719,11 +723,19 @@ else
             if (selectedBearingType == "Tapered" && yFactor > 0 && radialLoad > 0)
             {
                 double induced = 0.5 * radialLoad / yFactor;
+
+                // Rounded AWAY FROM ZERO, not with "F0"'s round-half-to-even. This
+                // figure is a lower BOUND - "an axial load below it is not physically
+                // possible" - so rounding 1562,5 down to 1562 understates the bound,
+                // and it disagreed with the worked example, which says 1 563 N. The
+                // rule is now explicit rather than inherited from the formatter.
+                string inducedText = Math.Round(induced, MidpointRounding.AwayFromZero).ToString("F0");
+
                 if (axialLoad < induced)
                     rangeWarnings.Add($"A single tapered roller bearing generates its OWN axial force under radial load, "
-                                      + $"F_a,ind = 0,5·Fr/Y = {induced:F0} N here. That is why these bearings are always used in "
+                                      + $"F_a,ind = 0,5·Fr/Y = {inducedText} N here. That is why these bearings are always used in "
                                       + $"pairs (O or X arrangement): each one has to carry at least the opposing bearing's induced "
-                                      + $"force, so an axial load below {induced:F0} N is not physically possible for this radial load. "
+                                      + $"force, so an axial load below {inducedText} N is not physically possible for this radial load. "
                                       + "This calculator takes Fa as entered and does not resolve the pair, so the life shown is "
                                       + "optimistic unless you work the real axial load out from the arrangement first.");
             }
@@ -790,6 +802,13 @@ else
         .Set("brg", selectedBearingName)
         .Set("C", dynamicRating)
         .Set("C0", staticRating)
+        // The tapered coefficients ride along because they can be entered by hand.
+        // Without them a manual tapered link arrived with e = Y = Y0 = 0 and was
+        // refused on the far side with three "required" messages - the catalogue
+        // route worked only because OnBearingSelected reloads them by designation.
+        .Set("e", eFactor)
+        .Set("y", yFactor)
+        .Set("y0", y0Factor)
         .Set("Fr", radialLoad)
         .Set("Fa", axialLoad)
         .Set("nrpm", speed)
@@ -830,6 +849,9 @@ else
         // a manual override of the ratings survives the round-trip.
         dynamicRating = state.GetDouble("C", dynamicRating);
         staticRating = state.GetDouble("C0", staticRating);
+        eFactor = state.GetDouble("e", eFactor);
+        yFactor = state.GetDouble("y", yFactor);
+        y0Factor = state.GetDouble("y0", y0Factor);
 
         radialLoad = state.GetDouble("Fr", radialLoad);
         axialLoad = state.GetDouble("Fa", axialLoad);

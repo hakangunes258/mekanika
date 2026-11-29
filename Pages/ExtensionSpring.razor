@@ -30,9 +30,9 @@
             </div>
             
             <div class="form-group">
-                <label>Wire Diameter (d)</label>
+                <label for="wire-diameter-d">Wire Diameter (d)</label>
                 <div class="input-group">
-                    <select @bind="engine.WireDiameter" style="flex: 1; padding: 10px; border: 1px solid #ced4da; border-radius: 8px 0 0 8px;">
+                    <select id="wire-diameter-d" @bind="engine.WireDiameter" style="flex: 1; padding: 10px; border: 1px solid #ced4da; border-radius: 8px 0 0 8px;">
                         <option value="0">-- Select --</option>
                         @foreach (var d in ExtensionSpringEngine.StandardWireDiameters)
                         {
@@ -44,27 +44,27 @@
             </div>
             
             <div class="form-group">
-                <label>Mean Coil Diameter (Dm)</label>
+                <label for="mean-coil-diameter-dm">Mean Coil Diameter (Dm)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.MeanCoilDiameter" placeholder="e.g. 15" />
+                    <input id="mean-coil-diameter-dm" type="number" step="0.1" @bind="engine.MeanCoilDiameter" placeholder="e.g. 15" />
                     <span class="unit">mm</span>
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Active Coils (n)</label>
+                <label for="active-coils-n">Active Coils (n)</label>
                 <div class="input-group">
-                    <input type="number" step="0.5" @bind="engine.ActiveCoils" placeholder="e.g. 10" />
+                    <input id="active-coils-n" type="number" step="0.5" @bind="engine.ActiveCoils" placeholder="e.g. 10" />
                     <span class="unit">coils</span>
                 </div>
             </div>
             
             <div class="form-group">
-                <label>
+                <label for="hook-type">
                     Hook Type
                     <button type="button" class="info-btn" @onclick="ToggleHookInfo" title="Show hook type details"><ModuleIcon Type="info" Size="button" Style="default" /></button>
                 </label>
-                <select @bind="selectedHookType" @bind:after="OnHookTypeChanged">
+                <select id="hook-type" @bind="selectedHookType" @bind:after="OnHookTypeChanged">
                     @foreach (var hook in ExtensionSpringEngine.HookTypes)
                     {
                         <option value="@hook.Key">@hook.Value.DisplayName</option>
@@ -78,9 +78,9 @@
             @if (selectedHookType == "Raised")
             {
                 <div class="form-group" style="background: #fff3cd; padding: 12px; border-radius: 8px; margin-top: 8px;">
-                    <label>Raise Amount</label>
+                    <label for="raise-amount">Raise Amount</label>
                     <div class="input-group">
-                        <input type="number" step="0.1" @bind="engine.RaiseAmount" placeholder="e.g. 5" />
+                        <input id="raise-amount" type="number" step="0.1" @bind="engine.RaiseAmount" placeholder="e.g. 5" />
                         <span class="unit">mm</span>
                     </div>
                     <small style="color: #856404; font-size: 12px;">Height offset between hook center and body axis (0 = auto)</small>
@@ -90,9 +90,9 @@
             @if (selectedHookType == "Threaded")
             {
                 <div class="form-group" style="background: #d1ecf1; padding: 12px; border-radius: 8px; margin-top: 8px;">
-                    <label>Thread Length (each end)</label>
+                    <label for="thread-length-each-end">Thread Length (each end)</label>
                     <div class="input-group">
-                        <input type="number" step="0.1" @bind="engine.ThreadLength" placeholder="e.g. 10" />
+                        <input id="thread-length-each-end" type="number" step="0.1" @bind="engine.ThreadLength" placeholder="e.g. 10" />
                         <span class="unit">mm</span>
                     </div>
                     <small style="color: #0c5460; font-size: 12px;">Length of threaded insert on each end (0 = auto)</small>
@@ -158,8 +158,8 @@
             </div>
             
             <div class="form-group">
-                <label>Material Grade</label>
-                <select @bind="selectedMaterial" @bind:after="OnMaterialChanged">
+                <label for="material-grade">Material Grade</label>
+                <select id="material-grade" @bind="selectedMaterial" @bind:after="OnMaterialChanged">
                     @foreach (var mat in ExtensionSpringEngine.Materials)
                     {
                         <option value="@mat.Key">@mat.Value.Name</option>
@@ -168,17 +168,17 @@
             </div>
             
             <div class="form-group">
-                <label>Shear Modulus (G)</label>
+                <label for="shear-modulus-g">Shear Modulus (G)</label>
                 <div class="input-group">
-                    <input type="number" step="100" @bind="engine.ShearModulus" />
+                    <input id="shear-modulus-g" type="number" step="100" @bind="engine.ShearModulus" />
                     <span class="unit">MPa</span>
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Tensile Strength (Rm)</label>
+                <label for="tensile-strength-rm">Tensile Strength (Rm)</label>
                 <div class="input-group">
-                    <input type="number" step="10" @bind="engine.TensileStrength" />
+                    <input id="tensile-strength-rm" type="number" step="10" @bind="engine.TensileStrength" />
                     <span class="unit">MPa</span>
                 </div>
             </div>
@@ -196,27 +196,27 @@
             </p>
             
             <div class="form-group">
-                <label>Initial Tension (F₀)</label>
+                <label for="initial-tension-f">Initial Tension (F₀)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.InitialTension" placeholder="0 = auto" />
+                    <input id="initial-tension-f" type="number" step="0.1" @bind="engine.InitialTension" placeholder="0 = auto" />
                     <span class="unit">N</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">Built-in preload when coils touch (0 = auto per EN 13906-2)</small>
             </div>
             
             <div class="form-group">
-                <label>Operating Position 1 - Deflection (s₁)</label>
+                <label for="operating-position-1-deflection-s">Operating Position 1 - Deflection (s₁)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.Deflection1Input" placeholder="e.g. 5" />
+                    <input id="operating-position-1-deflection-s" type="number" step="0.1" @bind="engine.Deflection1Input" placeholder="e.g. 5" />
                     <span class="unit">mm</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">Extension from free length at first operating position</small>
             </div>
             
             <div class="form-group">
-                <label>Operating Position 2 - Deflection (s₂)</label>
+                <label for="operating-position-2-deflection-s">Operating Position 2 - Deflection (s₂)</label>
                 <div class="input-group">
-                    <input type="number" step="0.1" @bind="engine.Deflection2Input" placeholder="e.g. 15" />
+                    <input id="operating-position-2-deflection-s" type="number" step="0.1" @bind="engine.Deflection2Input" placeholder="e.g. 15" />
                     <span class="unit">mm</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">Extension from free length at second operating position</small>
@@ -479,6 +479,10 @@ else
             </tbody>
         </table>
 
+        <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+            Tensile strength is one value per wire grade here; EN 10270 lets R<sub>m</sub> fall as the wire gets thicker, so a thick wire is credited with more strength than the standard allows and a thin one with less.
+        </p>
+
         <h4 style="margin: 24px 0 12px; color: #495057;">Hook Stresses</h4>
         @if (engine.HookType == "Threaded")
         {
@@ -509,14 +513,35 @@ else
             </table>
         }
 
+        @*
+            The advice follows the hook that is actually fitted. It used to name the
+            raised hook whatever was selected, so a user who had already chosen Raised -
+            the shortest moment arm of the six - was told to choose it again. Only loops
+            with a SHORTER arm than the current one are worth naming; when none is left,
+            the remedy is a threaded insert or geometry.
+        *@
         @if (engine.SafetyFactorHook < engine.SafetyFactorBody && engine.HookType != "Threaded")
         {
+            double currentArm = ExtensionSpringEngine.HookTypes.GetValueOrDefault(engine.HookType)?.MomentArmFactor ?? 1.0;
+            var lowerStressLoops = ExtensionSpringEngine.HookTypes
+                .Where(h => h.Key != "Threaded" && h.Key != engine.HookType
+                            && h.Value.MomentArmFactor > 0 && h.Value.MomentArmFactor < currentArm - 1e-9)
+                .OrderBy(h => h.Value.MomentArmFactor)
+                .Select(h => $"{h.Value.DisplayName} ({(1 - h.Value.MomentArmFactor / currentArm) * 100:F0} % shorter moment arm)")
+                .ToList();
             <div class="alert alert-info" style="margin-top: 16px;">
                 <ModuleIcon Type="info" Size="small" Style="default" />
                 <div>
                     <strong>Tip:</strong> Hook is the weak point (lower safety factor), governed by
-                    <strong>@engine.HookCriticalMode.ToLowerInvariant()</strong>. Consider using <strong>Raised Hook</strong> (25% lower stress)
-                    or <strong>Threaded Insert</strong> (no hook stress) for higher safety.
+                    <strong>@engine.HookCriticalMode.ToLowerInvariant()</strong>.
+                    @if (lowerStressLoops.Count > 0)
+                    {
+                        <text>Consider @string.Join(", or ", lowerStressLoops), or a <strong>Threaded Insert</strong> (no hook stress at all).</text>
+                    }
+                    else
+                    {
+                        <text>This is already the shortest moment arm of the loop forms offered, so another loop will not help: use a <strong>Threaded Insert</strong> (no hook stress at all), or lower the hook stress geometrically with a thicker wire or a larger coil diameter.</text>
+                    }
                 </div>
             </div>
         }
@@ -644,6 +669,21 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        // Defaults BEFORE the first await, which the other three spring pages already
+        // do. They used to sit at the end of this method, and that is a race with the
+        // shared-link restore: the first await yields, the component renders,
+        // SharedCalculationLoader restores the link's state on that first render, and
+        // then the continuation of this method ran and put "German" and the SH grade
+        // back over it. A link carrying any other hook type or material silently
+        // reproduced the calculation with the default one - the hook row read German
+        // Hook for a link written with a raised hook.
+        engine.MaterialGrade = "SH";
+        engine.ShearModulus = 81500;
+        engine.ElasticModulus = 206000;
+        engine.TensileStrength = 1700;
+        engine.HookType = "German";
+        selectedHookType = "German";
+
         // Initialize module metadata
         moduleInfo = Metadata.GetModule("extension-spring");
 
@@ -655,14 +695,6 @@ else
 
         // Track page view
         await Analytics.TrackPageView("/extension-spring", moduleInfo.Name);
-
-        // Initialize default values
-        engine.MaterialGrade = "SH";
-        engine.ShearModulus = 81500;
-        engine.ElasticModulus = 206000;
-        engine.TensileStrength = 1700;
-        engine.HookType = "German";
-        selectedHookType = "German";
     }
 
     private void OnMaterialChanged()
@@ -710,6 +742,10 @@ else
 
         if (validationMessages.Count > 0)
         {
+            // Back to the form, where the messages are. A shared link is a fragment-only
+            // navigation, so a link that fails validation while results are on screen would
+            // otherwise leave the PREVIOUS link's results standing under the new banner.
+            showResults = false;
             await Analytics.TrackCalculationError("extension-spring", "validation_failed", string.Join("; ", validationMessages));
             isCalculating = false;
             return;
