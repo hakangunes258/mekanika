@@ -109,12 +109,12 @@ Bolt capacity at 90 % yield       37,77 kN     -> M_A 81,2 Nm
 Required clamp force in service    5,00 kN
 Clamp force the bolt can deliver   6,38 kN
 
-Pressure on the part (over the washer)  111,2 MPa  of 490 allowed
+Pressure on the part (over the washer)  115,0 MPa  of 490 allowed
 
-Yielding (assembly)                 1,18    low
-Clamp force margin                  1,28    low
-Surface pressure on the part        4,41    OK
-Fatigue                             8,40    OK, infinite life</pre>
+Yielding (assembly)                 1,18    OK, the tightest
+Clamp force margin                  1,28    OK
+Surface pressure on the part        4,26    OK
+Fatigue                             8,40    OK, below the endurance limit</pre>
             <p>The striking number is 1,25 kN. Ten kilonewtons are applied to the joint and barely
             a tenth of it reaches the bolt &mdash; the other 8,75 kN simply relieves the compressed
             plates. <strong>That is the entire reason preloaded joints survive fatigue</strong>,
@@ -127,9 +127,10 @@ Fatigue                             8,40    OK, infinite life</pre>
             what the results then say about yielding: those methods take the bolt <em>to</em> its
             yield point on purpose, so the row reads &quot;n/a&quot; rather than a safety factor.</p>
             <p><strong>Washers move the surface pressure check.</strong> The head bears on the
-            washer at 419,6 MPa, but the part sees only 111,2 MPa, because the washer spreads the
-            load over its own outside diameter. Comparing the 419,6 against the part's 490 MPa
-            gave a safety factor of 1,24 for a part that is really at 4,41 &mdash; the wrong
+            washer at 419,6 MPa, but the part sees only 115,0 MPa, because the washer spreads the
+            load over its own outside diameter (down to the 13,5 mm hole, which is wider than the
+            washer's 13 mm bore &mdash; a chamfer would take still more area away). Comparing the 419,6 against the part's 490 MPa
+            gave a safety factor of 1,24 for a part that is really at 4,26 &mdash; the wrong
             pressure against the wrong limit.</p>
             <p><strong>Add a transverse force and the answer changes completely.</strong> Put
             F<sub>Q</sub> = 4 kN on this joint and the clamp force needed for slip resistance is
@@ -176,7 +177,25 @@ Fatigue                             8,40    OK, infinite life</pre>
             n; it is not the eccentricity, and it was labelled as such. Thread stripping in a
             tapped hole is checked against a practice minimum engagement by material rather than
             VDI's R9 calculation, and the results say so. The bending moment is treated as a
-            concentric circular interface, which a multi-bolt flange is not.</p>
+            concentric circular interface, which a multi-bolt flange is not, and it needs the
+            clamped parts' outer diameter D<sub>A</sub>: without it the calculation is refused rather
+            than run without the moment. An axial load that reverses direction is outside the
+            module's scope.</p>
+            <p><strong>Two stiffness terms are calibrations, not VDI 2230.</strong> A washer's
+            support area is reduced to 30 % before its compliance is taken, and every interface in
+            the stack adds 4 % of the plate compliance. Both were fitted to a commercial package's
+            output and both raise &delta;<sub>P</sub>, so &Phi; comes out higher and the settling
+            loss lower than a hand calculation from the standard alone would give. The allowable
+            stress amplitude &sigma;<sub>ASV</sub> is likewise a step in the diameter scaled by
+            property class, not VDI's own expression; at or below it the bolt is taken as
+            endurance-proof, above it the life follows a slope of 5 from 2&middot;10<sup>6</sup>
+            cycles.</p>
+            <p><strong>In a tapped hole the last part is the tapped body.</strong> It carries the
+            internal thread, so it is not part of the clamped length l<sub>K</sub> or of the plate
+            compliance (VDI 2230's ESV). The thread engagement is the bolt length beyond
+            l<sub>K</sub>, capped by the body's thickness, and the auto-size button proposes
+            l<sub>K</sub> plus the minimum engagement for the body's material &mdash; the same rule
+            the engagement check uses, so the length it proposes passes it.</p>
         </div>
     </details>
 
@@ -194,7 +213,7 @@ Fatigue                             8,40    OK, infinite life</pre>
 
             <p class="mc-q">What is embedding and why does it cost me preload?</p>
             <p>The microscopic peaks on every clamped surface flatten under load. Here that is
-            23,5 &micro;m across the joint, which on this bolt is 7,6 kN of lost preload &mdash;
+            33,5 &micro;m across the joint, which on this bolt is 8,48 kN of lost preload &mdash;
             more than the external load. It has to be added to the preload, which is exactly what
             the calculation does.</p>
 

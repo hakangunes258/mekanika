@@ -78,6 +78,10 @@ function cleanText(raw) {
         .replace(/Δ/g, 'Delta')
         .replace(/Θ/g, 'Theta')
         .replace(/Φ/g, 'Phi')
+        // A power of ten keeps a caret: flattening the superscript alone turned
+        // "1.0 x 10¹²" cycles into "1.0 x 1012".
+        .replace(/10([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, '10^$1')
+        .replace(/\)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, ')^$1')   // an exponent on a bracket
         // Subscript/superscript digits (Unicode blocks U+2080–U+2089, U+00B2 etc.)
         .replace(/₀/g, '0').replace(/₁/g, '1').replace(/₂/g, '2')
         .replace(/₃/g, '3').replace(/₄/g, '4').replace(/₅/g, '5')
@@ -141,7 +145,10 @@ function cellText(el) {
     // If the Razor template set a clean override, use it
     const override = el.getAttribute('data-pdf-text');
     if (override !== null) return cleanText(override);
-    return cleanText(el.textContent);
+    // Collapse whitespace: a note written across several source lines inside a
+    // colspan cell brought the Razor indentation with it and printed with gaps
+    // of twenty spaces. A cell is one run of text.
+    return cleanText(el.textContent.replace(/\s+/g, ' '));
 }
 
 // Row background colour from CSS class
@@ -514,11 +521,23 @@ window.generatePdf = async function (elementId, fileName) {
     
         }
 
-        // ---- Process each .card ----
+        // ---- Process each .card, and every alert that stands outside one ----
+        // A page's verdict alerts often sit directly in the results container, above
+        // the first card - single bolt puts every engine error and warning there. Only
+        // cards were walked, so a report could carry four safety factors and drop the
+        // error saying one of the loads was never evaluated (Dec 2026, SB-07).
+        // querySelectorAll returns document order, so each top-level alert lands
+        // where it stands on the page.
         const cards = element.querySelectorAll('.card');
-        console.log(`[PDF v7] Found ${cards.length} cards`);
+        const sections = Array.from(element.querySelectorAll('.card, .alert')).filter(function (el) {
+            return el.classList.contains('card') || !el.parentElement.closest('.card, .alert');
+        });
+        console.log(`[PDF v8] Found ${cards.length} cards, ${sections.length - cards.length} top-level alerts`);
 
-        cards.forEach((card, ci) => {
+        let ci = -1;
+        sections.forEach((card) => {
+            if (!card.classList.contains('card')) { drawAlert(card); curY += 2; return; }
+            ci++;
             // Card section title (blue bar)
             const headerEl  = card.querySelector('.card-header h2');
             const headerTxt = headerEl ? cleanText(headerEl.textContent) : `Section ${ci + 1}`;

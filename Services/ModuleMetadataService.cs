@@ -139,10 +139,17 @@ public class ModuleMetadataService
                 Route = "/single-bolt",
                 Category = "Fasteners",
                 Icon = "🔩",
-                Description = "Analyze single bolt connections under axial and shear loads according to VDI 2230. Calculate preload, clamping force, stresses, and joint safety factors.",
+                Description = "Analyze single bolt connections under axial and shear loads, based on VDI 2230. Calculate preload, clamping force, stresses, and joint safety factors.",
                 Keywords = "bolt calculation, fastener, preload, clamping force, VDI 2230, bolt joint, screw connection, bolt design",
                 RelatedModules = new[] { "clamp-connection", "key-connection", "boltdatabase" },
-                IsVerified = true,
+                // Not verified (Dec 2026 report): two stiffness terms are NOT VDI 2230 -
+                // the washer support area cut to 30 % and a 4 % per-interface addition to
+                // the plate compliance, both fitted to a commercial package with no
+                // reference report kept. sigma_ASV is a diameter step scaled by strength
+                // class and halved above Rz 16, not VDI's expression; thread stripping is
+                // a practice minimum engagement, not R9; the eccentric branch R3-R5 is not
+                // implemented. All of it is stated on the results page.
+                IsVerified = false,
                 VerificationStandards = new[] { "VDI 2230", "ISO 898" },
                 HasVideo = false
             },

@@ -218,9 +218,13 @@ html, body {
     transition: grid-template-rows 0.22s ease, visibility 0.22s;
 }
 
+/* inherit, not visible: an explicit "visible" on a descendant overrides a hidden
+   ancestor, so the open category's links stayed in the tab order inside the
+   CLOSED mobile drawer (Dec 2026 report, SB-17). On the desktop sidebar the
+   ancestor is visible and inherit resolves to visible, as before. */
 .nav-group.open .nav-group-items {
     grid-template-rows: 1fr;
-    visibility: visible;
+    visibility: inherit;
 }
 
 .nav-group-inner {

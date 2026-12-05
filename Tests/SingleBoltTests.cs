@@ -328,4 +328,199 @@ public class SingleBoltTests
         // A through-bolt has no tapped thread to strip.
         Assert.Equal(0.0, Run(Default()).MinThreadEngagement);
     }
+
+    // ===================== Dec 2026 report (SB-01 ... SB-21) =====================
+
+    private static SingleBoltInput Tapped(string bodyMaterial = "S235JR")
+    {
+        var t = Default();
+        t.JointType = JointType.TappedHole;
+        t.BoltingType = BoltingType.SV4_TappedHole_LoadAtHead;
+        t.UseWasherUnderNut = false;
+        t.ClampedParts[1].MaterialName = bodyMaterial;
+        return t;
+    }
+
+    /// <summary>SB-01: the utilization field was read by nothing; F_M,zul is linear in nu.</summary>
+    [Fact]
+    public void YieldUtilizationSetsThePreloadCapacity()
+    {
+        var at90 = Run(Default());
+        var low = Default();
+        low.YieldUtilization = 0.80;
+        var at80 = Run(low);
+
+        Assert.Equal(0.80 / 0.90, at80.F09_max / at90.F09_max, 3);
+        Assert.Equal(0.80, at80.YieldUtilization, 6);
+
+        var bad = Default();
+        bad.YieldUtilization = 1.2;
+        Assert.Contains(Run(bad).Errors, e => e.Contains("yield utilization"));
+    }
+
+    /// <summary>SB-02: the custom washer was shown and the standard one calculated.</summary>
+    [Fact]
+    public void TheCustomWasherIsTheOneCalculated()
+    {
+        var custom = Default();
+        custom.IsCustomWasher = true;
+        custom.CustomWasherD1 = 13;
+        custom.CustomWasherD2 = 40;
+        custom.CustomWasherH = 3;
+        var r = Run(custom);
+
+        // On the part: washer OD down to the larger of washer bore and hole (13,5).
+        double area = Math.PI / 4 * (40 * 40 - 13.5 * 13.5);
+        Assert.Equal(r.FM_max / area, r.PressureWasherHead, 3);
+        Assert.True(r.PressureOnPartHead < Run(Default()).PressureOnPartHead,
+            "a 40 mm washer spreads the load over more than the 24 mm standard one");
+    }
+
+    /// <summary>SB-03: DIN 912 was calculated with the hex head's k and d_w.</summary>
+    [Fact]
+    public void SocketHeadBoltsUseTheirOwnHeadGeometry()
+    {
+        var din = Default();
+        din.BoltStandard = "DIN912";
+        var r = Run(din);
+
+        var socket = BoltService.GetBolt("DIN912", "M12")!;
+        var hex = BoltService.GetBolt("ISO4014", "M12")!;
+        Assert.NotEqual(hex.k, socket.k);
+        Assert.Equal(socket.k, r.HeadThickness, 6);
+    }
+
+    /// <summary>
+    /// SB-04: in a tapped joint the last part is the tapped body. It is outside lK,
+    /// and the length the auto-size proposes passes the engagement check it is
+    /// measured against - it used to fail it.
+    /// </summary>
+    [Fact]
+    public void TheTappedBodyIsNotClampedAndTheAutoLengthPassesItsOwnCheck()
+    {
+        var through = Run(Default());
+        var probe = Run(Tapped());
+
+        // Body (15) out, under-nut washer out; the head washer stays.
+        Assert.Equal(15.0, probe.TappedBodyThickness, 6);
+        Assert.True(probe.ClampLength < through.ClampLength - 15 + 1e-9);
+
+        double L = BoltCalculationEngine.RequiredTappedLength(probe.ClampLength, probe.d, "S235JR");
+        var t = Tapped();
+        t.BoltLength = L;
+        var r = Run(t);
+        Assert.Equal(L, r.BoltLength, 6);
+        Assert.True(r.ThreadEngagementSufficient);
+        Assert.DoesNotContain(r.Errors, e => e.Contains("Thread engagement"));
+
+        // Into aluminium the 15 mm body cannot hold 2,0 d = 24 mm of thread at any length.
+        var alu = Tapped("AlMgSi1 (6082)");
+        alu.BoltLength = 80;
+        Assert.Contains(Run(alu).Errors, e => e.Contains("No bolt length"));
+
+        var single = Tapped();
+        single.ClampedParts.RemoveAt(1);
+        Assert.Contains(Run(single).Errors, e => e.Contains("at least two parts"));
+    }
+
+    /// <summary>SB-05: a moment with no usable D_A is an error and is flagged, not a warning.</summary>
+    [Fact]
+    public void AMomentThatCannotBeEvaluatedIsAnError()
+    {
+        var m = Default();
+        m.ClampedParts[0].OuterDiameter = 0;
+        m.BendingMoment = 50000;
+        var r = Run(m);
+
+        // The engine reads D_A from the first part only; 0 means "auto", which is
+        // a cone value and not an interface, so the moment cannot be evaluated.
+        Assert.Equal(0.0, r.FKR_moment);
+        Assert.True(r.MomentNotEvaluated);
+        Assert.Contains(r.Errors, e => e.Contains("NOT evaluated"));
+    }
+
+    /// <summary>
+    /// SB-11: sigma_ASV is the endurance limit. Below it there is no finite life
+    /// and no damage, whatever the cycle count - 10^12 used to report D = 100 and
+    /// an error beside an 8,40 "OK".
+    /// </summary>
+    [Fact]
+    public void BelowTheEnduranceLimitThereIsNoDamage()
+    {
+        var f = Default();
+        f.LoadType = LoadType.Pulsating;
+        f.DesignLoadCycles = 1e12;
+        var r = Run(f);
+
+        Assert.True(r.SigmaA <= r.SigmaASV);
+        Assert.True(r.FatigueEndurance);
+        Assert.True(double.IsPositiveInfinity(r.FatigueLife));
+        Assert.Equal(0.0, r.FatigueDamage);
+        Assert.DoesNotContain(r.Errors, e => e.Contains("fatigue life"));
+    }
+
+    /// <summary>Above sigma_ASV: N = 2e6 (sigma_ASV/sigma_a)^5 and D = n/N, uncapped.</summary>
+    [Fact]
+    public void AboveTheEnduranceLimitTheLifeFollowsTheSlope()
+    {
+        var f = Default();
+        f.LoadType = LoadType.Pulsating;
+        f.AxialForceMin = 0;
+        f.AxialForceMax = 90000;
+        f.RequiredResidualClampForce = 0;
+        f.DesignLoadCycles = 1e5;
+        var r = Run(f);
+
+        Assert.True(r.SigmaA > r.SigmaASV);
+        Assert.False(r.FatigueEndurance);
+        double n = Math.Max(1000, 2e6 * Math.Pow(r.SigmaASV / r.SigmaA, 5));
+        Assert.Equal(n, r.FatigueLife, 3);
+        Assert.Equal(1e5 / n, r.FatigueDamage, 6);
+    }
+
+    /// <summary>SB-12: a shank longer than the clamp length cannot stretch beyond it.</summary>
+    [Fact]
+    public void TheShankIsCappedAtTheClampLength()
+    {
+        var atLk = Default();
+        var probe = Run(atLk);
+        atLk.ShankLength = probe.ClampLength;
+        var longer = Default();
+        longer.ShankLength = 100;
+
+        Assert.Equal(Run(atLk).PhiN, Run(longer).PhiN, 9);
+    }
+
+    /// <summary>SB-13: the chamfer takes bearing area away (VDI 2230 R9, d_ha).</summary>
+    [Fact]
+    public void TheChamferReducesTheBearingArea()
+    {
+        var bare = Default();
+        bare.UseWasherUnderHead = false;
+        bare.UseWasherUnderNut = false;
+        bare.ChamferDiameter = 16;
+        var r = Run(bare);
+
+        double area = Math.PI / 4 * (r.HeadDiameter * r.HeadDiameter - 16 * 16);
+        Assert.Equal(r.FM_max / area, r.PressureHead, 3);
+
+        var plain = Default();
+        plain.UseWasherUnderHead = false;
+        plain.UseWasherUnderNut = false;
+        Assert.True(r.PressureHead > Run(plain).PressureHead);
+    }
+
+    /// <summary>SB-15: two slip faces halve the clamp force needed against slipping.</summary>
+    [Fact]
+    public void TwoSlipInterfacesHalveTheSlipRequirement()
+    {
+        var one = Default();
+        one.ShearForce = 4000;
+        var two = Default();
+        two.ShearForce = 4000;
+        two.NumberOfInterfaces = 2;
+
+        Assert.Equal(4000 / (1 * 0.12), Run(one).FKR_slip, 3);
+        Assert.Equal(4000 / (2 * 0.12), Run(two).FKR_slip, 3);
+    }
 }

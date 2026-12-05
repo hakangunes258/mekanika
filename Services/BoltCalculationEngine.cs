@@ -127,6 +127,14 @@ namespace MechanicalCalculatorWeb.Services
 
         // Assembly parameters
         public string TighteningMethod { get; set; } = "Torque wrench";
+
+        /// <summary>
+        /// Share of the yield strength the assembly preload may use, as a fraction
+        /// (VDI 2230's nu, 0.90 by convention). The page has offered this as a
+        /// percentage since it was written and nothing read it: the engine used a
+        /// literal 0.90 in three places (Dec 2026 report, SB-01).
+        /// </summary>
+        public double YieldUtilization { get; set; } = 0.90;
         public string SurfaceCondition { get; set; } = "Black oxide, oiled";
         public double FrictionThread { get; set; } = 0; // 0 = use from surface condition
         public double FrictionHead { get; set; } = 0;   // 0 = use from surface condition
@@ -202,6 +210,29 @@ namespace MechanicalCalculatorWeb.Services
         /// working moment M_B (N). Zero when no moment is entered.
         /// </summary>
         public double FKR_moment { get; set; }
+
+        /// <summary>
+        /// True when a bending moment was entered but could not be turned into a
+        /// clamp force requirement (no usable interface diameter). The moment is then
+        /// NOT part of the result, and the result says so as an error rather than a
+        /// warning - it used to sit beside four green safety factors (SB-05).
+        /// </summary>
+        public bool MomentNotEvaluated { get; set; }
+
+        /// <summary>The yield utilization nu the preload capacity was sized to (fraction).</summary>
+        public double YieldUtilization { get; set; } = 0.90;
+
+        /// <summary>
+        /// Stress amplitude at or below the endurance limit sigma_ASV: VDI 2230 treats
+        /// the bolt as fatigue-resistant, so there is no finite life and no damage.
+        /// </summary>
+        public bool FatigueEndurance { get; set; }
+
+        /// <summary>Thickness of the tapped body (the last part) in a tapped-hole joint, mm.</summary>
+        public double TappedBodyThickness { get; set; }
+
+        /// <summary>Number of slip interfaces q_F used in the transverse load check.</summary>
+        public int SlipInterfaces { get; set; } = 1;
 
 
         // Assembly preload (R7)
@@ -469,7 +500,9 @@ namespace MechanicalCalculatorWeb.Services
         private bool InitializeAndValidate()
         {
             // Get bolt dimensions
-            var bolt = BoltService.GetBoltBySize(_input.BoltSize);
+            // By standard AND size - a DIN 912 must not be calculated with the hex
+            // head's k and dw (SB-03).
+            var bolt = BoltService.GetBolt(_input.BoltStandard, _input.BoltSize);
             if (bolt == null)
             {
                 _result.Errors.Add($"Bolt size {_input.BoltSize} not found in database");
@@ -540,6 +573,23 @@ namespace MechanicalCalculatorWeb.Services
                 return false;
             }
 
+            // A tapped-hole joint reads the LAST part as the tapped body: it carries the
+            // internal thread and is not part of the clamped length (VDI 2230 ESV). With
+            // one part there is nothing clamped at all.
+            if (_input.JointType == JointType.TappedHole && _input.ClampedParts.Count < 2)
+            {
+                _result.Errors.Add("A tapped-hole joint needs at least two parts: the clamped part(s) and, last, the tapped body.");
+                return false;
+            }
+
+            if (_input.YieldUtilization < 0.5 || _input.YieldUtilization > 1.0)
+            {
+                _result.Errors.Add($"The yield utilization must lie between 50 % and 100 % (got {_input.YieldUtilization * 100:F0} %).");
+                return false;
+            }
+            _result.YieldUtilization = _input.YieldUtilization;
+            _result.SlipInterfaces = _input.NumberOfInterfaces;
+
             // Only coarse threads are supported - BoltService carries no fine-pitch
             // data. Say so rather than silently computing a coarse-thread result
             // for a joint the caller asked to be fine-threaded.
@@ -582,22 +632,7 @@ namespace MechanicalCalculatorWeb.Services
             // Store washer specifications (if washers used)
             if (_input.UseWasherUnderHead || _input.UseWasherUnderNut)
             {
-                WasherDimension? washer = null;
-                if (_input.IsCustomWasher)
-                {
-                    washer = new WasherDimension
-                    {
-                        Size = _input.BoltSize,
-                        d1 = _input.CustomWasherD1,
-                        d2 = _input.CustomWasherD2,
-                        h = _input.CustomWasherH
-                    };
-                }
-                else
-                {
-                    washer = BoltService.GetWasherBySize(_input.BoltSize);
-                }
-
+                var washer = ActiveWasher();
                 if (washer != null)
                 {
                     _result.WasherMaterial = _input.WasherMaterial; // Use material from input
@@ -678,10 +713,15 @@ namespace MechanicalCalculatorWeb.Services
                 }
                 else
                 {
-                    _result.Warnings.Add(
-                        "A bending moment was entered but the interface outside diameter is not usable, " +
-                        "so the no-gapping requirement could not be worked out. Enter the clamped parts' " +
-                        "outside diameter.");
+                    // An error, not a warning: the moment is then simply not in the
+                    // result, and four green safety factors beside a yellow note read as
+                    // "the moment is fine" (SB-05). The page refuses this case before it
+                    // gets here; this covers every other caller.
+                    _result.MomentNotEvaluated = true;
+                    _result.Errors.Add(
+                        "A bending moment was entered but the interface outside diameter D_A is not usable, " +
+                        "so the moment is NOT evaluated - the safety factors below do not include it. Enter " +
+                        "the clamped parts' outside diameter.");
                 }
             }
 
@@ -694,31 +734,23 @@ namespace MechanicalCalculatorWeb.Services
         private void CalculateCompliance()
         {
             // Calculate physical clamping length (parts only, without washers)
+            // In a tapped-hole joint the last part is the tapped body, not a clamped
+            // plate: it is outside the clamp length and outside the plate compliance
+            // (VDI 2230 ESV, w = 2 below). It used to be in both, while the thread
+            // engagement check treated everything past lK as thread - so the auto-sized
+            // bolt failed its own engagement check (SB-04).
             double lK_parts = 0;
-            foreach (var part in _input.ClampedParts)
+            foreach (var part in ClampedStack)
             {
                 lK_parts += part.Thickness;
             }
+            _result.TappedBodyThickness = TappedBody?.Thickness ?? 0;
 
             // Calculate effective clamping length (including washers)
             // VDI 2230 Section 5.1.1
             double lK_eff = lK_parts;
 
-            WasherDimension? washer = null;
-            if (_input.IsCustomWasher)
-            {
-                washer = new WasherDimension
-                {
-                    Size = _input.BoltSize,
-                    d1 = _input.CustomWasherD1,
-                    d2 = _input.CustomWasherD2,
-                    h = _input.CustomWasherH
-                };
-            }
-            else
-            {
-                washer = BoltService.GetWasherBySize(_input.BoltSize);
-            }
+            var washer = ActiveWasher();
 
             // Add washer thicknesses to effective length
             if (_input.UseWasherUnderHead && washer != null)
@@ -762,7 +794,12 @@ namespace MechanicalCalculatorWeb.Services
             double deltaS_head = lSK / (ES * AN);
 
             // 2. Unthreaded shank compliance
-            double l_shank = _input.ShankLength;
+            // The unthreaded shank can only stretch inside the clamp length; a shank
+            // longer than lK would put the nut (or the tapped thread) on plain shank.
+            // The page refuses that now, and this keeps the compliance physical for any
+            // other caller: an uncapped 100 mm shank on a 33 mm stack made the bolt
+            // look softer than it is, which LOWERS Phi and the bolt load (SB-12).
+            double l_shank = Math.Clamp(_input.ShankLength, 0, lK_eff);
             double deltaS_shank = 0;
             if (l_shank > 0)
             {
@@ -840,7 +877,7 @@ namespace MechanicalCalculatorWeb.Services
             // Calculate weighted average elastic modulus
             double E_avg = 0;
             double totalThickness = 0;
-            foreach (var part in _input.ClampedParts)
+            foreach (var part in ClampedStack)
             {
                 E_avg += part.ElasticModulus * part.Thickness;
                 totalThickness += part.Thickness;
@@ -986,7 +1023,10 @@ namespace MechanicalCalculatorWeb.Services
             // NON-STANDARD CALIBRATION: VDI 2230 does not define this term. The 4%
             // per-interface factor below was fitted to reproduce KISSsoft output and
             // is an empirical correction, not a code requirement. It increases δP,
-            // which lowers the force ratio Φ and therefore lowers FSA. Anyone
+            // which RAISES the force ratio PHI = deltaP/(deltaP + deltaS) and so FSA,
+            // and lowers the settling loss FZ = fZ/(deltaS + deltaP). (This comment
+            // said "lowers PHI" until Dec 2026; the formula two lines down says
+            // otherwise.) Anyone
             // re-deriving these results by hand from VDI 2230 alone will not
             // reproduce them. See also the 0.30 washer support-area reduction factor
             // in the washer compliance block above, which is calibrated the same way.
@@ -1172,10 +1212,11 @@ namespace MechanicalCalculatorWeb.Services
             if (_result.FK_min < 0) _result.FK_min = 0;
 
             // Check if preload is achievable
-            double maxAllowablePreload = 0.9 * _result.Rp02 * _result.As; // 90% of yield
+            double nu = _input.YieldUtilization;
+            double maxAllowablePreload = nu * _result.Rp02 * _result.As;
             if (_result.FM_max > maxAllowablePreload)
             {
-                _result.Warnings.Add($"Required preload ({_result.FM_max / 1000:F1} kN) exceeds 90% of yield capacity ({maxAllowablePreload / 1000:F1} kN)");
+                _result.Warnings.Add($"Required preload ({_result.FM_max / 1000:F1} kN) exceeds {nu * 100:F0} % of yield capacity ({maxAllowablePreload / 1000:F1} kN)");
             }
         }
 
@@ -1203,17 +1244,10 @@ namespace MechanicalCalculatorWeb.Services
             double dKm = (dw + dHole) / 2.0;
             if (_input.UseWasherUnderHead)
             {
-                if (_input.IsCustomWasher)
+                var washer = ActiveWasher();
+                if (washer != null)
                 {
-                    dKm = (_input.CustomWasherD2 + _input.CustomWasherD1) / 2.0;
-                }
-                else
-                {
-                    var washer = BoltService.GetWasherBySize(_input.BoltSize);
-                    if (washer != null)
-                    {
-                        dKm = (washer.d2 + washer.d1) / 2.0;
-                    }
+                    dKm = (washer.d2 + washer.d1) / 2.0;
                 }
             }
 
@@ -1222,7 +1256,7 @@ namespace MechanicalCalculatorWeb.Services
             // σred = sqrt(σz² + 3τ²) = 0.9 × Rp02
             // This is an iterative calculation because torsion depends on preload
 
-            double targetUtilization = 0.90; // 90%
+            double targetUtilization = _input.YieldUtilization; // nu, 0.90 by default
             double targetStress = targetUtilization * _result.Rp02;
 
             // Initial estimate: F09 = 0.9 × Rp02 × As (ignoring torsion)
@@ -1380,13 +1414,21 @@ namespace MechanicalCalculatorWeb.Services
                     // === SURFACE PRESSURE (VDI R9) ===
                     double dw_head = _bolt.dw;
                     double dHole = GetHoleDiameter();
-                    var washer = BoltService.GetWasherBySize(_input.BoltSize);
-        
+                    // The washer that is actually fitted - the custom one when there is
+                    // one. This re-fetched the STANDARD washer, so a 40 mm custom washer
+                    // was shown in the table and a 24 mm one was calculated (SB-02).
+                    var washer = ActiveWasher();
+                    // The part's bearing face starts at the hole chamfer when there is
+                    // one (VDI 2230 R9: A_p = pi/4 (d_W^2 - d_ha^2)). The chamfer was an
+                    // input that reached the results table and nothing else (SB-13).
+                    double dha = Math.Max(dHole, _input.ChamferDiameter);
+
                     // Bearing area under head (or washer)
                     if (_input.UseWasherUnderHead && washer != null)
                     {
-                        // Pressure under washer at head
-                        double A_washer_head = Math.PI / 4.0 * (washer.d2 * washer.d2 - washer.d1 * washer.d1);
+                        // Pressure under washer at head (washer on the part)
+                        double dInnerHead = Math.Max(washer.d1, dha);
+                        double A_washer_head = Math.PI / 4.0 * (washer.d2 * washer.d2 - dInnerHead * dInnerHead);
                         if (A_washer_head > 0) _result.PressureWasherHead = _result.FM_max / A_washer_head;
         
                         // Pressure between head and washer
@@ -1395,8 +1437,8 @@ namespace MechanicalCalculatorWeb.Services
                     }
                     else
                     {
-                        // Direct pressure under head
-                        double A_head = Math.PI / 4.0 * (dw_head * dw_head - dHole * dHole);
+                        // Direct pressure under head, on the part
+                        double A_head = Math.PI / 4.0 * (dw_head * dw_head - dha * dha);
                         if (A_head > 0) _result.PressureHead = _result.FM_max / A_head;
                     }
         
@@ -1407,8 +1449,9 @@ namespace MechanicalCalculatorWeb.Services
         
                         if (_input.UseWasherUnderNut && washer != null)
                         {
-                            // Pressure under washer at nut
-                            double A_washer_nut = Math.PI / 4.0 * (washer.d2 * washer.d2 - washer.d1 * washer.d1);
+                            // Pressure under washer at nut (washer on the part)
+                            double dInnerNut = Math.Max(washer.d1, dha);
+                            double A_washer_nut = Math.PI / 4.0 * (washer.d2 * washer.d2 - dInnerNut * dInnerNut);
                             if (A_washer_nut > 0) _result.PressureWasherNut = _result.FM_max / A_washer_nut;
         
                             // Pressure between nut and washer
@@ -1484,7 +1527,7 @@ namespace MechanicalCalculatorWeb.Services
                     //
                     //   FKR_available = F_M,zul/alpha_A - FZ - FPA
                     //   SF_clamp      = FKR_available / FKR_min
-                    double usablePreload = _result.F09_max;              // F_M,zul at 90 % of yield
+                    double usablePreload = _result.F09_max;              // F_M,zul at nu of yield
                     double lowestReliablePreload = _result.AlphaA > 0
                         ? usablePreload / _result.AlphaA
                         : usablePreload;
@@ -1590,7 +1633,7 @@ namespace MechanicalCalculatorWeb.Services
         
                     // Load utilization: ratio of applied load to maximum working bolt force
                     // This shows how much of the bolt's load-carrying capacity is being used
-                    double maxBoltCapacity = 0.9 * _result.Rp02 * _result.As; // 90% of yield capacity
+                    double maxBoltCapacity = _input.YieldUtilization * _result.Rp02 * _result.As; // nu of yield capacity
                     if (maxBoltCapacity > 0)
                     {
                         _result.LoadUtilization = (_result.FS_max / maxBoltCapacity) * 100.0;
@@ -1616,17 +1659,10 @@ namespace MechanicalCalculatorWeb.Services
                     double dKm = (dw + dHole) / 2.0;
                     if (_input.UseWasherUnderHead)
                     {
-                        if (_input.IsCustomWasher)
+                        var washer = ActiveWasher();
+                        if (washer != null)
                         {
-                            dKm = (_input.CustomWasherD2 + _input.CustomWasherD1) / 2.0;
-                        }
-                        else
-                        {
-                            var washer = BoltService.GetWasherBySize(_input.BoltSize);
-                            if (washer != null)
-                            {
-                                dKm = (washer.d2 + washer.d1) / 2.0;
-                            }
+                            dKm = (washer.d2 + washer.d1) / 2.0;
                         }
                     }
         
@@ -1768,29 +1804,42 @@ namespace MechanicalCalculatorWeb.Services
                         // rather than leaving a zero that reads as a failed check.
                         _result.SF_fatigue = 999;
                         _result.NumberOfLoadCycles = 1;
-                        _result.FatigueLife = 1e10;
+                        _result.FatigueLife = double.PositiveInfinity;
+                        _result.FatigueEndurance = true;
                         _result.FatigueDamage = 0;
                         return;
                     }
 
                     _result.SF_fatigue = _result.SigmaASV / _result.SigmaA;
 
-                    // Life from an S-N curve anchored at σASV: N = N_ref × (σASV/σa)^m.
-                    // Above σASV this drops into the low-cycle region, below it the
-                    // life runs away - hence the floor and the cap.
-                    const double N_ref = 2e6;   // reference cycles at σASV
-                    const double m = 5.0;       // fatigue exponent for bolted joints
-                    _result.FatigueLife = N_ref * Math.Pow(_result.SigmaASV / _result.SigmaA, m);
-                    if (_result.FatigueLife > 1e10) _result.FatigueLife = 1e10;
-                    if (_result.FatigueLife < 1000) _result.FatigueLife = 1000;
-
                     // Design cycles: the user's figure, or a load-type default.
                     _result.NumberOfLoadCycles = _input.DesignLoadCycles > 0
                         ? _input.DesignLoadCycles
                         : (_input.LoadType == LoadType.Pulsating ? 1e7 : 1e6);
 
-                    // Miner's rule at a single load level: D = n / N
-                    _result.FatigueDamage = _result.NumberOfLoadCycles / _result.FatigueLife;
+                    // sigma_ASV is the bolt's ENDURANCE limit (VDI 2230, N_D = 2·10^6).
+                    // At or below it there is no finite life and no damage to add up.
+                    // This used to run the S-N line on past sigma_ASV, cap the life at
+                    // 10^10 and print the cap as "infinite" - so 10^12 design cycles gave
+                    // D = 100 and a FAIL under a fatigue safety factor of 8,40 and an
+                    // "infinite" life (SB-11). Above sigma_ASV the finite-life line
+                    // N = N_D·(sigma_ASV/sigma_a)^m still applies. (VDI 2230 notes that
+                    // the endurance limit may fall further beyond about 10^8 cycles in
+                    // corrosive or hot service; that is not modelled.)
+                    const double N_ref = 2e6;   // N_D, reference cycles at sigma_ASV
+                    const double m = 5.0;       // finite-life exponent used here
+                    _result.FatigueEndurance = _result.SigmaA <= _result.SigmaASV;
+                    if (_result.FatigueEndurance)
+                    {
+                        _result.FatigueLife = double.PositiveInfinity;
+                        _result.FatigueDamage = 0;
+                    }
+                    else
+                    {
+                        _result.FatigueLife = Math.Max(1000, N_ref * Math.Pow(_result.SigmaASV / _result.SigmaA, m));
+                        // Miner's rule at a single load level: D = n / N
+                        _result.FatigueDamage = _result.NumberOfLoadCycles / _result.FatigueLife;
+                    }
 
                     if (_result.SF_fatigue < 1.0)
                         _result.Errors.Add("Fatigue safety factor < 1.0 - bolt will fail in fatigue!");
@@ -1825,49 +1874,15 @@ namespace MechanicalCalculatorWeb.Services
                     }
                     else
                     {
-                        // Blind hole (tapped): bolt threads into the LAST clamped part
-                        // The last part has internal threads - thread engagement depth
-                        // Minimum thread engagement: 1.0 × d for steel, 1.5 × d for cast iron/aluminum
-                        // The clamping length already includes the last part thickness,
-                        // but we need to add the thread engagement depth BEYOND the clamping zone
-                        var lastPart = _input.ClampedParts.LastOrDefault();
-                        double lastPartThickness = lastPart?.Thickness ?? 0;
-
-                        // Thread engagement depth (VDI 2230 recommendation)
-                        // For steel: minimum 1.0 × d
-                        // For cast iron/aluminum: minimum 1.5 × d
-                        string lastPartMaterial = lastPart?.MaterialName?.ToLowerInvariant() ?? "steel";
-                        double engagementFactor = (lastPartMaterial.Contains("alumin") ||
-                                                   lastPartMaterial.Contains("cast") ||
-                                                   lastPartMaterial.Contains("gj") ||
-                                                   lastPartMaterial.Contains("al")) ? 1.5 : 1.0;
-
-                        double minThreadEngagement = engagementFactor * _result.d;
-
-                        // If the last part is thick enough to contain the threads,
-                        // bolt length = clamping length (thread is inside last part)
-                        // If not, we need extra length beyond the last part
-                        if (lastPartThickness >= minThreadEngagement)
-                        {
-                            // Threads are fully contained within the last part
-                            // Bolt length = clamping length (no extra needed, threads are in last part)
-                            threadEngagement = 0;
-                        }
-                        else
-                        {
-                            // Last part is thinner than required engagement
-                            // Need additional engagement beyond the clamped zone
-                            threadEngagement = minThreadEngagement - lastPartThickness;
-                        }
-
-                        // Always add at least 2 pitches for safety
-                        threadEngagement += 2 * _result.P;
+                        // Tapped hole: the LAST part is the tapped body, outside lK
+                        // (CalculateCompliance). The bolt has to reach lK plus the
+                        // minimum engagement into that body - the same factor the
+                        // engagement check below uses.
+                        threadEngagement = MinEngagementFactor(TappedBody?.MaterialName, out _) * _result.d;
                     }
 
-                    _result.BoltLength = lK + threadEngagement;
-
                     // Round up to standard lengths (5mm increments)
-                    _result.BoltLength = Math.Ceiling(_result.BoltLength / 5.0) * 5.0;
+                    _result.BoltLength = Math.Ceiling((lK + threadEngagement) / 5.0) * 5.0;
 
                     // The required length was computed, displayed and then never
                     // compared with the bolt actually selected. A 45 mm bolt sat
@@ -1896,34 +1911,22 @@ namespace MechanicalCalculatorWeb.Services
                     // results say which of the two this is.
                     if (_input.JointType == JointType.TappedHole)
                     {
-                        _result.ThreadEngagement = _input.BoltLength > 0
+                        // Everything past lK is in the tapped body, up to the body's own
+                        // thickness: a bolt longer than that comes out the other side (or
+                        // bottoms in a blind hole) and gains nothing.
+                        double body = TappedBody?.Thickness ?? 0;
+                        double reach = _input.BoltLength > 0
                             ? _input.BoltLength - lK
                             : threadEngagement;
+                        _result.ThreadEngagement = Math.Max(0, body > 0 ? Math.Min(reach, body) : reach);
 
-                        string tapped = (_input.ClampedParts.LastOrDefault()?.MaterialName ?? "")
-                            .ToLowerInvariant();
-                        double factor;
-                        string reason;
-                        if (tapped.Contains("alumin") || tapped.Contains("almg") || tapped.Contains("alzn"))
-                        {
-                            factor = 2.0; reason = "aluminium";
-                        }
-                        else if (tapped.Contains("gjl") || tapped.Contains("gjs")
-                                 || tapped.StartsWith("gg") || tapped.Contains("cast"))
-                        {
-                            factor = 1.5; reason = "cast iron";
-                        }
-                        else if (tapped.Contains("cuzn") || tapped.Contains("cusn")
-                                 || tapped.Contains("brass") || tapped.Contains("bronze"))
-                        {
-                            factor = 1.5; reason = "a copper alloy";
-                        }
-                        else
-                        {
-                            factor = 0.8; reason = "steel";
-                        }
+                        double factor = MinEngagementFactor(TappedBody?.MaterialName, out string reason);
 
                         _result.MinThreadEngagement = factor * _result.d;
+                        if (body > 0 && body < _result.MinThreadEngagement)
+                            _result.Errors.Add(
+                                $"The tapped body is {body:F1} mm thick but needs at least {_result.MinThreadEngagement:F1} mm " +
+                                $"of thread ({factor:F1}·d in {reason}). No bolt length can make up for that.");
                         _result.ThreadEngagementMaterial = reason;
                         _result.ThreadEngagementSufficient =
                             _result.ThreadEngagement >= _result.MinThreadEngagement;
@@ -1949,13 +1952,76 @@ namespace MechanicalCalculatorWeb.Services
                     return BoltService.GetHoleClearance(_input.BoltSize, "medium");
                 }
         
+                /// <summary>
+                /// The washer actually fitted: the custom one when the user defined one,
+                /// otherwise the standard washer for the size. Every washer-dependent
+                /// quantity reads it from here - compliance, torque, bearing diameter and
+                /// surface pressure. Surface pressure used to re-fetch the standard washer
+                /// on its own (SB-02).
+                /// </summary>
+                private WasherDimension? ActiveWasher() => _input.IsCustomWasher
+                    ? new WasherDimension
+                    {
+                        Size = _input.BoltSize,
+                        d1 = _input.CustomWasherD1,
+                        d2 = _input.CustomWasherD2,
+                        h = _input.CustomWasherH
+                    }
+                    : BoltService.GetWasherBySize(_input.BoltSize);
+
+                private bool IsTapped => _input.JointType == JointType.TappedHole;
+
+                /// <summary>
+                /// The parts inside the clamp length. In a tapped-hole joint the LAST part
+                /// is the tapped body and is excluded (VDI 2230 ESV).
+                /// </summary>
+                private IEnumerable<ClampedPart> ClampedStack => IsTapped && _input.ClampedParts.Count > 1
+                    ? _input.ClampedParts.Take(_input.ClampedParts.Count - 1)
+                    : _input.ClampedParts;
+
+                /// <summary>The tapped body (last part) of a tapped-hole joint, otherwise null.</summary>
+                private ClampedPart? TappedBody => IsTapped && _input.ClampedParts.Count > 1
+                    ? _input.ClampedParts[^1]
+                    : null;
+
+                /// <summary>
+                /// Minimum thread engagement in a tapped hole, as a multiple of d, by the
+                /// tapped material - the practice rule, not VDI 2230 R9. One table, used by
+                /// the required-length sizing AND the engagement check: they had two
+                /// (1,0/1,5 against 0,8/1,5/2,0), so the auto-sized bolt could fail its own
+                /// check (SB-04). The page's auto-size button calls this too.
+                /// </summary>
+                public static double MinEngagementFactor(string? tappedMaterial, out string reason)
+                {
+                    string t = (tappedMaterial ?? "").ToLowerInvariant();
+                    if (t.Contains("alumin") || t.Contains("almg") || t.Contains("alzn"))
+                    { reason = "aluminium"; return 2.0; }
+                    if (t.Contains("gjl") || t.Contains("gjs") || t.StartsWith("gg") || t.Contains("cast"))
+                    { reason = "cast iron"; return 1.5; }
+                    if (t.Contains("cuzn") || t.Contains("cusn") || t.Contains("brass") || t.Contains("bronze"))
+                    { reason = "a copper alloy"; return 1.5; }
+                    reason = "steel";
+                    return 0.8;
+                }
+
+                /// <summary>
+                /// Bolt length a tapped-hole joint needs: the clamp length plus the minimum
+                /// engagement in the tapped body, rounded up to 5 mm. lK here EXCLUDES the
+                /// tapped body.
+                /// </summary>
+                public static double RequiredTappedLength(double clampLength, double d, string? tappedMaterial)
+                {
+                    double m = MinEngagementFactor(tappedMaterial, out _) * d;
+                    return Math.Ceiling((clampLength + m) / 5.0) * 5.0;
+                }
+
                 private double GetEffectiveBearingDiameter()
                 {
                     // Effective bearing diameter under head
                     // Use washer OD if present, otherwise head bearing diameter
                     if (_input.UseWasherUnderHead)
                     {
-                        var washer = BoltService.GetWasherBySize(_input.BoltSize);
+                        var washer = ActiveWasher();
                         if (washer != null) return washer.d2;
                     }
                     return _bolt.dw;
@@ -2063,11 +2129,7 @@ namespace MechanicalCalculatorWeb.Services
                     // Use washer OD if present, otherwise head bearing diameter
                     if (_input.UseWasherUnderHead)
                     {
-                        if (_input.IsCustomWasher)
-                        {
-                            return _input.CustomWasherD2;
-                        }
-                        var washer = BoltService.GetWasherBySize(_input.BoltSize);
+                        var washer = ActiveWasher();
                         if (washer != null) return washer.d2; // Outer diameter
                     }
                     return _bolt.dw; // Head bearing diameter
@@ -2080,11 +2142,7 @@ namespace MechanicalCalculatorWeb.Services
                     // Use washer diameter if present, otherwise nut bearing diameter
                     if (_input.UseWasherUnderNut)
                     {
-                        if (_input.IsCustomWasher)
-                        {
-                            return _input.CustomWasherD2;
-                        }
-                        var washer = BoltService.GetWasherBySize(_input.BoltSize);
+                        var washer = ActiveWasher();
                         if (washer != null) return washer.d2;
                     }
                     return _bolt.dw_nut;

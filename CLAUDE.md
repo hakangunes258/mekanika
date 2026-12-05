@@ -1426,7 +1426,9 @@ VerificationStandards = new[] { "DIN 6885", "ISO 773" },
 Set `IsVerified = false` for any module whose engine uses a simplified or
 uncalibrated model, and record why in a comment next to the flag. Currently
 `false` for: **clamp-connection** (split-hub model; single-slit lever effect not
-modelled).
+modelled) and, since the Nov–Dec 2026 rounds, the three helical springs, both bearings,
+internal-gear, disc-spring and single-bolt — each with its reason in the comment beside
+the flag.
 
 The **bolt** module (`/bolt`, "General Bolt Calculator") was **deleted in Aug 2026**. It was a
 369-line quick torque/preload tool that no menu, no home-page card and no sitemap entry ever
@@ -3164,6 +3166,77 @@ the right phrases; a = 50 on the external page shows "— geometry invalid" in D
 the PDF text of both gear pages contains the module title, the Scope note and the working-force
 note, and its only `?` is a real question mark.
 
+### **The single bolt re-test (4–5 Dec 2026) — inputs that reached nothing**
+
+Fifth external report, single bolt on the `127334c`-era build. Twenty-one findings; the
+engineering arithmetic it checked independently (σ_a, A_s, Φ_n, the worked example) all
+reproduced. What held, and was fixed — **seven of them were inputs that the page offered and
+the engine never read**, the pattern the Nov 2026 review already named:
+
+- **SB-01 — the yield utilization field was dead.** The engine used a literal 0,90 in three
+  places. `SingleBoltInput.YieldUtilization` (fraction, 0,5–1,0) now sets F_M,zul, the F09
+  target and the preload-capacity warning, and the scenario text and the utilization row
+  colours follow it. `F_M,zul` is linear in ν — `YieldUtilizationSetsThePreloadCapacity`.
+- **SB-02 — the custom washer was shown and the standard one calculated.** Six places
+  re-fetched `GetWasherBySize`; every one goes through `ActiveWasher()` now. 13/40/3 on the
+  worked example: 30,7 MPa on the part, where the standard 24 mm washer gives 115.
+- **SB-03 — DIN 912 was calculated with the hex head.** The page's own list switched on the
+  standard; the engine's `GetBoltBySize` did not. `BoltService.GetBolt(standard, size)`.
+  **Open:** the socket-head table's M12 `dw = 18` looks like the head diameter d_k rather than
+  the bearing diameter d_w; left as is until checked against ISO 4762.
+- **SB-04 — the tapped auto-length failed its own check.** The page sized with 1,0/1,5·d and
+  counted the tapped body as clamped; the engine checked 0,8/1,5/2,0·d and treated everything
+  past l_K as thread. **Decision (user, Dec 2026): in a tapped joint the LAST part is the tapped
+  body** — out of l_K, out of the plate compliance (VDI 2230 ESV), engagement = L − l_K capped
+  by the body's thickness. One `MinEngagementFactor` / `RequiredTappedLength` serves the engine
+  and the page's gear button, so they cannot disagree again. A body thinner than m_min is an
+  error ("no bolt length can make up for that"); a single-row tapped joint is refused.
+- **SB-05 — a moment with no D_A was a warning beside four green factors.** The page refuses it
+  now (D_A must exceed the hole), and the engine, for any other caller, raises an error and sets
+  `MomentNotEvaluated`.
+- **SB-11 — σ_ASV is an endurance limit.** At or below it: `FatigueEndurance`, life ∞, D = 0,
+  whatever the cycle count. Above it: N = 2·10⁶(σ_ASV/σ_a)⁵, uncapped. The 1e10 cap that
+  `FormatCycles` printed as "∞ (Infinite)" — for a *design* life of 10¹² the user had typed —
+  is gone; the formatter writes any power of ten.
+- **SB-12 / SB-13 — validation.** Hole ≤ d refused (equal leaves no clearance); shank > l_K
+  refused and capped in the compliance (a 100 mm shank gave Φ_n 0,056); custom washer d₂ > d₁ ≥ d,
+  h > 0 checked in the dialog; the chamfer now takes bearing area (R9's d_ha = max(d_h, d_c),
+  also as the washer-on-part inner edge) and may not reach the bearing face's outside.
+- **SB-14 — New Calculation built the part rows UNSCALED** (E = 210 for 210 000 N/mm²), so after
+  a Clear the parts were a thousand times softer than the bolt and Φ ran to ~1. Not in the
+  report; found fixing its Clear finding. `NewPart()` is the one factory now, and Clear resets
+  the standard, length, hole, chamfer and custom washer it used to keep.
+- **SB-15** — q_F is an input ("Slip Interfaces"); the engine already read it.
+- **SB-06 / SB-10 — disclosed, not changed.** The 0,30 washer support-area factor and the 4 %
+  per-interface compliance are stated under the compliance table; σ_ASV's diameter step ×
+  strength-class factor × "Rz > 16 means cut thread" is stated under the fatigue table. **Not
+  changed without VDI 2230 to hand:** VDI's own σ_ASV for threads rolled before heat treatment
+  is believed to be 0,85·(150/d + 45), independent of property class — if so the 1,10/1,20
+  class factors are non-conservative and the step is up to ~8 % high at M16.
+  `IsVerified = false`, description "based on VDI 2230".
+- **SB-07 — the PDF walked `.card` only**, and single bolt puts every engine error above the
+  first card. `pdfGenerator.js` now walks cards and top-level alerts in document order — all
+  modules. Also: table cells collapse whitespace (a multi-line note printed with 20-space gaps),
+  and a superscript after `10` or `)` keeps a caret (10¹² was printing "1012"). `?v=5`.
+- **SB-16** — `.hint` #888 (3,5:1) → #5f666e; the `#3498db` part numbers, "+ Add Part" and
+  section label (3,0–3,2:1) → #2471a3. Gradient-backed text is a false positive in a naive scan.
+- **SB-17 — the open nav category stayed focusable inside the CLOSED drawer**, because
+  `visibility: visible` on a descendant overrides a hidden ancestor. `inherit`. Both stylesheets
+  → `?v=24`. This is a residue of the Nov 2026 accessibility round's own fix.
+- **SB-20 / SB-21** — the FAQ's 23,5 µm / 7,6 kN → 33,5 / 8,48; reversing axial loads are
+  stated out of scope in the validation message and the content.
+
+**The worked example moved once, on purpose:** the part's bearing annulus now starts at the
+13,5 mm hole rather than the washer's 13 mm bore, so the pressure on the part is 115,0 MPa
+(was 111,2) and S_p 4,26 (was 4,41). F_M,zul 37,77, S_yield 1,18, S_clamp 1,28 and S_fatigue
+8,40 are unchanged. The content's "low" labels on 1,18 / 1,28 were stale against the stated
+bands and now read OK.
+
+**Not done:** SB-08 did not reproduce (the tables scroll with `tabindex`, as built in Nov);
+SB-09's label pairs were already complete; SB-18's tagged PDF and compiled input summary, and
+SB-19's share link, are features rather than fixes. Single bolt still has no share link — see
+the restore-race note in the share section before adding one.
+
 ### **The accessibility round (29–30 Nov 2026)**
 
 The four findings all three external reports shared, done in one pass. Each was
@@ -3651,7 +3724,7 @@ Aggressive:
 ---
 
 **Last Updated:** 2026-12-05
-**Template Version:** 3.12 (gear validity limits reach the verdict; share keys pinned by a test)
+**Template Version:** 3.13 (single bolt: dead inputs wired, tapped body, PDF top-level alerts)
 **Standard Format:** `Pages/KeyConnection.razor` + `Services/KeyConnectionEngine.cs`
 **Contact:** contact@mekanika.org
 **YouTube:** youtube@mekanika.org

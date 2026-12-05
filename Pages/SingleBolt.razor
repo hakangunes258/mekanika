@@ -80,9 +80,10 @@
                 <div class="form-group">
                     <label for="unthreaded-shank-length">Unthreaded Shank Length</label>
                     <div class="input-group">
-                        <input id="unthreaded-shank-length" type="number" step="0.5" @bind="input.ShankLength" />
+                        <input id="unthreaded-shank-length" type="number" step="0.5" min="0" @bind="input.ShankLength" />
                         <span class="unit">mm</span>
                     </div>
+                    <small class="hint">Plain shank under the head. It must end inside the clamped length, or the nut (or the tapped thread) would sit on plain shank.</small>
                 </div>
             }
 
@@ -198,7 +199,7 @@
                     <input id="chamfer-diameter-dc" type="number" step="0.1" min="0" @bind="chamferDepth" />
                     <span class="unit">mm</span>
                 </div>
-                <small class="hint">Diameter at chamfer surface (typically hole dia + 1-2mm)</small>
+                <small class="hint">Countersink diameter of the hole at the bearing face (0 = none, typically hole dia + 1-2 mm). It takes bearing area away from under the head or washer (VDI 2230 R9).</small>
             </div>
 
             <div class="form-group">
@@ -207,7 +208,7 @@
                     <input id="outer-diameter-of-clamped-parts-da" type="number" step="1" min="0" @bind="clampedPartsOuterDiameter" />
                     <span class="unit">mm</span>
                 </div>
-                <small class="hint">Outer diameter of clamped assembly (0 = auto calculate from cone angle)</small>
+                <small class="hint">Outer diameter of clamped assembly (0 = auto calculate from cone angle). Required when a bending moment is entered: the gapping check needs the real interface.</small>
             </div>
 
             <div class="form-group">
@@ -239,9 +240,17 @@
                         </select>
                         @if (clampedParts.Count > 1)
                         {
-                            <button class="btn-remove" @onclick="@(() => RemovePart(index))">✕</button>
+                            <button class="btn-remove" @onclick="@(() => RemovePart(index))" aria-label="@($"Remove part {index + 1}")">✕</button>
                         }
                     </div>
+                    @if (IsTappedBodyRow(index))
+                    {
+                        <small class="hint" style="margin: -2px 0 6px 34px;">Part @(index + 1) is the tapped body: it carries the internal thread and is not part of the clamped length.</small>
+                    }
+                }
+                @if (input.JointType == JointType.TappedHole && clampedParts.Count < 2)
+                {
+                    <small class="hint" style="color: #b02a37;">A tapped-hole joint needs at least two rows: the clamped part(s), then the tapped body last.</small>
                 }
                 @if (clampedParts.Count < 5)
                 {
@@ -315,6 +324,17 @@
                     <input id="interface-friction-clamped-parts" type="number" step="0.01" min="0.05" max="0.50" @bind="input.InterfaceFriction" class="no-spinner" />
                 </div>
             </div>
+
+            @* q_F was fixed at 1 and never shown (Dec 2026 report, SB-15): a joint that
+               transmits the transverse force through two faces needs half the clamp
+               force, and there was no way to say so. *@
+            <div class="form-group">
+                <label for="slip-interfaces-q-f">Slip Interfaces (q<sub>F</sub>)</label>
+                <div class="input-group">
+                    <input id="slip-interfaces-q-f" type="number" step="1" min="1" max="10" @bind="input.NumberOfInterfaces" />
+                </div>
+                <small class="hint">Faces that transmit the transverse force F<sub>Q</sub> by friction (1 for two plates, 2 for a plate sandwiched between two).</small>
+            </div>
         </div>
 
         <!-- Assembly Card -->
@@ -340,7 +360,7 @@
                     <input id="yield-strength-utilization-limit" type="number" step="1" min="50" max="100" @bind="yieldUtilizationLimit" />
                     <span class="unit">%</span>
                 </div>
-                <small class="hint">Maximum allowable utilization of bolt yield strength (typical: 90%)</small>
+                <small class="hint">Share of the yield strength the assembly preload may use, ν in VDI 2230 (typical: 90%). It sets F<sub>M,zul</sub> and the tightening torque.</small>
             </div>
 
             <div class="form-group">
@@ -789,6 +809,12 @@
                     </div>
 
 
+                    @if (washerErrors.Count > 0)
+                    {
+                        <div class="alert alert-danger" role="alert" style="margin-top: 12px;">
+                            <div>@foreach (var msg in washerErrors) { <div>@msg</div> }</div>
+                        </div>
+                    }
                     <div style="display: flex; gap: 12px; margin-top: 20px;">
                         <button class="btn btn-primary" @onclick="ApplyCustomWasher" style="flex: 1;">
                             ✓ Apply
@@ -832,13 +858,15 @@ else
 
     <div id="results-content">
 
-        @if (result.Errors.Any())
+        @* One alert per message. They were joined with ", " into one line, so a
+           sentence that itself contains commas ran into the next with no break. *@
+        @foreach (var err in result.Errors)
         {
-            <div class="alert alert-danger"><ModuleIcon Type="error" Size="small" Style="default" /> @string.Join(", ", result.Errors)</div>
+            <div class="alert alert-danger"><ModuleIcon Type="error" Size="small" Style="default" /> <div>@err</div></div>
         }
-        @if (result.Warnings.Any())
+        @foreach (var warn in result.Warnings)
         {
-            <div class="alert alert-warning"><ModuleIcon Type="warning" Size="small" Style="default" /> @string.Join(", ", result.Warnings)</div>
+            <div class="alert alert-warning"><ModuleIcon Type="warning" Size="small" Style="default" /> <div>@warn</div></div>
         }
     
         <div class="card">
@@ -872,6 +900,7 @@ else
                     </tr>
                     @if (input.JointType == JointType.TappedHole && result.MinThreadEngagement > 0)
                     {
+                        <tr><td>Tapped Body Thickness (last part, outside l<sub>K</sub>)</td><td>t<sub>body</sub></td><td>@result.TappedBodyThickness.ToString("F1")</td><td>mm</td></tr>
                         <tr class="@(result.ThreadEngagementSufficient ? "" : "danger")">
                             <td>Thread Engagement in the Tapped Part</td>
                             <td>m</td>
@@ -940,7 +969,8 @@ else
                 <tbody>
                     @foreach (var part in input.ClampedParts)
                     {
-                        <tr><td>Part Material</td><td>-</td><td>@part.MaterialName</td><td>-</td></tr>
+                        bool isBody = input.JointType == JointType.TappedHole && ReferenceEquals(part, input.ClampedParts[^1]);
+                        <tr><td>@(isBody ? "Tapped Body Material (not clamped)" : "Part Material")</td><td>-</td><td>@part.MaterialName</td><td>-</td></tr>
                         <tr><td>Part Thickness</td><td>t</td><td>@part.Thickness.ToString("F1")</td><td>mm</td></tr>
                         <tr><td>Young's Modulus</td><td>E<sub>p</sub></td><td>@((part.ElasticModulus/1000).ToString("F0"))</td><td>GPa</td></tr>
                         <tr><td colspan="4" style="border-bottom: 2px solid #dee2e6;"></td></tr>
@@ -996,6 +1026,16 @@ else
                     {
                         <tr><td>Elastic Resilience (Washer)</td><td>δ<sub>Pzu</sub></td><td>@((result.DeltaPWasher).ToString("0.0000000e+00"))</td><td>mm/N</td></tr>
                     }
+                    <tr>
+                        <td colspan="4" style="font-size: 12px; color: #5f666e; font-style: italic;">
+                            <strong>Two stiffness terms here are not from VDI 2230.</strong> A washer's support area is
+                            reduced to 30 % before its compliance is taken, and every interface in the stack adds 4 %
+                            of the plate compliance. Both were fitted to reproduce a commercial package's output; both
+                            raise δ<sub>P</sub>, which raises Φ and the additional bolt force and lowers the settling
+                            loss. A hand calculation from VDI 2230 alone will not reproduce these values, and no
+                            reference report for the fit is kept with this module.
+                        </td>
+                    </tr>
                     <tr><td>Load Factor (Φ)</td><td>Φ</td><td>@result.Phi.ToString("F3")</td><td>-</td></tr>
                     <tr class="highlight"><td>Load Introduction Factor (Table 5.2/1)</td><td>n</td><td>@result.LoadIntroductionFactor.ToString("F3")</td><td>-</td></tr>
                     <tr><td>Ratio ak/h</td><td>a<sub>k</sub>/h</td><td>@result.AkOverH.ToString("F2")</td><td>-</td></tr>
@@ -1058,7 +1098,7 @@ else
             <!-- Scenario 1: Maximum Pretension Force -->
             <div class="scenario-section">
                 <h3 class="scenario-title">1. Maximum Pretension Force (F<sub>0.9,max</sub>)</h3>
-                <p class="scenario-desc">Maximum preload achievable at 90% yield strength utilization</p>
+                <p class="scenario-desc">Maximum preload achievable at @((result.YieldUtilization * 100).ToString("F0"))% yield strength utilization (ν)</p>
                 <table class="results-table">
                     <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                     <tbody>
@@ -1076,7 +1116,7 @@ else
                         <tr><td>Tensile Stress</td><td>σ<sub>z</sub></td><td>@result.SigmaZ_at_F09max.ToString("F0")</td><td>MPa</td></tr>
                         <tr><td>Torsional Stress</td><td>τ</td><td>@result.Tau_at_F09max.ToString("F0")</td><td>MPa</td></tr>
                         <tr><td>Equivalent Stress</td><td>σ<sub>red</sub></td><td>@result.SigmaRed_at_F09max.ToString("F0")</td><td>MPa</td></tr>
-                        <tr class="@(result.Utilization_at_F09max > 90 ? "warning" : "success")"><td>Yield Utilization</td><td>f<sub>y</sub></td><td>@result.Utilization_at_F09max.ToString("F1")</td><td>%</td></tr>
+                        <tr class="@(result.Utilization_at_F09max > UtilLimitPct ? "warning" : "success")"><td>Yield Utilization</td><td>f<sub>y</sub></td><td>@result.Utilization_at_F09max.ToString("F1")</td><td>%</td></tr>
                         <tr><td>Embedding (Settling)</td><td>f<sub>Z</sub></td><td>@result.FZ_um_at_F09max.ToString("F1")</td><td>μm</td></tr>
                         <tr><td>Preload Loss (Settling)</td><td>F<sub>Z</sub></td><td>@((result.FZ_at_F09max / 1000).ToString("F2"))</td><td>kN</td></tr>
                         <tr class="highlight"><td>Tightening Torque (Total)</td><td>M<sub>A</sub></td><td>@result.MA_at_F09max.ToString("F1")</td><td>Nm</td></tr>
@@ -1107,7 +1147,7 @@ else
                         <tr><td>Tensile Stress</td><td>σ<sub>z</sub></td><td>@result.SigmaZ_at_FMmin.ToString("F0")</td><td>MPa</td></tr>
                         <tr><td>Torsional Stress</td><td>τ</td><td>@result.Tau_at_FMmin.ToString("F0")</td><td>MPa</td></tr>
                         <tr><td>Equivalent Stress</td><td>σ<sub>red</sub></td><td>@result.SigmaRed_at_FMmin.ToString("F0")</td><td>MPa</td></tr>
-                        <tr class="@(result.Utilization_at_FMmin > 90 ? "warning" : "success")"><td>Yield Utilization</td><td>f<sub>y</sub></td><td>@result.Utilization_at_FMmin.ToString("F1")</td><td>%</td></tr>
+                        <tr class="@(result.Utilization_at_FMmin > UtilLimitPct ? "warning" : "success")"><td>Yield Utilization</td><td>f<sub>y</sub></td><td>@result.Utilization_at_FMmin.ToString("F1")</td><td>%</td></tr>
                         <tr><td>Embedding (Settling)</td><td>f<sub>Z</sub></td><td>@result.FZ_um_at_FMmin.ToString("F1")</td><td>μm</td></tr>
                         <tr><td>Preload Loss (Settling)</td><td>F<sub>Z</sub></td><td>@((result.FZ_at_FMmin / 1000).ToString("F2"))</td><td>kN</td></tr>
                         <tr class="highlight"><td>Tightening Torque (Total)</td><td>M<sub>A</sub></td><td>@result.MA_at_FMmin.ToString("F1")</td><td>Nm</td></tr>
@@ -1138,7 +1178,7 @@ else
                         <tr><td>Tensile Stress</td><td>σ<sub>z</sub></td><td>@result.SigmaZ_assembly.ToString("F0")</td><td>MPa</td></tr>
                         <tr><td>Torsional Stress</td><td>τ</td><td>@result.Tau_assembly.ToString("F0")</td><td>MPa</td></tr>
                         <tr><td>Equivalent Stress</td><td>σ<sub>red</sub></td><td>@result.SigmaRed_assembly.ToString("F0")</td><td>MPa</td></tr>
-                        <tr class="@(result.Utilization > 90 ? "warning" : "success")"><td>Yield Utilization</td><td>f<sub>y</sub></td><td>@result.Utilization.ToString("F1")</td><td>%</td></tr>
+                        <tr class="@(result.Utilization > UtilLimitPct ? "warning" : "success")"><td>Yield Utilization</td><td>f<sub>y</sub></td><td>@result.Utilization.ToString("F1")</td><td>%</td></tr>
                         <tr><td>Embedding (Settling)</td><td>f<sub>Z</sub></td><td>@result.FZ_um_at_FMmax.ToString("F1")</td><td>μm</td></tr>
                         <tr><td>Preload Loss (Settling)</td><td>F<sub>Z</sub></td><td>@((result.FZ_at_FMmax / 1000).ToString("F2"))</td><td>kN</td></tr>
                         <tr class="highlight"><td>Tightening Torque (Total)</td><td>M<sub>A</sub></td><td>@result.MA.ToString("F1")</td><td>Nm</td></tr>
@@ -1303,11 +1343,32 @@ else
                         <tr><td>Mean Stress</td><td>σ<sub>m</sub></td><td>@result.SigmaM.ToString("F1")</td><td>MPa</td></tr>
                         <tr class="highlight"><td>Allowable Stress Amplitude</td><td>σ<sub>ASV</sub></td><td>@result.SigmaASV.ToString("F1")</td><td>MPa</td></tr>
                         <tr><td>Design Load Cycles</td><td>N<sub>design</sub></td><td>@FormatCycles(result.NumberOfLoadCycles)</td><td>cycles</td></tr>
-                        <tr class="highlight"><td>Estimated Fatigue Life</td><td>N<sub>f</sub></td><td>@FormatCycles(result.FatigueLife)</td><td>cycles</td></tr>
-                        <tr class="@(result.FatigueDamage > 1 ? "danger" : result.FatigueDamage > 0.5 ? "warning" : "success")"><td>Fatigue Damage</td><td>D</td><td>@result.FatigueDamage.ToString("F3")</td><td>-</td></tr>
+                        @* sigma_ASV is the endurance limit (N_D = 2e6): at or below it there is
+                           no finite life and no damage. The life used to be capped at 1e10 and
+                           shown as "infinite" while the damage sum against 1e12 cycles reported
+                           D = 100 and an error, beside an 8,40 "OK" (Dec 2026 report, SB-11). *@
+                        @if (result.FatigueEndurance)
+                        {
+                            <tr class="highlight success"><td>Estimated Fatigue Life</td><td>N<sub>f</sub></td><td>endurance</td><td>σ<sub>a</sub> ≤ σ<sub>ASV</sub></td></tr>
+                            <tr class="success"><td>Fatigue Damage</td><td>D</td><td>0</td><td>-</td></tr>
+                        }
+                        else
+                        {
+                            <tr class="highlight danger"><td>Estimated Fatigue Life</td><td>N<sub>f</sub></td><td>@FormatCycles(result.FatigueLife)</td><td>cycles</td></tr>
+                            <tr class="@(result.FatigueDamage > 1 ? "danger" : result.FatigueDamage > 0.5 ? "warning" : "success")"><td>Fatigue Damage</td><td>D</td><td>@result.FatigueDamage.ToString("F3")</td><td>-</td></tr>
+                        }
                         <tr class="@(GetSafetyRowClass(result.SF_fatigue, 1.2))"><td>Fatigue Safety Factor</td><td>SF<sub>fatigue</sub></td><td>@result.SF_fatigue.ToString("F2")</td><td>-</td></tr>
                      </tbody>
                 </table>
+                <p style="margin: 12px 0 0 0; font-size: 13px; color: #5f666e;">
+                    <strong>How σ<sub>ASV</sub> is obtained here.</strong> It is a step in the nominal diameter
+                    (55 MPa up to 8 mm, then 50, 45, 40, 35), scaled by a strength-class factor (0,85 to 1,20)
+                    and halved when the thread roughness exceeds Rz 16 µm, which stands in for a cut thread.
+                    That is a simplification, not VDI 2230's own expression, and the thread-making route
+                    (rolled before or after heat treatment) is not asked for. Below σ<sub>ASV</sub> the bolt is
+                    taken as endurance-proof; above it the life follows N = 2·10⁶·(σ<sub>ASV</sub>/σ<sub>a</sub>)⁵.
+                    Treat the fatigue result as indicative and confirm it against the standard.
+                </p>
             </div>
         }
         else
@@ -1395,7 +1456,7 @@ else
 
     .part-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 
-    .part-num { width: 22px; height: 22px; background: #3498db; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; }
+    .part-num { width: 22px; height: 22px; background: #2471a3; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; }
 
     .thickness-input { width: 80px; padding: 6px; border: 1px solid #dee2e6; border-radius: 4px; font-size: 14px; text-align: right; }
 
@@ -1423,9 +1484,9 @@ else
 
     .btn-remove { width: 26px; height: 26px; border: none; background: #fee; color: #c00; border-radius: 4px; cursor: pointer; }
 
-    .btn-outline { background: transparent; border: 1px dashed #3498db; color: #3498db; }
+    .btn-outline { background: transparent; border: 1px dashed #2471a3; color: #2471a3; }
 
-    .hint { display: block; font-size: 11px; color: #888; margin-top: 4px; }
+    .hint { display: block; font-size: 11px; color: #5f666e; margin-top: 4px; } /* #888 was 3,5:1 on white (SB-16) */
 
 
 
@@ -1451,7 +1512,7 @@ else
 
     .load-section .section-label {
 
-        color: #3498db;
+        color: #2471a3; /* #3498db was 3,0:1 on the section tint (SB-16) */
 
         font-size: 13px;
 
@@ -2033,6 +2094,30 @@ else
 
     private WasherDimension customWasher = new();
 
+    private List<string> washerErrors = new();
+
+    // The colour line for the utilization rows follows the limit the user chose.
+    private double UtilLimitPct => result.YieldUtilization * 100 + 0.05;
+
+    private bool IsTappedBodyRow(int index) =>
+        input.JointType == JointType.TappedHole && clampedParts.Count >= 2 && index == clampedParts.Count - 1;
+
+    // One place that turns a library material into a row. ClearForm built its rows
+    // with the library's GPa and 1e-6/K figures unscaled - E = 210 instead of
+    // 210 000 N/mm2 - so after New Calculation the parts were a thousand times
+    // softer than the bolt and PHI came out near 1 (found fixing the Dec 2026 report).
+    private ClampedPartUI NewPart(double thickness)
+    {
+        var mat = materials.FirstOrDefault(m => m.Name == "S235JR") ?? materials.FirstOrDefault();
+        return new ClampedPartUI
+        {
+            Thickness = thickness,
+            MaterialName = mat?.Name ?? "S235JR",
+            ElasticModulus = (mat?.ElasticModulus ?? 210) * 1000,
+            ThermalExpansion = (mat?.ThermalExpansion ?? 12) * 1e-6
+        };
+    }
+
 
 
     // Data sources - switches between hex head and socket head based on selected standard
@@ -2107,9 +2192,9 @@ else
 
         {
 
-            clampedParts.Add(new ClampedPartUI { Thickness = 15, MaterialName = defaultMat.Name, ElasticModulus = defaultMat.ElasticModulus * 1000, ThermalExpansion = defaultMat.ThermalExpansion * 1e-6 });
+            clampedParts.Add(NewPart(15));
 
-            clampedParts.Add(new ClampedPartUI { Thickness = 15, MaterialName = defaultMat.Name, ElasticModulus = defaultMat.ElasticModulus * 1000, ThermalExpansion = defaultMat.ThermalExpansion * 1e-6 });
+            clampedParts.Add(NewPart(15));
 
         }
 
@@ -2325,7 +2410,13 @@ else
 
     {
 
-        double lK = clampedParts.Sum(p => p.Thickness);
+        // In a tapped joint the last row is the tapped body, which is not clamped
+        // (VDI 2230 ESV) - the engine excludes it, and the form has to agree.
+        var stack = input.JointType == JointType.TappedHole && clampedParts.Count >= 2
+            ? clampedParts.Take(clampedParts.Count - 1)
+            : clampedParts;
+
+        double lK = stack.Sum(p => p.Thickness);
 
         if (selectedWasher != null)
 
@@ -2351,9 +2442,7 @@ else
 
         {
 
-            var mat = materials.FirstOrDefault(m => m.Name == "S235JR") ?? materials.FirstOrDefault();
-
-            clampedParts.Add(new ClampedPartUI { Thickness = 10, MaterialName = mat?.Name ?? "S235JR", ElasticModulus = (mat?.ElasticModulus ?? 210) * 1000, ThermalExpansion = (mat?.ThermalExpansion ?? 12) * 1e-6 });
+            clampedParts.Add(NewPart(10));
 
         }
 
@@ -2369,39 +2458,23 @@ else
     {
         // Calculate required bolt length based on clamped parts + nut/engagement
         double lK = CalculateClampLength();
-        double threadEngagement;
 
         if (input.JointType == JointType.ThroughHole)
         {
             // Through hole: nut height + 2 pitches protrusion
-            threadEngagement = (selectedBolt?.m_nut ?? 0) + 2 * (selectedBolt?.P_coarse ?? 1.5);
+            double threadEngagement = (selectedBolt?.m_nut ?? 0) + 2 * (selectedBolt?.P_coarse ?? 1.5);
+            boltLength = Math.Ceiling((lK + threadEngagement) / 5.0) * 5.0;
         }
         else
         {
-            // Blind hole (tapped): thread engagement into last part
+            // Tapped: lK (which no longer includes the tapped body) plus the minimum
+            // engagement for the body's material - the SAME rule, from the SAME
+            // method, that the engine checks the result against. This had its own
+            // 1,0/1,5 factors and counted the body as clamped, so the length it
+            // proposed failed the engine's own engagement check (SB-04).
             double d = selectedBolt?.d ?? 10;
-            double P = selectedBolt?.P_coarse ?? 1.5;
-            var lastPart = clampedParts.LastOrDefault();
-            double lastPartThickness = lastPart?.Thickness ?? 0;
-
-            // Thread engagement factor based on last part material
-            string lastPartMat = lastPart?.MaterialName?.ToLowerInvariant() ?? "steel";
-            double engagementFactor = (lastPartMat.Contains("alumin") ||
-                                       lastPartMat.Contains("cast") ||
-                                       lastPartMat.Contains("gj") ||
-                                       lastPartMat.Contains("al")) ? 1.5 : 1.0;
-
-            double minEngagement = engagementFactor * d;
-
-            if (lastPartThickness >= minEngagement)
-                threadEngagement = 0;
-            else
-                threadEngagement = minEngagement - lastPartThickness;
-
-            threadEngagement += 2 * P; // Safety margin
+            boltLength = BoltCalculationEngine.RequiredTappedLength(lK, d, clampedParts.LastOrDefault()?.MaterialName);
         }
-
-        boltLength = Math.Ceiling((lK + threadEngagement) / 5.0) * 5.0;
     }
 
 
@@ -2516,8 +2589,12 @@ else
             // A hole smaller than the bolt is not a geometry, and it made the
             // surface pressure check LOOK better by enlarging the bearing area.
             double boltNominal = selectedBolt?.d ?? 0;
-            if (boltNominal > 0 && holeDiameter > 0 && holeDiameter < boltNominal)
-                validationMessages.Add($"The clearance hole ({holeDiameter:0.##} mm) is smaller than the bolt ({boltNominal:0.##} mm) — the bolt would not pass through. The gear button beside the field sets the ISO 273 medium clearance.");
+            // Equal is refused too: a hole the bolt's own size leaves no clearance at
+            // all, and ISO 273's finest series is still above d (SB-12).
+            if (boltNominal > 0 && holeDiameter > 0 && holeDiameter <= boltNominal)
+                validationMessages.Add(holeDiameter < boltNominal
+                    ? $"The clearance hole ({holeDiameter:0.##} mm) is smaller than the bolt ({boltNominal:0.##} mm) — the bolt would not pass through. The gear button beside the field sets the ISO 273 medium clearance."
+                    : $"The clearance hole ({holeDiameter:0.##} mm) is the bolt's own diameter, which leaves no clearance. ISO 273's fine series for this size is the smallest usual hole; the gear button beside the field sets the medium one.");
             if (holeDiameter <= 0)
                 validationMessages.Add("Clearance hole diameter must be greater than 0.");
             if (input.InterfaceFriction <= 0)
@@ -2525,10 +2602,47 @@ else
             if (input.NumberOfInterfaces <= 0)
                 validationMessages.Add("There must be at least one friction interface.");
             if (input.ShearForce < 0 || input.BendingMoment < 0 || input.AxialForceMin < 0 || input.AxialForceMax < 0)
-                validationMessages.Add("Loads cannot be negative. Enter magnitudes.");
+                validationMessages.Add("Loads cannot be negative. Enter magnitudes. An axial load that reverses direction (compression in part of the cycle) is outside this module's scope: the clamped-part model assumes the external load only ever pulls the joint apart.");
+            if (input.NumberOfInterfaces < 1 || input.NumberOfInterfaces > 10)
+                validationMessages.Add("The number of slip interfaces q_F must lie between 1 and 10.");
+            if (yieldUtilizationLimit < 50 || yieldUtilizationLimit > 100)
+                validationMessages.Add($"The yield strength utilization must lie between 50 % and 100 % (got {yieldUtilizationLimit:0.#} %).");
+            // A tapped joint reads the last row as the tapped body, which is not
+            // clamped. With one row there is nothing clamped at all (SB-04).
+            if (input.JointType == JointType.TappedHole && clampedParts.Count < 2)
+                validationMessages.Add("A tapped-hole joint needs at least two parts: the clamped part(s) and, last, the tapped body. Add the tapped body as a row.");
+            // The engine used to evaluate a moment with D_A = 0 as "not usable", warn,
+            // and print four green safety factors that did not include it (SB-05).
+            if (input.BendingMoment > 0 && clampedPartsOuterDiameter <= holeDiameter)
+                validationMessages.Add("A bending moment needs the clamped parts' outer diameter D_A (larger than the hole) - the gapping check is made on that interface, and the automatic cone value is not one. Enter D_A, or set the moment to 0.");
+            if (chamferDepth < 0)
+                validationMessages.Add("The chamfer diameter cannot be negative (0 = no chamfer).");
+            else if (chamferDepth > 0)
+            {
+                // The chamfer now takes bearing area away (SB-13), so one at or past the
+                // bearing face's outside leaves the head with nothing to bear on.
+                double bearingOd = input.UseWasherUnderHead && selectedWasher != null
+                    ? selectedWasher.d2
+                    : selectedBolt?.dw ?? 0;
+                if (bearingOd > 0 && chamferDepth >= bearingOd)
+                    validationMessages.Add($"The chamfer diameter ({chamferDepth:0.##} mm) reaches the outside of the bearing face ({bearingOd:0.##} mm), so nothing would be left to bear on.");
+            }
+            // A custom washer is checked when it is applied; a stale one is checked again.
+            if (isCustomWasher && (input.UseWasherUnderHead || input.UseWasherUnderNut))
+                validationMessages.AddRange(ValidateWasher(customWasher));
             if (input.AxialForceMin > input.AxialForceMax)
                 validationMessages.Add($"The minimum axial force ({input.AxialForceMin:0.#} N) cannot exceed the maximum ({input.AxialForceMax:0.#} N).");
             else if (clampedParts.Any(p => p.Thickness <= 0)) validationMessages.Add("Every clamped part needs a thickness greater than 0.");
+            // The shank must end inside the clamped length (SB-12): a 100 mm shank on a
+            // 65 mm bolt through a 30 mm stack used to produce PHI_n = 0,056.
+            if (threadConfig == "Partial")
+            {
+                double lKshank = CalculateClampLength();
+                if (input.ShankLength < 0)
+                    validationMessages.Add("The unthreaded shank length cannot be negative.");
+                else if (lKshank > 0 && input.ShankLength > lKshank)
+                    validationMessages.Add($"The unthreaded shank ({input.ShankLength:0.#} mm) is longer than the clamped length ({lKshank:0.#} mm), so the nut or the tapped thread would sit on plain shank. Shorten it to at most {lKshank:0.#} mm.");
+            }
 
             // A bolt shorter than the stack it clamps is not a short bolt, it is a
             // bolt that is not there. The results used to carry the "too short"
@@ -2615,6 +2729,9 @@ else
             input.AutoCalculateLoadIntroductionFactor = autoLoadFactor;
 
             input.BoltStandard = boltStandard;
+
+            // The field existed and nothing read it - the engine used a literal 0,90 (SB-01).
+            input.YieldUtilization = yieldUtilizationLimit / 100.0;
 
             input.BoltLength = boltLength;
 
@@ -2757,70 +2874,50 @@ else
 
 
 
+    // Back to exactly what a fresh page load shows. It used to leave the bolt
+    // standard, length, hole, chamfer and a custom washer from the previous
+    // calculation in place (SB-14), and it built the part rows unscaled (see NewPart).
     private void ClearForm()
-
     {
-
         input = new SingleBoltInput();
-
         validationMessages.Clear();
-
+        washerErrors.Clear();
         clampedParts.Clear();
 
+        boltStandard = "ISO4014";
         threadConfig = "Full";
-
         selectedBoltingType = "SV1";
-
         frictionThread = 0.12;
-
         frictionHead = 0.12;
-
         roughnessThread = 16;
-
         roughnessHead = 16;
-
         roughnessParts = 16;
-
+        chamferDepth = 0;
         clampedPartsOuterDiameter = 0;
-
         yieldUtilizationLimit = 90.0;
-
         autoLoadFactor = true;
 
+        isCustomWasher = false;
+        customWasher = new WasherDimension();
+        showWasherCustomize = false;
+
         input.BoltSize = "M10";
-
         input.StrengthClass = "8.8";
-
         input.TighteningMethod = "Torque wrench";
-
         input.LoadIntroductionFactor = 0.0;
-
         input.InterfaceFriction = 0.12;
-
+        input.NumberOfInterfaces = 1;
         input.LoadApplicationFactorValue = 1.0;
-
         input.BoltingType = BoltingType.SV1_ThroughBolt_LoadAtHead;
 
-
-
-
-
-        var mat = materials.FirstOrDefault(m => m.Name == "S235JR") ?? materials.FirstOrDefault();
-
-        if (mat != null)
-
-        {
-
-            clampedParts.Add(new ClampedPartUI { Thickness = 15, MaterialName = mat.Name, ElasticModulus = mat.ElasticModulus, ThermalExpansion = mat.ThermalExpansion });
-
-            clampedParts.Add(new ClampedPartUI { Thickness = 15, MaterialName = mat.Name, ElasticModulus = mat.ElasticModulus, ThermalExpansion = mat.ThermalExpansion });
-
-        }
+        clampedParts.Add(NewPart(15));
+        clampedParts.Add(NewPart(15));
 
         RefreshSelections();
+        holeDiameter = GetHoleClearance(input.BoltSize, "medium");
+        AutoSizeBoltLength();
 
         showResults = false;
-
     }
 
 
@@ -2855,11 +2952,14 @@ else
 
     {
 
-        // Initialize custom washer with current values
+        // Start from the standard washer - unless a custom one is already in force,
+        // in which case reopening the dialog shows it rather than discarding it.
+
+        washerErrors.Clear();
 
         var stdWasher = BoltService.GetWasherBySize(input.BoltSize);
 
-        if (stdWasher != null)
+        if (stdWasher != null && !isCustomWasher)
 
         {
 
@@ -2895,9 +2995,26 @@ else
 
 
 
+    // d2 > d1 >= d and h > 0. None of it was checked: d1 30 / d2 20 / h -2 went
+    // straight into the compliance and the torque (SB-12).
+    private List<string> ValidateWasher(WasherDimension w)
+    {
+        var errs = new List<string>();
+        double d = selectedBolt?.d ?? 0;
+        if (w.h <= 0) errs.Add("The washer thickness h must be greater than 0.");
+        if (w.d1 <= 0) errs.Add("The washer inner diameter d1 must be greater than 0.");
+        else if (d > 0 && w.d1 < d) errs.Add($"The washer inner diameter d1 ({w.d1:0.##} mm) is smaller than the bolt ({d:0.##} mm), so the washer would not go over it.");
+        if (w.d2 <= w.d1) errs.Add($"The washer outer diameter d2 ({w.d2:0.##} mm) must be larger than its inner diameter d1 ({w.d1:0.##} mm).");
+        return errs;
+    }
+
     private void ApplyCustomWasher()
 
     {
+
+        washerErrors = ValidateWasher(customWasher);
+
+        if (washerErrors.Count > 0) return;
 
         isCustomWasher = true;
 
@@ -2916,6 +3033,8 @@ else
     {
 
         isCustomWasher = false;
+
+        washerErrors.Clear();
 
         selectedWasher = BoltService.GetWasherBySize(input.BoltSize);
 
@@ -3016,19 +3135,26 @@ else
 
 
 
+    // Any power of ten, written out. The old version stopped at 10^9 and printed
+    // everything from 10^10 up as "infinite" - including a DESIGN life of 10^12
+    // cycles the user had typed in (SB-11).
     private string FormatCycles(double cycles)
 
     {
 
-        if (cycles >= 1e10) return "∞ (Infinite)";
+        if (double.IsPositiveInfinity(cycles)) return "∞";
 
-        if (cycles >= 1e9) return $"{cycles / 1e9:F1} × 10⁹";
+        if (cycles < 1e3) return cycles.ToString("F0");
 
-        if (cycles >= 1e6) return $"{cycles / 1e6:F1} × 10⁶";
+        int exp = (int)Math.Floor(Math.Log10(cycles));
 
-        if (cycles >= 1e3) return $"{cycles / 1e3:F1} × 10³";
+        exp -= exp % 3;
 
-        return cycles.ToString("F0");
+        const string sup = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+
+        string power = string.Concat(exp.ToString().Select(c => sup[c - '0']));
+
+        return $"{cycles / Math.Pow(10, exp):F1} × 10{power}";
 
     }
 

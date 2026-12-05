@@ -397,6 +397,19 @@ namespace MechanicalCalculatorWeb.Services
         }
 
         /// <summary>
+        /// Bolt dimensions for a standard AND a size. The single-bolt engine used
+        /// GetBoltBySize, which only searches the hexagon-head table, so a DIN 912
+        /// socket head cap screw was calculated with the hex head's k and dw while the
+        /// form showed the socket head's (Dec 2026 report, SB-03). The page and the
+        /// engine both resolve through this now.
+        /// </summary>
+        public static BoltDimension? GetBolt(string? standard, string size)
+        {
+            var table = standard is "DIN912" or "ISO4762" ? SocketHeadBolts : MetricBolts;
+            return table.FirstOrDefault(b => b.Size.Equals(size, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
         /// Get strength class by name
         /// </summary>
         public static BoltStrengthClass? GetStrengthClass(string className)
