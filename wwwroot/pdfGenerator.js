@@ -69,6 +69,10 @@ function cleanText(raw) {
         .replace(/ρ/g, 'rho')
         .replace(/ω/g, 'omega')
         .replace(/ν/g, 'nu')
+        .replace(/ζ/g, 'zeta')
+        .replace(/\u2032/g, "'")    // PRIME, as in K' and c'
+        .replace(/\u200A/g, ' ')    // hair space
+        .replace(/\u0304/g, '')     // combining macron: the chordal s-bar reads as s
         .replace(/κ/g, 'kappa')
         .replace(/Σ/g, 'Sigma')
         .replace(/Δ/g, 'Delta')
@@ -238,6 +242,33 @@ window.generatePdf = async function (elementId, fileName) {
 
         addHeader();
 
+        // ---- Which calculation this is ----
+        // The header says "Calculation Report" on every module, so a saved PDF did not say
+        // what it was a report OF - a gear report and an internal gear report were told
+        // apart by their file names only (Nov 2026 gear report, D-09). The page's own
+        // heading and its one-line standard reference go at the top of page 1.
+        (function moduleTitle() {
+            var h1  = document.querySelector('.page-header h1');
+            var sub = document.querySelector('.page-header p');
+            var title = h1 ? cleanText(h1.textContent.replace(/\s+/g, ' ')) : '';
+            if (!title) return;
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(14);
+            doc.setTextColor(44, 62, 80);
+            doc.text(title, margin, curY + 2);
+            curY += 8;
+            var subTxt = sub ? cleanText(sub.textContent.replace(/\s+/g, ' ')) : '';
+            if (subTxt) {
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(9);
+                doc.setTextColor(110, 110, 110);
+                var lines = doc.splitTextToSize(subTxt, cW);
+                doc.text(lines, margin, curY);
+                curY += lines.length * 4.2;
+            }
+            curY += 4;
+        })();
+
         // ---- Result content, in document order ----
         //
         // Everything a result card can hold, dispatched by element type, in the DOM's
@@ -249,13 +280,18 @@ window.generatePdf = async function (elementId, fileName) {
         // list, and the compression spring's note that its static check is NOT
         // EN 13906-1's own method. A report that keeps the numbers and loses the
         // sentence qualifying them is worse than one that keeps neither.
-        const BLOCK_SELECTOR = 'table, .alert, img[src^="data:image"], p, ul, ol, h3, h4';
+        //
+        // .note-box is gear-pair's explanatory note, a <div> holding bare text - the Scope
+        // statement, the working-force note, the shaft and contact pattern assumptions. It
+        // matched none of these selectors, so all seventeen of them were on the page and
+        // not in the report (Nov 2026 gear report, D-09). It is drawn like a paragraph.
+        const BLOCK_SELECTOR = 'table, .alert, .note-box, img[src^="data:image"], p, ul, ol, h3, h4';
 
         function cardBlocks(card) {
             return Array.from(card.querySelectorAll(BLOCK_SELECTOR)).filter(function (el) {
                 // Skip anything inside a block already drawn as a whole: a <p> in an
                 // alert, a <p> in a table cell. <li> is never selected - its list draws it.
-                var owner = el.parentElement && el.parentElement.closest('table, .alert');
+                var owner = el.parentElement && el.parentElement.closest('table, .alert, .note-box');
                 return !owner;
             });
         }

@@ -7,7 +7,9 @@
     default gear: mn 1,5, alpha_n 20, beta 0, a 45, z 20/40, b 15/15, x 0,
     ISO 1328 class 6, 18CrNiMo7-6 case-hardened both, Mobilgear 600 XP 220,
     dip lubrication, P 3,5 kW, n1 2500 rpm, KA 1,0, 10 000 h, limited pitting
-    permissible. Re-run if the engine changes.
+    permissible. Re-run if the engine changes. Last re-read 5 Dec 2026, after
+    the Nov 2026 gear report found K_Halpha, sigma_F, sigma_H and the scuffing
+    figures here still from an older engine (245 K / S_B 8,64 against 301 K / 10,24).
 -->
 <section class="module-content">
 
@@ -94,24 +96,24 @@ sigma_H  = Z_B sigma_H0 sqrt(K_A K_V K_Hbeta K_Halpha)
 <pre>d          30,000 / 60,000 mm      eps_a  1,635    v  3,93 m/s
 F_t            891 N (reference circle)    F_r   324 N
 
-K_A 1,000   K_V 1,075   K_Hbeta 2,096   K_Halpha 1,035
+K_A 1,000   K_V 1,075   K_Hbeta 2,096   K_Halpha 1,033
 
 Root      sigma_F0  126,0 / 118,3 MPa
-          sigma_F   250,3 / 235,0     sigma_FP  746,2 / 759,9
-          S_F       2,98 / 3,23      OK
+          sigma_F   250,0 / 234,6     sigma_FP  746,2 / 759,9
+          S_F       2,99 / 3,24      OK
 
 Flank     sigma_H0  724,6 MPa
-          sigma_H  1106,4            sigma_HP 1308,5 / 1336,6
+          sigma_H  1105,6            sigma_HP 1308,5 / 1336,6
           S_H       1,11 / 1,21      OK
 
-Scuffing  margin 245 K   S_B 8,64     OK
+Scuffing  margin 301 K   S_B 10,24    OK
 Micropitting             S_lambda 1,09   marginal</pre>
             <p>Follow K<sub>H&beta;</sub> = 2,096. That single factor more than doubles the load
             used for rating, and it comes from shaft deflection and manufacturing lead deviation
             &mdash; not from the gear teeth at all. <strong>The root stress roughly doubles from
             126 to 250 MPa entirely through the K factors</strong>, and the flank stress rises by
             about half because it only carries their square root.</p>
-            <p>The result is a pair that is comfortable on bending (2,98) and marginal on pitting
+            <p>The result is a pair that is comfortable on bending (2,99) and marginal on pitting
             (1,11) &mdash; the normal picture for a hardened gear, where the case supports high
             bending but the flank is limited by contact fatigue. Micropitting at 1,09 is the
             weakest link, and it responds to smoother flanks and higher viscosity, not to a

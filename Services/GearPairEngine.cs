@@ -749,7 +749,70 @@ public class GearPairEngine
         CalculateToothFlankStrength();
         CalculateSafetyFactors();
         CalculateScuffing();            // needs the load factors and the geometry
+        CheckValidatedRange();          // needs everything above
     }
+
+    // ============ VALIDATED RANGE ============
+
+    /// <summary>
+    /// The conditions this calculation ran outside of the range ISO 6336 is validated for,
+    /// one short phrase each, empty when there are none. These are not failures: the numbers
+    /// are calculated by the standard's own method. But the standard asks for a result outside
+    /// its range to be confirmed by experience or by Method A, so the verdict may not claim the
+    /// pair simply "meets ISO 6336". Each of these used to be a warning inside its own card -
+    /// Eq. (82)'s Σx and Eq. (36)'s q_s - or nothing at all (a 40° helix), while the verdict
+    /// at the bottom went green: the default internal pair, at Σx = −0,59, read "OK".
+    ///
+    /// The ranges are those ISO 6336-1:2019 states in its scope (working normal pressure angle
+    /// 15° to 25°, reference helix angle up to 30°, transverse contact ratio 1,0 to 2,5) and the
+    /// validity notes of the individual equations. The equations this module implements carry
+    /// them unchanged.
+    /// </summary>
+    public List<string> OutsideValidatedRange { get; } = new();
+
+    private void CheckValidatedRange()
+    {
+        OutsideValidatedRange.Clear();
+
+        if (Math.Abs(HelixAngle) > 30.0 + 1e-9)
+            OutsideValidatedRange.Add($"helix angle β = {Math.Abs(HelixAngle):0.#}° (validated up to 30°)");
+
+        if (WorkingNormalPressureAngle < 15.0 - 1e-9 || WorkingNormalPressureAngle > 25.0 + 1e-9)
+            OutsideValidatedRange.Add($"working normal pressure angle α_wn = {WorkingNormalPressureAngle:F1}° (validated 15° to 25°)");
+
+        if (TransverseContactRatio > 2.5 + 1e-9)
+            OutsideValidatedRange.Add($"transverse contact ratio ε_α = {TransverseContactRatio:F3} (validated 1.0 to 2.5)");
+
+        // Eq. (81)/(82): c' - and through it c_γ, which feeds K_V, K_Hβ and K_Hα - is fitted
+        // for −0,5 ≤ x1 + x2 ≤ 2,0. Checked whether or not K_V itself was entered directly.
+        if (SumProfileShift < -0.5 - 1e-9 || SumProfileShift > 2.0 + 1e-9)
+            OutsideValidatedRange.Add($"sum of profile shifts Σx = {SumProfileShift:F3} (Eq. (82) is valid from −0.5 to 2.0, and c′ feeds K_V, K_Hβ and K_Hα)");
+
+        // Eq. (36): Y_S is fitted for 1 ≤ q_s < 8. Only meaningful where the form evaluated.
+        string gear2 = InternalGear ? "the internal gear" : "the wheel";
+        if (ToothFormValid1 && (NotchParameter1 < 1.0 || NotchParameter1 >= 8.0))
+            OutsideValidatedRange.Add($"notch parameter q_s = {NotchParameter1:F2} on the pinion (Eq. (36) is valid for 1 ≤ q_s < 8)");
+        if (ToothFormValid2 && (NotchParameter2 < 1.0 || NotchParameter2 >= 8.0))
+            OutsideValidatedRange.Add($"notch parameter q_s = {NotchParameter2:F2} on {gear2} (Eq. (36) is valid for 1 ≤ q_s < 8)");
+
+        // Method B's K_V is not reliable near resonance; the standard itself says to use
+        // Method A there. Only when K_V was calculated - an entered K_V is the user's own.
+        if (!UseDirectDynamicFactor && DynamicResult is { Valid: true } dyn)
+        {
+            if (dyn.Range == Iso6336DynamicFactor.SpeedRange.MainResonance)
+                OutsideValidatedRange.Add("K_V in the main resonance range (Method B can be 40 % out there; ISO 6336-1 asks for Method A)");
+            else if (dyn.Range == Iso6336DynamicFactor.SpeedRange.Intermediate)
+                OutsideValidatedRange.Add("K_V in the intermediate speed range (ISO 6336-1 asks for Method A)");
+        }
+    }
+
+    /// <summary>
+    /// α_wn, from tan α_wn = tan α_wt · cos β_b. The quantity ISO 6336-1's scope is stated in;
+    /// equal to α_wt on a spur pair.
+    /// </summary>
+    public double WorkingNormalPressureAngle =>
+        Math.Atan(Math.Tan(WorkingPressureAngle * Math.PI / 180.0) * Math.Cos(BaseHelixAngle * Math.PI / 180.0))
+        * 180.0 / Math.PI;
 
     // ============ CALCULATION STEPS ============
 

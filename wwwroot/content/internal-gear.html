@@ -5,13 +5,18 @@
 
     Every number in the worked example was read off the real page (Chromium, the
     published build) with the default internal pair: mn 1,5, alpha_n 20, beta 0,
-    a 27,8, z 24/60, b 15/15, x1 +0,1 (x2 -0,6877 derived), ISO 53 profile A
+    a 27,6, z 24/60, b 15/15, x1 +0,2 (x2 -0,6312 derived), ISO 53 profile A
     (h*aP 1, h*fP 1,25, rho*fP 0,38), D_o 110, ISO 1328 class 6, 18CrNiMo7-6
     case-hardened both, Mobilgear 600 XP 220, dip lubrication, P 3,5 kW,
     n1 2500 rpm, KA 1,0, 10 000 h, pitting NOT permissible. The two
     "root interference" figures (a 27 / x1 0 and a 27,5 / x1 0) were read off the
     same page with only those inputs changed. The z2 - z1 = 9 threshold is pinned
     by Tests/InternalGearTests.cs. Re-run if the engine changes.
+
+    The default moved from a 27,8 / x1 +0,1 in Dec 2026: at Sigma x = -0,588 it
+    sat outside the -0,5 floor of ISO 6336-1 Eq. (82), and the page opened on an
+    "OK" verdict directly under that warning (Nov 2026 gear report, D-03).
+    Tests/GearValidityTests.cs pins the new pair inside every limit.
 -->
 <section class="module-content">
 
@@ -95,42 +100,49 @@ G_s = z_1(inv alpha_a1 + delta_1) + (z_2 - z_1) inv alpha_wt
         <summary>Worked example</summary>
         <div class="mc-body">
             <p>The calculator's default pair: m<sub>n</sub> 1,5, 20&deg; pressure angle, spur,
-            z = 24/60 on 27,8 mm centres (the reference is 27), 15 mm face width,
-            x<sub>1</sub> = +0,1 (so x<sub>2</sub> = &minus;0,688), ISO 53 profile A, rim outside
+            z = 24/60 on 27,6 mm centres (the reference is 27), 15 mm face width,
+            x<sub>1</sub> = +0,2 (so x<sub>2</sub> = &minus;0,631), ISO 53 profile A, rim outside
             diameter 110 mm, ISO 1328 class 6, 18CrNiMo7-6 case-hardened both, dip lubrication in
             Mobilgear 600 XP 220, transmitting 3,5 kW at 2500 rpm with K<sub>A</sub> = 1,0 for
             10 000 hours.</p>
-<pre>d          36,000 / 90,000 mm      d_a  39,300 / 89,063 mm
-eps_a  1,672       v  4,71 m/s     F_t  743 N
+<pre>d          36,000 / 90,000 mm      d_a  39,600 / 88,894 mm
+eps_a  1,686       v  4,71 m/s     F_t  743 N     Sum x  -0,431
 
-Checks    d_Nf1 34,226 &gt; d_Ff1 34,116 mm    G_s  1,2175    OK
+Checks    d_Nf1 34,298 &gt; d_Ff1 34,241 mm    G_s  1,0879    OK
 
-K_A 1,000   K_V 1,146   K_Hbeta 2,304   K_Halpha 1,094
+K_A 1,000   K_V 1,149   K_Hbeta 2,336   K_Halpha 1,106
 
-Root      Y_F   1,429 / 0,872     Y_S  1,926 / 3,603   q_s2 6,90
-          sigma_F   219,1 / 250,0   S_F  3,41 / 3,16    OK
+Root      Y_F   1,294 / 0,880     Y_S  2,047 / 3,495   q_s2 6,48
+          sigma_F   216,0 / 250,9   S_F  3,47 / 3,14    OK
 
-Flank     sigma_H0  341,6 MPa       sigma_H  580,4
-          S_H       1,90 / 2,41     OK
+Flank     sigma_H0  348,3 MPa       sigma_H  599,9
+          S_H       1,96 / 2,33     OK
 
-Scuffing  margin 268 K              OK
-Micropitting             S_lambda 2,28   OK</pre>
-            <p>Look at the flank. The nominal contact stress of 341,6 MPa carries
+Scuffing  margin 326 K              OK
+Micropitting             S_lambda 2,44   OK</pre>
+            <p>Look at the flank. The nominal contact stress of 348,3 MPa carries
             &radic;((u&minus;1)/u) where an external pair carries &radic;((u+1)/u) &mdash; at
             u = 2,5 that alone is a factor of 0,65 &mdash; and the longer path of contact lowers
             Z<sub>&#949;</sub> as well. The concave annulus is doing exactly what it is there
             for.</p>
             <p>The root tells the opposite story for the annulus. Its form factor is low
-            (0,872: the tooth widens towards the root), but its fillet is tight, so the stress
-            correction factor is high (3,603) and the annulus, not the pinion, sets the minimum
-            root safety at 3,16.</p>
+            (0,880: the tooth widens towards the root), but its fillet is tight, so the stress
+            correction factor is high (3,495) and the annulus, not the pinion, sets the minimum
+            root safety at 3,14.</p>
             <p>Now the reason for the shifts. Unshifted, at the reference centre distance of
             27 mm, the annulus tip engages the pinion at d<sub>Nf1</sub> = 33,885 mm &mdash;
             below the pinion's root form circle of 34,014 mm, i.e. on its fillet, not its
             involute. Opening the centre distance to 27,5 mm (x<sub>2</sub> = &minus;0,355) still
-            leaves it 20 &micro;m short. Only around x<sub>2</sub> = &minus;0,69 does the checks
-            card go green, and every one of those designs is rated anyway &mdash; a safety factor
-            says nothing about whether the gears can run.</p>
+            leaves it 20 &micro;m short, and every one of those designs is rated anyway &mdash; a
+            safety factor says nothing about whether the gears can run.</p>
+            <p>Opening the centre distance further is not free either. On an internal pair a
+            larger centre distance makes the sum of the profile shifts <em>more negative</em>,
+            and the tooth stiffness behind K<sub>V</sub>, K<sub>H&beta;</sub> and
+            K<sub>H&alpha;</sub> (ISO 6336-1 Eq. 82) is only valid down to &minus;0,5. For these
+            teeth that leaves a window of roughly 27,45 to 27,65 mm; the default sits inside it
+            with 57 &micro;m of clearance at the pinion fillet and the sum at &minus;0,431. Push
+            it to 27,8 mm and the checks stay green, but the verdict says the result is outside
+            the range the standard is validated for.</p>
         </div>
     </details>
 

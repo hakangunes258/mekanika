@@ -1334,7 +1334,7 @@ else
                 what every load factor and stress above uses. The mesh, however, acts on the
                 <strong>working pitch circle</strong> at the working pressure angle &#945;<sub>wt</sub>, and
                 on a profile-shifted pair the two differ: the working radial force here is
-                @(engine.RadialForce > 0 ? (engine.WorkingRadialForce / engine.RadialForce * 100 - 100).ToString("+0.0;-0.0") : "0")&nbsp;%
+                @WorkingForceDifference()&nbsp;%
                 against the reference value. Take the working set to the shaft and bearing calculation.
             </div>
         </div>
@@ -2002,8 +2002,11 @@ else
                 <tbody>
                     <tr><td>Load Cycles (Pinion)</td><td>N<sub>L1</sub></td><td>@(engine.LoadCycles1.ToString("F2")) &#215; 10&#8310;</td><td>-</td></tr>
                     <tr><td>Load Cycles (@(Internal ? "Internal Gear" : "Wheel"))</td><td>N<sub>L2</sub></td><td>@(engine.LoadCycles2.ToString("F2")) &#215; 10&#8310;</td><td>-</td></tr>
-                    <tr class="highlight"><td>Minimum Root Safety</td><td>S<sub>F,min</sub></td><td>@engine.MinRootSafety.ToString("F2")</td><td>-</td></tr>
-                    <tr class="highlight"><td>Minimum Flank Safety</td><td>S<sub>H,min</sub></td><td>@engine.MinFlankSafety.ToString("F2")</td><td>-</td></tr>
+                    @* Gated like the safety table above it. With the mesh invalid the rows there
+                       read "geometry invalid" while these two kept printing S_F,min 0,00 and
+                       S_H,min 1,20 - numbers from a mesh that cannot happen (gear report D-14). *@
+                    <tr class="highlight"><td>Minimum Root Safety</td><td>S<sub>F,min</sub></td><td>@(!GeometryWorkable ? "— geometry invalid" : !engine.ToothFormValid1 || !engine.ToothFormValid2 ? "not evaluable" : engine.MinRootSafety.ToString("F2"))</td><td>-</td></tr>
+                    <tr class="highlight"><td>Minimum Flank Safety</td><td>S<sub>H,min</sub></td><td>@(!GeometryWorkable ? "— geometry invalid" : engine.MinFlankSafety.ToString("F2"))</td><td>-</td></tr>
                 </tbody>
             </table>
 
@@ -2022,7 +2025,12 @@ else
                 <div class="alert alert-danger" style="margin-top: 16px;">
                     <ModuleIcon Type="warning" Size="small" Style="default" CustomStyle="margin-right: 8px;" />
                     <div>
-                        <strong>FAIL — the geometry is not workable:</strong>
+                        @* "Not workable" followed by "the contact geometry itself is sound" read as
+                           a contradiction when the only failing check was the rim thickness limit,
+                           which describes the standard's root model, not the mesh. *@
+                        <strong>@(GeometryFailuresAffectTheMesh()
+                            ? "FAIL — the geometry is not workable:"
+                            : "FAIL — outside the validity of the ISO 6336-3 root model:")</strong>
                         @string.Join("; ", GeometryFailureHeadings()).
                         @if (GeometryFailuresAffectTheMesh())
                         {
@@ -2089,19 +2097,23 @@ else
             }
             else if (engine.MinRootSafety < GearPairEngine.MinSafetyFactorRoot || engine.MinFlankSafety < GearPairEngine.MinSafetyFactorFlank)
             {
-                <div class="alert alert-warning" style="margin-top: 16px;"><ModuleIcon Type="warning" Size="small" Style="default" CustomStyle="margin-right: 8px;" /> <strong>Note:</strong> Safety factors are marginal. Consider increasing module or face width.</div>
+                <div class="alert alert-warning" style="margin-top: 16px;"><ModuleIcon Type="warning" Size="small" Style="default" CustomStyle="margin-right: 8px;" /> <strong>Note:</strong> Safety factors are marginal. Consider increasing module or face width.@ValiditySentence()</div>
             }
             else if (engine.TransverseContactRatio < 1.2)
             {
-                <div class="alert alert-warning" style="margin-top: 16px;"><ModuleIcon Type="warning" Size="small" Style="default" CustomStyle="margin-right: 8px;" /> <strong>Note:</strong> Contact ratio is below 1.2. Smooth operation may be affected.</div>
+                <div class="alert alert-warning" style="margin-top: 16px;"><ModuleIcon Type="warning" Size="small" Style="default" CustomStyle="margin-right: 8px;" /> <strong>Note:</strong> Contact ratio is below 1.2. Smooth operation may be affected.@ValiditySentence()</div>
             }
-            else if (OtherCriteriaFalling() is { Count: > 0 } falling)
+            else if (OtherCriteriaFalling() is var falling && (falling.Count > 0 || engine.OutsideValidatedRange.Count > 0))
             {
                 @* The band used to go green on the tooth root and flank alone, which meant it
                    could sit directly under a red micropitting row and contradict it. Scuffing
                    and micropitting are different standards, so they do not turn the band red -
-                   but they do stop it claiming everything passed. *@
-                <div class="alert alert-warning" style="margin-top: 16px;"><ModuleIcon Type="warning" Size="small" Style="default" CustomStyle="margin-right: 8px;" /> <strong>Note:</strong> The tooth root and flank safety factors meet ISO 6336, but @string.Join("; ", falling). Read those sections before accepting the design.</div>
+                   but they do stop it claiming everything passed. The same goes for a result
+                   calculated outside the standard's validated range (Nov 2026 gear report,
+                   D-03/D-11): the default internal pair, at Σx = −0,59, read "meet ISO 6336". *@
+                <div class="alert alert-warning" style="margin-top: 16px;"><ModuleIcon Type="warning" Size="small" Style="default" CustomStyle="margin-right: 8px;" /> <strong>Note:</strong> @("The tooth root and flank safety factors meet the required minima"
+                    + (falling.Count > 0 ? ", but " + string.Join("; ", falling) : "") + "."
+                    + ValiditySentence()) Read those sections before accepting the design.</div>
             }
             else
             {
@@ -2694,6 +2706,31 @@ else
     /// that Clause 10.5 asks for rather than on the temperature quotient, and micropitting.
     /// Empty when they pass or were not evaluated.
     /// </summary>
+    /// <summary>
+    /// The verdict's sentence on a calculation outside ISO 6336's validated range, with a
+    /// leading space, or empty. Appended to every band below the safety-factor failures, so
+    /// a marginal or low-contact-ratio band cannot hide it either.
+    /// </summary>
+    private string ValiditySentence() => engine.OutsideValidatedRange.Count == 0 ? "" :
+        " This calculation is outside the range ISO 6336 is validated for: "
+        + string.Join("; ", engine.OutsideValidatedRange)
+        + ". The standard asks for such a result to be confirmed by experience or by Method A, "
+        + "so read the safety factors as an estimate rather than as compliance.";
+
+    /// <summary>
+    /// The working radial force against the reference one, in percent, signed. On an unshifted
+    /// pair the two are equal but the ratio lands a rounding error below 100, and the custom
+    /// format "+0.0;-0.0" then prints "-+0.0": .NET takes the negative section for the sign
+    /// and, because the value rounds to zero, the positive section for the digits (gear
+    /// report D-13). Rounding first gives a clean "0.0".
+    /// </summary>
+    private string WorkingForceDifference()
+    {
+        if (engine.RadialForce <= 0) return "0.0";
+        double pct = Math.Round(engine.WorkingRadialForce / engine.RadialForce * 100 - 100, 1);
+        return pct == 0 ? "0.0" : pct.ToString("+0.0;-0.0");
+    }
+
     private List<string> OtherCriteriaFalling()
     {
         var falling = new List<string>();
@@ -3900,15 +3937,25 @@ else
     }
 
     /// <summary>
-    /// Defaults for /internal-gear: a 24-tooth pinion in a 60-tooth annulus, a = 27.8 against a
-    /// reference of 27, x1 = +0.1, so x2 ≈ −0.69, ISO 53 profile A (ρ*_fP = 0.38). None of it is
-    /// decoration. With unshifted full-depth teeth an annulus tip lands on the pinion's FILLET
-    /// (below its root form circle) - the textbook reason annulus tips are enlarged - so x2 has
-    /// to go clearly negative. But in the rack-generated model ISO 6336-3 rates the annulus root
-    /// with, a negative x2 also shrinks the annulus fillet radius, and with profile B
-    /// (ρ*_fP = 0.30) every pair clear of interference had q_s near or past the 8 that Eq. (36)
-    /// is valid to. This pair is clear of every interference check, with q_s2 ≈ 6.9.
-    /// The form should open on a gear that works, and inside the standard's validity range.
+    /// Defaults for /internal-gear: a 24-tooth pinion in a 60-tooth annulus, a = 27.6 against a
+    /// reference of 27, x1 = +0.2, so x2 ≈ −0.63, ISO 53 profile A (ρ*_fP = 0.38). None of it is
+    /// decoration, and THREE constraints pull against each other:
+    ///
+    ///  - With unshifted full-depth teeth an annulus tip lands on the pinion's FILLET (below its
+    ///    root form circle) - the textbook reason annulus tips are enlarged - so the pair needs a
+    ///    centre distance above a_d. The margin d_Nf1 − d_Ff1 grows with a.
+    ///  - But on an internal pair a larger a gives a MORE NEGATIVE Σx, and ISO 6336-1 Eq. (82) -
+    ///    the tooth stiffness behind c_γ, so K_V, K_Hβ and K_Hα - is valid only down to −0.5.
+    ///    The old default, a = 27.8 / x1 = 0.1, sat at Σx = −0.59 and opened on an "OK" verdict
+    ///    directly under its own Eq. (82) warning (Nov 2026 gear report, D-03).
+    ///  - In the rack-generated model ISO 6336-3 rates the annulus root with, a negative x2 also
+    ///    shrinks the annulus fillet, and Eq. (36) is valid only for q_s below 8; with profile B
+    ///    (ρ*_fP = 0.30) every clean pair had q_s near or past it.
+    ///
+    /// A sweep of a (0.05 mm) and x1 (0.1) found the clean window to be narrow: Σx ≥ −0.5 needs
+    /// a ≤ ~27.66, and the fillet clearance needs a ≥ ~27.45. This pair sits inside all three with
+    /// some room on each - d_Nf1 − d_Ff1 = 0.057 mm, Σx = −0.431, q_s2 = 6.48 - and the page
+    /// opens on a gear that works, inside the standard's validated range.
     /// </summary>
     private void ResetInternalEngine()
     {
@@ -3922,12 +3969,12 @@ else
             NormalModule = 1.5,
             PressureAngle = 20.0,
             HelixAngle = 0.0,
-            CenterDistance = 27.8,
+            CenterDistance = 27.6,
             NumberOfTeeth1 = 24,
             NumberOfTeeth2 = 60,
             FaceWidth1 = 15,
             FaceWidth2 = 15,
-            ProfileShiftCoeff1 = 0.1,
+            ProfileShiftCoeff1 = 0.2,
             RingOuterDiameter = 110,
             AddendumCoeff = 1.0,
             DedendumCoeff = 1.25,
@@ -4433,6 +4480,12 @@ else
         .Set("rho", engine.OilDensity)
         .Set("fzg", engine.FzgLoadStage)
         .Set("ep", engine.AntiScuffAdditives)
+        // micropitting, ISO/TR 15144-1. ApplyShareState read both keys from the day they
+        // were added, but nothing ever wrote them: a link carrying load stage 5 and a direct
+        // lambda_GFP of 0,05 reproduced as stage 10 and 0 on the recipient's side, and
+        // S_lambda 3,15 came back 1,09. ShareStateTests now pins writes against reads.
+        .Set("mps", engine.MicropittingLoadStage)
+        .Set("lgfp", engine.PermissibleFilmThickness)
         .Set("drv", engine.PinionDrives)
         .Set("wk1", engine.SpanTeeth1)
         .Set("wk2", engine.SpanTeeth2)

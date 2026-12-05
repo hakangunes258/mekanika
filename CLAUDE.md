@@ -2348,15 +2348,23 @@ distance than a_d gives a **negative** Σx.
 - **The internal X_G** of ISO/TR 13989-1 (Eq. A.6 with u negative; Eq. A.7 was not to hand)
   agrees with the general Eq. (5) to the same ~2,5 % it does on an external pair.
 
-**The default pair (z 24/60, a 27.8, x1 +0.1 → x2 ≈ −0.69, ISO 53 profile A) is chosen, not
-decorative.** Two constraints pull against each other on every internal pair here:
+**The default pair (z 24/60, a 27.6, x1 +0.2 → x2 ≈ −0.63, ISO 53 profile A) is chosen, not
+decorative.** THREE constraints pull against each other on every internal pair here:
 
 - with near-zero x2 the annulus tip lands on the pinion fillet (d_Nf1 < d_Ff1) — unshifted at
-  a_d the default teeth miss by 0.13 mm — so x2 has to go clearly negative;
+  a_d the default teeth miss by 0.13 mm — so the centre distance has to open up;
+- but a larger centre distance on an internal pair makes Σx MORE NEGATIVE, and ISO 6336-1
+  Eq. (82) — c′, so c_γ, K_V, K_Hβ and K_Hα — is valid only down to Σx = −0.5;
 - in the rack-generated model ISO 6336-3 rates the annulus root with, a negative x2 shrinks the
   annulus fillet radius (signed Eq. 17), and with profile B (ρ* 0.30) every clean pair found had
   q_s near or past the 8 that Eq. (36) is valid to. `Negative_annulus_shift_shrinks_the_rack_model_fillet`
   pins this.
+
+**The previous default, a 27.8 / x1 +0.1, broke the second one** (Σx = −0.588) and opened on a
+green "meets ISO 6336" verdict directly under its own Eq. (82) warning — the Nov 2026 gear
+report's D-03. A sweep of a (0.05 mm steps) and x1 (0.1) found the clean window narrow, roughly
+a = 27.45 to 27.65 for these teeth; the new pair has d_Nf1 − d_Ff1 = 0.057 mm, Σx = −0.431 and
+q_s2 = 6.48, and `GearValidityTests` pins it inside every limit.
 
 The real-world remedy is an enlarged annulus tip diameter rather than a profile shift, which
 leaves the annulus root alone. **The module cannot express that yet** — d_a2 always follows
@@ -3102,6 +3110,60 @@ rule in `modern-icons.css` gives `.results-table` `display: block; overflow-x: a
 no `tabindex`, so on a phone every calculator's result tables are scrollable regions a
 keyboard cannot reach. Its suggested PDF text assertions are not in place either.
 
+### **The gear re-test (30 Nov – 5 Dec 2026) — validity reaches the verdict**
+
+Fourth external report, the two gear routes on the `5123e7c` build. Its engineering numbers all
+reproduce (the gear engine had not changed since), and of its fourteen findings five had already
+been closed by `ee3679d` (D-02 refused Calculate, D-05 names, D-07 drawer, D-08 alert wrapping,
+the unit half of D-06). **D-04 did not reproduce even on its own build**: every gear table was
+already `display: block; overflow-x: auto` at 760 px; the `overflow-x: visible` it measured was
+the table's *parent*. What held, and was fixed:
+
+- **D-01 — a share key that is read but never written.** `ApplyShareState` restored `mps`
+  (micropitting load stage) and `lgfp` (direct λ_GFP) and `BuildShareState` had never written
+  them, so a link with stage 5 / λ_GFP 0,05 (S_λ 3,15) reopened at stage 10 / 0 (S_λ 1,09).
+  **The reader existing is exactly what made it look done.** `Tests/ShareStateTests.cs` now scans
+  every page and fails on any key read without being written; gear-pair was the only one.
+  It cannot see a field that is neither written nor read — the roller bearing's e/Y/Y₀ were that.
+- **D-03/D-11 — validity limits reach the verdict.** `GearPairEngine.OutsideValidatedRange`
+  collects, one phrase each: |β| > 30°, α_wn outside 15–25°, ε_α > 2,5 (the ISO 6336-1:2019
+  scope), Σx outside −0,5…2,0 (Eq. 82 — checked even with K_V entered, because c′ also feeds
+  K_Hβ and K_Hα), q_s outside 1…8 on either gear (Eq. 36, only where the form evaluated), and
+  K_V in the main resonance or intermediate range when it is calculated. They are **not
+  failures**: the verdict goes amber, not red, says the result is outside the validated range
+  and asks for confirmation by experience or Method A. `ValiditySentence()` is appended to the
+  marginal and low-ε_α bands too, so no band below the safety-factor failures can hide it. The
+  amber band no longer says "meet ISO 6336"; it says "meet the required minima".
+  - The 45° hard refusal stays; 30–45° is now calculated *and* labelled.
+  - α_wn is `atan(tan α_wt · cos β_b)` — the scope is stated in the *working normal* angle, so a
+    profile-shifted spur pair at α_n 20° can cross 25° on its own (a 47 mm centre distance on the
+    default teeth does).
+- **D-12** — a rim-only failure now reads "FAIL — outside the validity of the ISO 6336-3 root
+  model", not "the geometry is not workable" followed by "the contact geometry itself is sound".
+- **D-13** — "-+0.0 %". `+0.0;-0.0` takes the sign from the negative section and, because the
+  value rounds to zero, the digits from the positive one. `WorkingForceDifference()` rounds first.
+- **D-14** — Design Assessment's S_F,min / S_H,min are gated like the safety table above them.
+- **D-09, the part that was real.** gear-pair's 17 `.note-box` divs — the Scope statement, the
+  working-force note, the shaft and contact-pattern assumptions — matched none of the PDF
+  walker's selectors, so none reached the report. `.note-box` is in `BLOCK_SELECTOR` and in the
+  owner filter now. The report also had no module name: page 1 now carries the page's own `h1`
+  and its subtitle under the header, on every module. `ζ`, `′` (K′, c′), the hair space and the
+  combining macron of s̄ were printing `?`; they are mapped. `pdfGenerator.js?v=4`. Still not
+  done: a compiled input summary (the result tables carry the geometry but not every loading
+  input), and a tagged PDF, which jsPDF cannot produce.
+- **D-06** — `.nav-build` was `rgba(255,255,255,0.4)` on #2B3550, 3,33:1, and three reports
+  measured it. 0,6 composites to #AAAEB9, 5,49:1. `app.css` and `modern-icons.css` → `?v=23`
+  together.
+- **D-10** — both worked examples were from an older engine (gear-pair's scuffing 245 K / S_B
+  8,64 against 301 K / 10,24). Re-read off the page; internal-gear's was rewritten for the new
+  default pair and now explains the Σx window.
+
+Verified in a browser, not just by tests: the share round trip reproduces S_λ 3,15 on the
+recipient's side; the old internal pair, profile B and β = 40° each produce the amber band with
+the right phrases; a = 50 on the external page shows "— geometry invalid" in Design Assessment;
+the PDF text of both gear pages contains the module title, the Scope note and the working-force
+note, and its only `?` is a real question mark.
+
 ### **The accessibility round (29–30 Nov 2026)**
 
 The four findings all three external reports shared, done in one pass. Each was
@@ -3579,8 +3641,8 @@ Aggressive:
 
 ---
 
-**Last Updated:** 2026-11-29
-**Template Version:** 3.11 (every control has a name; the drawer and the tables take focus)
+**Last Updated:** 2026-12-05
+**Template Version:** 3.12 (gear validity limits reach the verdict; share keys pinned by a test)
 **Standard Format:** `Pages/KeyConnection.razor` + `Services/KeyConnectionEngine.cs`
 **Contact:** contact@mekanika.org
 **YouTube:** youtube@mekanika.org
