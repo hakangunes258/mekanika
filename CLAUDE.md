@@ -3411,6 +3411,15 @@ what makes it read as internal rather than as another bearing is that the teeth 
 the *inside* of a plain rim and the pinion is offset to the mesh point. A concentric
 first version was indistinguishable from `ball-bearing` at every size.
 
+**The teeth are real outlines, not `stroke-dasharray`** (Dec 2026). The offset version
+still drew both tooth rows as dashes on circles, and the user reported it reading as a
+bearing — because dashes on a ring are exactly what `ball-bearing` and `roller-bearing`
+are made of. It is now a 12-tooth internal profile and a 6-tooth pinion (m 1.3, tooth
+height 0.7m, pinion tooth in an annulus space at the bottom), which leaves an empty
+crescent at the top. Fewer, larger teeth were chosen by rendering candidates at 20, 26,
+34 and 64 px beside the bearings: at 9/16 teeth the rows merged into a grey ring below
+26 px. Do not go back to dashes for a toothed ring.
+
 ### **The logo, and where it is used (Nov 2026)**
 
 The hand-drawn `logo.png` was **redrawn**, not replaced, as SVG in `wwwroot/brand/`.
