@@ -2,6 +2,18 @@
 
 namespace MechanicalCalculatorWeb.Services;
 
+/// <summary>
+/// Hand of a helical gear's helix. It reaches no ISO 6336 equation - the load capacity is
+/// the same either way - but a drawing, a purchase order and the 3D model all need it, and
+/// the reference reports print it ("Hand of gear: right / left"). Appended members only:
+/// it rides in share links by name.
+/// </summary>
+public enum HelixHand
+{
+    Right,
+    Left
+}
+
 /// <summary>Where the shaft deflection component f_sh comes from.</summary>
 public enum ShaftDeflectionSource
 {
@@ -124,6 +136,17 @@ public class GearPairEngine
     public double NormalModule { get; set; }             // mn (mm)
     public double PressureAngle { get; set; } = 20.0;    // αn (degrees)
     public double HelixAngle { get; set; } = 0.0;        // β (degrees)
+
+    /// <summary>Hand of gear 1's helix. Entered for gear 1 only - see <see cref="HelixHand2"/>.</summary>
+    public HelixHand HelixHand1 { get; set; } = HelixHand.Right;
+
+    /// <summary>
+    /// Hand of gear 2, which is not a free choice: two external helical gears mesh only with
+    /// OPPOSITE hands, and a pinion runs in an annulus of the SAME hand.
+    /// </summary>
+    public HelixHand HelixHand2 => InternalGear
+        ? HelixHand1
+        : (HelixHand1 == HelixHand.Right ? HelixHand.Left : HelixHand.Right);
     public double CenterDistance { get; set; }           // a (mm)
 
     // Geometry - Gear 1 (Pinion)
@@ -299,8 +322,15 @@ public class GearPairEngine
     /// True to derive the oil temperature as ambient + rise instead of entering it. The rise
     /// is the user's own figure - this module does not model a thermal network, and inventing
     /// one would be worse than asking.
+    /// <para>
+    /// Defaults to FALSE (Dec 2026): ISO/TR 13989 wants θ_oil itself, and with this true a new
+    /// calculation ran on an assumed 50 K rise nobody had stated - the same class of problem
+    /// the stand-in K_V once was. The defaults are chosen so the switch moves no number:
+    /// 20 + 50 = 70 = <see cref="OilTemperatureDirect"/>. Share links always carry "ofa", so a
+    /// link written before the flip still reopens on the route it was written with.
+    /// </para>
     /// </summary>
-    public bool OilTemperatureFromAmbient { get; set; } = true;
+    public bool OilTemperatureFromAmbient { get; set; } = false;
 
     /// <summary>Ambient temperature (°C).</summary>
     public double AmbientTemperature { get; set; } = 20;
@@ -1976,10 +2006,14 @@ public class GearPairEngine
             {
                 UsedCentreDistanceUpperDev = 0.030;
                 UsedCentreDistanceLowerDev = -0.030;
+                // The tables are the whole of ISO 286-1 (to 3150 mm) since Nov 2026, so this
+                // branch now means the standard itself does not define the field here - it
+                // used to blame a 500 mm table that no longer exists.
+                Iso286.TryResolve(CentreDistanceToleranceField, CenterDistance, out _, out var why);
                 CentreDistanceNote =
-                    $"ISO 286 {CentreDistanceToleranceField} is not covered at a = {CenterDistance:F3} mm "
-                  + "(the tables run to 500 mm); ±30 µm was assumed. Enter the deviations from the "
-                  + "housing drawing instead.";
+                    $"ISO 286 {CentreDistanceToleranceField} is not defined at a = {CenterDistance:F3} mm"
+                  + (string.IsNullOrEmpty(why) ? "" : $" ({why.TrimEnd('.')})")
+                  + "; ±30 µm was assumed. Enter the deviations from the housing drawing instead.";
             }
         }
 

@@ -859,8 +859,13 @@ window.mekanika3d = (function () {
         }
 
         const gPinion = new THREE.Group(), gWheel = new THREE.Group();
-        gPinion.add(buildGear(z1, x1, d1, da1, df1, b1, bore1, webbed1, hub1, rimIn1, web1, mPinion, +1));
-        gWheel.add(buildGear(z2, x2, d2, da2, df2, b2, bore2, webbed2, hub2, rimIn2, web2, mWheel, -1));
+        // Gear 1's hand comes from the page (+1 right, -1 left); an external mesh needs the
+        // opposite hand on gear 2. A positive twist rate is a right-hand helix here: the
+        // section turns by +t about +X as x grows, and prism() is pure rotations, so no
+        // mirror sneaks in. Before the hand was an input this was always +1 / -1.
+        const hand1 = Number(p.hand1) === -1 ? -1 : 1;
+        gPinion.add(buildGear(z1, x1, d1, da1, df1, b1, bore1, webbed1, hub1, rimIn1, web1, mPinion, hand1));
+        gWheel.add(buildGear(z2, x2, d2, da2, df2, b2, bore2, webbed2, hub2, rimIn2, web2, mWheel, -hand1));
 
         /*
          * Meshing phase. Put a pinion TOOTH centre on the line of centres and a wheel SPACE
@@ -874,7 +879,9 @@ window.mekanika3d = (function () {
         gWheel.position.y = a;
 
         const span = da1 / 2 + a + da2 / 2;
-        const hel = Math.abs(beta) > 0.01 ? ` · β=${fmt(beta)}°` : ' · spur';
+        const hel = Math.abs(beta) > 0.01
+            ? ` · β=${fmt(beta)}° (${hand1 === 1 ? 'RH' : 'LH'}/${hand1 === 1 ? 'LH' : 'RH'})`
+            : ' · spur';
 
         const legend = [
             { color: '#9EA3AB', label: `Pinion z₁=${z1}, Ø${fmt(da1)} tip` },

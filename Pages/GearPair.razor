@@ -61,6 +61,22 @@
                 <small style="color: #6c757d; font-size: 12px;">0&#176; for spur gear, 15-30&#176; for helical</small>
             </div>
 
+            @if (Math.Abs(engine.HelixAngle) > 0.01)
+            {
+                <div class="form-group">
+                    <label for="helix-hand-gear-1">Hand of Helix (Gear 1)</label>
+                    <select id="helix-hand-gear-1" @bind="engine.HelixHand1">
+                        <option value="@HelixHand.Right">Right hand</option>
+                        <option value="@HelixHand.Left">Left hand</option>
+                    </select>
+                    <small style="color: #6c757d; font-size: 12px;">
+                        Gear 2 is @(engine.HelixHand2 == HelixHand.Right ? "right" : "left") hand &#8212;
+                        @(Internal ? "a pinion runs in an annulus of the same hand." : "external helical gears mesh only with opposite hands.")
+                        It changes no strength result.
+                    </small>
+                </div>
+            }
+
             <div class="form-group">
                 <label for="center-distance-a">Center Distance (a)</label>
                 <div class="input-group">
@@ -380,8 +396,8 @@
             <div class="form-group">
                 <label for="oil-temperature-oil">Oil Temperature (&#920;<sub>oil</sub>)</label>
                 <select id="oil-temperature-oil" @bind="OilTemperatureSource">
-                    <option value="ambient">From ambient + rise</option>
                     <option value="direct">Entered directly</option>
+                    <option value="ambient">Estimate: ambient + rise</option>
                 </select>
             </div>
 
@@ -1080,6 +1096,10 @@ else
                     <tr><td>Pressure Angle (Transverse)</td><td>&#945;<sub>t</sub></td><td colspan="2">@engine.TransversePressureAngle.ToString("F3")</td><td>&#176;</td></tr>
                     <tr><td>Working Pressure Angle</td><td>&#945;<sub>wt</sub></td><td colspan="2">@engine.WorkingPressureAngle.ToString("F3")</td><td>&#176;</td></tr>
                     <tr><td>Helix Angle</td><td>&#946;</td><td colspan="2">@engine.HelixAngle.ToString("F2")</td><td>&#176;</td></tr>
+                    @if (Math.Abs(engine.HelixAngle) > 0.01)
+                    {
+                        <tr><td>Hand of Helix</td><td>-</td><td>@HandName(engine.HelixHand1)</td><td>@HandName(engine.HelixHand2)</td><td>-</td></tr>
+                    }
                     <tr><td>Base Helix Angle</td><td>&#946;<sub>b</sub></td><td colspan="2">@engine.BaseHelixAngle.ToString("F3")</td><td>&#176;</td></tr>
                     <tr class="highlight"><td>Center Distance</td><td>a</td><td colspan="2">@engine.CenterDistance.ToString("F3")</td><td>mm</td></tr>
                     <tr><td>Gear Ratio</td><td>u</td><td colspan="2">@engine.GearRatio.ToString("F3")</td><td>-</td></tr>
@@ -2923,11 +2943,16 @@ else
     /// case-insensitively at the JS end (see caseInsensitiveParams), but they are written in
     /// the camelCase the Web serialiser produces anyway.
     /// </summary>
+    private static string HandName(HelixHand h) => h == HelixHand.Right ? "Right" : "Left";
+
     private object Build3dParameters() => new
     {
         mn = engine.NormalModule,
         alphaN = engine.PressureAngle,
         beta = engine.HelixAngle,
+        // +1 right hand, -1 left hand, for gear 1; the builder draws gear 2 opposite.
+        // Without it a shared link would be free to draw a mirrored pair.
+        hand1 = engine.HelixHand1 == HelixHand.Right ? 1 : -1,
         a = engine.CenterDistance,
         z1 = engine.NumberOfTeeth1,
         z2 = engine.NumberOfTeeth2,
@@ -4385,6 +4410,7 @@ else
         .Set("mn", engine.NormalModule)
         .Set("alpha", engine.PressureAngle)
         .Set("beta", engine.HelixAngle)
+        .Set("hand", engine.HelixHand1.ToString())
         .Set("a", engine.CenterDistance)
         .Set("z1", engine.NumberOfTeeth1)
         .Set("z2", engine.NumberOfTeeth2)
@@ -4509,6 +4535,10 @@ else
         engine.NormalModule = state.GetDouble("mn", engine.NormalModule);
         engine.PressureAngle = state.GetDouble("alpha", engine.PressureAngle);
         engine.HelixAngle = state.GetDouble("beta", engine.HelixAngle);
+        // A link written before the hand existed has no "hand" key and keeps the default,
+        // which is what the 3D model always drew: gear 1 right hand.
+        engine.HelixHand1 = Enum.TryParse<HelixHand>(state.GetString("hand"), out var hand)
+            ? hand : engine.HelixHand1;
         engine.CenterDistance = state.GetDouble("a", engine.CenterDistance);
         engine.NumberOfTeeth1 = state.GetInt("z1", engine.NumberOfTeeth1);
         engine.NumberOfTeeth2 = state.GetInt("z2", engine.NumberOfTeeth2);

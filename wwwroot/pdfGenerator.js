@@ -28,22 +28,29 @@ window.convertSvgToBase64 = function (svgString) {
 };
 
 // ---------- Logo loader ----------
-function getLogoBase64() {
-    return new Promise((resolve) => {
-        const img = new Image();
-        img.crossOrigin = 'Anonymous';
-        img.src = window.location.origin + '/logo.png';
-        img.onload = () => {
-            try {
-                const c = document.createElement('canvas');
-                c.width = img.naturalWidth; c.height = img.naturalHeight;
-                c.getContext('2d').drawImage(img, 0, 0);
-                resolve(c.toDataURL('image/png'));
-            } catch (e) { resolve(null); }
-        };
-        img.onerror = () => resolve(null);
-        setTimeout(() => { if (!img.complete) resolve(null); }, 2000);
-    });
+// The header logo is embedded as the PNG FILE'S OWN BYTES, fetched once when this
+// script loads. Two things were wrong with the canvas route it replaces (Dec 2026):
+//
+//  - Size. A canvas always re-encodes with an alpha channel, and jsPDF cannot keep
+//    an alpha PNG compressed: it splits off the soft mask and writes both planes
+//    raw. 1200 x 430 x (3 + 1) bytes is the ~2.1 MB every report weighed. The file
+//    on disk is RGB with no alpha, so jsPDF passes its Flate stream straight
+//    through - about 42 KB, written once and referenced from every page.
+//  - A race. The image was requested only when the button was pressed and given
+//    2 s, so the same report came out with the logo (2 MB) or without it (50 KB)
+//    depending on the network. Starting the request at load means it has long
+//    finished by the time anyone presses the button; the wait below is only for
+//    the rare click that beats it.
+const logoBytesPromise = fetch('logo.png', { cache: 'force-cache' })
+    .then(r => r.ok ? r.arrayBuffer() : null)
+    .then(b => b ? new Uint8Array(b) : null)
+    .catch(() => null);
+
+function getLogoBytes() {
+    return Promise.race([
+        logoBytesPromise,
+        new Promise(resolve => setTimeout(() => resolve(null), 10000))
+    ]);
 }
 
 // ---------- Character-cleaning helper ----------
@@ -184,7 +191,7 @@ window.generatePdf = async function (elementId, fileName) {
 
     try {
         const { jsPDF } = window.jspdf;
-        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
 
         const pageW  = doc.internal.pageSize.getWidth();
         const pageH  = doc.internal.pageSize.getHeight();
@@ -192,12 +199,14 @@ window.generatePdf = async function (elementId, fileName) {
         const cW     = pageW - 2 * margin;  // content width
         let   curY   = 32;
 
-        const logoBase64 = await getLogoBase64();
+        const logoBytes = await getLogoBytes();
 
         // ---- Header (called once per page) ----
+        // The fixed alias makes every page reference the one image object rather
+        // than leaving it to jsPDF to recognise the same bytes again.
         function addHeader() {
-            if (logoBase64) {
-                try { doc.addImage(logoBase64, 'PNG', margin, 7, 32, 0); }
+            if (logoBytes) {
+                try { doc.addImage(logoBytes, 'PNG', margin, 7, 32, 0, 'mekanika-logo'); }
                 catch (e) { fallbackHeader(); }
             } else { fallbackHeader(); }
 

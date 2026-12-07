@@ -297,4 +297,45 @@ public class GearReviewTests
 
         Assert.Equal(expected, engine.TransverseResult!.yAlpha, 6);
     }
+
+    // ---- Dec 2026: helix hand and the oil temperature route -------------------------
+
+    [Fact]
+    public void GearTwoTakesTheOppositeHandOnAnExternalPairAndTheSameOnAnInternalOne()
+    {
+        var external = Default();
+        external.HelixHand1 = HelixHand.Right;
+        Assert.Equal(HelixHand.Left, external.HelixHand2);
+        external.HelixHand1 = HelixHand.Left;
+        Assert.Equal(HelixHand.Right, external.HelixHand2);
+
+        var internalPair = Default();
+        internalPair.InternalGear = true;
+        internalPair.HelixHand1 = HelixHand.Left;
+        Assert.Equal(HelixHand.Left, internalPair.HelixHand2);
+    }
+
+    [Fact]
+    public void TheHandReachesNoStrengthResult()
+    {
+        var right = Default(); right.HelixAngle = 15; right.CenterDistance = 47;
+        var left = Default(); left.HelixAngle = 15; left.CenterDistance = 47;
+        left.HelixHand1 = HelixHand.Left;
+        right.Calculate(); left.Calculate();
+        Assert.Equal(right.RootSafetyFactor1, left.RootSafetyFactor1, 12);
+        Assert.Equal(right.FlankSafetyFactor1, left.FlankSafetyFactor1, 12);
+    }
+
+    [Fact]
+    public void TheOilTemperatureIsEnteredByDefaultAndTheFlipMovesNoNumber()
+    {
+        // ISO/TR 13989 wants theta_oil itself; the estimate is the opt-in. The defaults are
+        // chosen so that the two routes agree (20 + 50 = 70), i.e. the flip changed no result.
+        var direct = Default();
+        Assert.False(direct.OilTemperatureFromAmbient);
+        var estimated = Default();
+        estimated.OilTemperatureFromAmbient = true;
+        direct.Calculate(); estimated.Calculate();
+        Assert.Equal(direct.OilTemperatureUsed, estimated.OilTemperatureUsed, 12);
+    }
 }

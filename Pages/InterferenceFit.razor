@@ -513,6 +513,10 @@ else
         // Load materials
         materials = MaterialService.GetMaterials();
 
+        // Before the first await: a shared link is restored on the first render, and
+        // anything assigned after an await would be written over it.
+        SetDefaultValues();
+
         // Load module metadata
         moduleInfo = Metadata.GetModule("interference-fit");
 
@@ -589,13 +593,28 @@ else
             engine.LoadFactor = factor;
     }
 
+    /// <summary>
+    /// The one starting state, for a fresh page AND for New Calculation (Dec 2026).
+    /// <para>
+    /// The two used to differ, and not only cosmetically. Clear filled the form with a
+    /// 50 / 40 / 80 joint while the other three shaft-hub calculators clear to blank fields -
+    /// and a fresh page started from the bare engine instead, with Rz 0 and both service
+    /// temperatures at 0 °C under a 20 °C ambient. So the same typed dimensions gave one
+    /// answer on first load and another after a Clear: no smoothing loss on one, a 20 K
+    /// cool-down on the other, which matters as soon as the two materials' α differ.
+    /// </para>
+    /// <para>
+    /// Dimensions start blank, like the siblings - the placeholders show an example. The
+    /// coefficients and temperatures start at values a user would otherwise have to know to
+    /// type, which is also what the siblings keep.
+    /// </para>
+    /// </summary>
     private void SetDefaultValues()
     {
-        // This is now only called from ClearForm, to reset to a default state
-        engine.NominalDiameter = 50;
-        engine.FitLength = 40;
+        engine.NominalDiameter = 0;
+        engine.FitLength = 0;
         engine.ShaftInnerDiameter = 0;
-        engine.HubOuterDiameter = 80;
+        engine.HubOuterDiameter = 0;
         engine.ShaftRoughness = 4.0;
         engine.HubRoughness = 6.0;
         engine.RotationalSpeed = 0;
@@ -641,7 +660,7 @@ else
             {
                 engine.ShaftUpperDeviation = 0;
                 engine.ShaftLowerDeviation = 0;
-                unsupported.Add(selectedShaftFit);
+                unsupported.Add(UnsupportedReason(selectedShaftFit));
             }
         }
 
@@ -658,18 +677,26 @@ else
             {
                 engine.HubUpperDeviation = 0;
                 engine.HubLowerDeviation = 0;
-                unsupported.Add(selectedHubFit);
+                unsupported.Add(UnsupportedReason(selectedHubFit));
             }
         }
 
-        // Say whose limit this is. ISO 286-2 itself defines these fields up to
-        // 3150 mm; the table built into this calculator stops at 500 mm, and
-        // claiming the standard does not define them was simply wrong.
-        toleranceWarning = unsupported.Count == 0
+        // Say whose limit this is, in the standard's own words. The built-in tables are
+        // the whole of ISO 286-1 since Nov 2026 (every class, up to 3150 mm), so a field
+        // that does not resolve is one the STANDARD does not define at this size - t6
+        // up to 24 mm, say - not a gap in the site's table. The message used to blame a
+        // 500 mm table that no longer exists.
+        // No diameter yet is not an unsupported diameter - the blank form must not open
+        // with a warning; the "must be greater than 0" message covers it at Calculate.
+        toleranceWarning = unsupported.Count == 0 || engine.NominalDiameter <= 0
             ? null
-            : $"{string.Join(" and ", unsupported)} at a {engine.NominalDiameter:F1} mm nominal size is outside " +
-              "the ISO 286 table built into this calculator, which covers 1 mm to 500 mm. " +
-              "ISO 286-2 does define these fields above 500 mm — switch to Custom and enter the deviations from it.";
+            : string.Join(" ", unsupported) + " Choose another class, or Custom and enter the deviations directly.";
+    }
+
+    private string UnsupportedReason(string code)
+    {
+        Iso286.TryResolve(code, engine.NominalDiameter, out _, out var error);
+        return $"{code} at {engine.NominalDiameter:F1} mm: {(string.IsNullOrEmpty(error) ? "not defined by ISO 286-1 at this size." : error)}";
     }
 
     private async Task Calculate()
@@ -694,7 +721,7 @@ else
             if (engine.RotationalSpeed < 0)
                 validationMessages.Add("Rotational speed cannot be negative.");
             if (toleranceWarning != null)
-                validationMessages.Add("This diameter is outside the ISO 286 table built into the site, which runs to 500 mm, so the deviations for the selected fit come out zero. ISO 286-2 itself goes further; enter the deviations with the Custom option.");
+                validationMessages.Add("The selected fit has no ISO 286 deviations at this diameter, so they would come out zero. " + toleranceWarning);
 
             if (validationMessages.Count > 0)
             {

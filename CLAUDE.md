@@ -802,10 +802,10 @@ Standard emoji icons for consistency:
 | **Disc Spring** | DiscSpring.razor | ✅ | ✅ | ✅ | ✅ | ✅ **Full Standard** (bands 1.00/1.10, see below) |
 | **Gear Pair** | GearPair.razor | ✅ | ✅ | ✅ | ✅ | ✅ **Full Standard** |
 | **Internal Gear Pair** | InternalGearPair.razor → GearPair.razor | ✅ | ✅ | ✅ | ✅ | ✅ **Full Standard** (same component) |
-| **Ball Bearing** | BallBearing.razor | ✅ | ✅ | ✅ | ❌ | ⚠️ **Missing GetSafetyRowClass** |
-| **Roller Bearing** | RollerBearing.razor | ✅ | ✅ | ✅ | ❌ | ⚠️ **Missing GetSafetyRowClass** |
-| **Compression Spring** | CompressionSpring.razor | ✅ | ✅ | ✅ | ❌ | ⚠️ **Missing GetSafetyRowClass** |
-| **Moment of Inertia** | MomentOfInertia.razor | ✅ | ✅ | ✅ | ❌ | ⚠️ **Missing GetSafetyRowClass** |
+| **Ball Bearing** | BallBearing.razor | ✅ | ✅ | ✅ | inline | ✅ rows coloured inline (S₀ 1,0 / 1,5) |
+| **Roller Bearing** | RollerBearing.razor | ✅ | ✅ | ✅ | inline | ✅ rows coloured inline (S₀ 1,0 / 2,0 — roller practice) |
+| **Compression Spring** | CompressionSpring.razor | ✅ | ✅ | ✅ | inline | ✅ rows coloured inline (1,0 / 1,2) |
+| **Moment of Inertia** | MomentOfInertia.razor | ✅ | ✅ | ✅ | n/a | ✅ a section-property calculator: no safety factor exists |
 | **Limits and Fits** | LimitsFits.razor | ✅ | ✅ | ✅ | n/a | ✅ **Full Standard** (no safety factor exists: a lookup, see below) |
 
 ### Info / Database Pages (Standard format not required)
@@ -822,7 +822,7 @@ Standard emoji icons for consistency:
 ### Summary
 
 - ✅ **Full Standard (10/14 calc modules):** KeyConnection, InterferenceFit, TaperFit, SingleBolt, ClampConnection, ExtensionSpring, TorsionSpring, DiscSpring, GearPair, LimitsFits
-- ⚠️ **Partial Standard (4/14 calc modules):** BallBearing, RollerBearing, CompressionSpring, MomentOfInertia — all missing `GetSafetyRowClass` + `GetSafetyStatus` helper methods
+- **The other four (Dec 2026, re-read rather than carried forward):** BallBearing, RollerBearing and CompressionSpring colour their safety rows inline, each with thresholds chosen for that check (a roller bearing's S₀ wants 2,0, a spring's static check 1,2) — so a shared 1,0/1,5 helper would be a regression, not a tidy-up; if one is ever extracted it must take the thresholds explicitly, like DiscSpring's `GetBandClass`. MomentOfInertia computes section properties and has no safety factor at all, like LimitsFits. This list called all four "missing GetSafetyRowClass" for over a year.
 
 **DiscSpring names its helpers `GetBandClass` / `GetBandStatus`, and that is deliberate.** They
 take explicit thresholds (1.00 fail, 1.10 low) instead of the usual 1.0/1.5, because the 2600 MPa
@@ -1427,8 +1427,8 @@ Set `IsVerified = false` for any module whose engine uses a simplified or
 uncalibrated model, and record why in a comment next to the flag. Currently
 `false` for: **clamp-connection** (split-hub model; single-slit lever effect not
 modelled) and, since the Nov–Dec 2026 rounds, the three helical springs, both bearings,
-internal-gear, disc-spring and single-bolt — each with its reason in the comment beside
-the flag.
+internal-gear, disc-spring, single-bolt and key-connection — each with its reason in the
+comment beside the flag.
 
 The **bolt** module (`/bolt`, "General Bolt Calculator") was **deleted in Aug 2026**. It was a
 369-line quick torque/preload tool that no menu, no home-page card and no sitemap entry ever
@@ -1606,7 +1606,8 @@ draw outlines nor act as snap targets.
 - **`wwwroot/index.html` carries `js/viewer3d.js?v=N`, and adding a builder means bumping
   it.** A returning visitor otherwise keeps the cached file, and a cached viewer that lacks
   the new builder answers the button with "No 3D view is defined for this module yet" — the
-  work looks like it never shipped. Bumped to `v=4` for the disc spring.
+  work looks like it never shipped. Bumped to `v=4` for the disc spring, `v=5` for the gear
+  pair's helix hand.
 - **The gear pair's meshing phase is a tooth centre against a space centre** on the line of
   centres. A tooth is symmetric about its own centre, so the neighbouring space centre sits
   exactly half a pitch away *at every radius* — which is what makes one construction correct
@@ -2249,9 +2250,10 @@ and minimised. Three things worth knowing:
   a stronger steel does nothing. Do not let anyone "fix" a micropitting result by changing
   the material.
 
-**Agreed for the next change to this module** (Aug 2026, not yet done):
+**Agreed for the next change to this module** (Aug 2026) — **both done Dec 2026**, see "The
+Dec 2026 maintenance round". Kept for the reasoning:
 
-- **Helix hand is not an input.** It reaches no ISO 6336 equation, which is why it was never
+- **Helix hand was not an input.** It reaches no ISO 6336 equation, which is why it was never
   asked for — but the 3D viewer needs it and the reference reports print it (`Hand of gear:
   right / left`). Add a select under the helix angle for GEAR 1 only; on an external pair gear 2
   is necessarily the opposite hand, so it is derived. Hide it at β = 0. It has to reach both the
@@ -2533,8 +2535,11 @@ grade at 0.5 mm steps to 520 mm (83 664 values, 0 different, 0 lost). The unit t
 `Legacy_lookup_matches_the_full_tables_everywhere_else` does NOT show that; it compares the new
 code with itself. **Two consequences outside this module:** a gear pair above a = 500 mm used to
 fall back to an assumed ±30 µm and now gets its real field, so its backlash moves; and
-`InterferenceFit.razor` (two messages) and `GearPairEngine` (one) still say the table stops at
-500 mm, which is no longer true. Not yet corrected.
+`InterferenceFit.razor` (two messages) and `GearPairEngine` (one) said the table stopped at
+500 mm. Corrected Dec 2026: an unresolved field now quotes `Iso286.TryResolve`'s own reason —
+"t6 is not defined by ISO 286-1 for nominal sizes above 18 up to 24 mm" — because with the full
+tables in place a refusal means the STANDARD leaves the cell empty, not that the site's table
+is short.
 
 **The preferable fits are read from the figure, not remembered.** Figures 10–13 frame the first
 choices, and a frame does not survive text extraction; they were read off the rendered page.
@@ -2613,12 +2618,13 @@ contradicted the warning right below. Those two rows read "not reachable" in tha
 
 **Open, and waiting on the standards** (`references/key-connection/`, gitignored):
 
-- **The module advertises DIN 6892 and does not implement it.** `ModuleMetadataService`'s
-  description, keywords and `VerificationStandards` all name it, but the allowables are
-  `0,9 · R_e` / `0,6 · R_e` practice values — not 6892's f_S and f_H support and hardness
+- **The module advertised DIN 6892 and does not implement it** — the allowables are
+  `0,9 · R_e` / `0,6 · R_e` practice values, not 6892's f_S and f_H support and hardness
   factors, equivalent torque, or its treatment of cast iron (where 0,9 · R_e is a stand-in
-  for a material with no real yield point). **Decide `IsVerified` and the public description
-  together when the standard is to hand**; today the flag says `true`.
+  for a material with no real yield point). **Dec 2026: the claim was narrowed rather than
+  left standing** — description, keywords and `VerificationStandards` no longer name 6892,
+  and `IsVerified = false` with the reason beside it. Implementing 6892 and promoting the
+  flag back still waits on the standard.
 - **The DIN 6885 suggestion table stops at 130 mm** (the standard runs to 500: 36×20, 40×22,
   45×25 …). Above 130 the page simply offers no recommendation, which is honest but thin.
 - **`RequiredKeyLength` rounds up to 5 mm, which is not a standard length.** DIN 6885-1 has
@@ -2742,10 +2748,9 @@ ISO 281 Table 3 for the 15° series, and current bearing catalogue values — th
 carry several internally inconsistent rows (NU314's C0, 6305, 6807, and identical C/C0 on
 different sizes).
 
-**One public claim is still unsettled.** `ModuleMetadataService` advertises DIN 6892 for
-the key connection in its description, keywords and `VerificationStandards`, with
-`IsVerified = true`, while the engine uses 0,9·R_e practice values. Decide the flag and the
-description together when the standard is to hand.
+**The one unsettled public claim was settled in Dec 2026** by narrowing it: the key
+connection no longer advertises DIN 6892, and its flag is `false`. See the parallel key
+section.
 
 ### **The Nov 2026 re-check of the fixes**
 
@@ -2927,7 +2932,7 @@ its seven inputs have no programmatic name either.
 
 **Still open from that report, untouched here:** SH-03 (no `label for` anywhere in the four
 pages), SH-04 (the closed mobile drawer takes keyboard focus — no `inert`, no focus
-management, no Escape), SH-05 (contrast), SH-06 (interference fit's Clear loads 50/40/80 while
+management, no Escape), SH-05 (contrast), SH-06 (closed Dec 2026 — interference fit's Clear loaded 50/40/80 while
 the other three go to zero), SH-08 above, and SH-09. It also did not test the one thing
 CLAUDE.md already knew about these four: **a refused Calculate still does not leave the
 results view**, so a shared link that fails validation leaves the previous link's results on
@@ -3236,6 +3241,63 @@ bands and now read OK.
 SB-09's label pairs were already complete; SB-18's tagged PDF and compiled input summary, and
 SB-19's share link, are features rather than fixes. Single bolt still has no share link — see
 the restore-race note in the share section before adding one.
+
+### **The Dec 2026 maintenance round — everything that did not need a source**
+
+After the single bolt round the open list was swept for every item that could be closed
+without a standard or a catalogue. Each was verified in a browser, not only by tests.
+
+- **The PDF header logo is the PNG file's own bytes, fetched at script load.** Every report
+  weighed ~2,1 MB, and the cause was jsPDF, not the logo: a canvas always re-encodes with an
+  alpha channel, and jsPDF cannot keep an alpha PNG compressed — it splits off the soft mask
+  and writes both planes raw, 1200 × 430 × 4 bytes. `logo.png` on disk is RGB without alpha, so
+  jsPDF passes its Flate stream straight through. The request used to start only when the
+  button was pressed, with a 2 s cut-off, so the same report came out with the logo (2 MB) or
+  without it (50 KB) by network timing; it now starts when the script loads and the click waits
+  on it. The image carries a fixed alias so every page references one object, and
+  `compress: true` deflates the page streams. **Measured: the interference fit's worked example
+  is 3 pages and 54 942 bytes, one image object, no SMask, logo present.** The way to check:
+  wrap `window.jspdf.jsPDF` so the instance's `save` records `output('arraybuffer').byteLength`
+  and counts `/Subtype /Image` in `output()`. `pdfGenerator.js?v=6`.
+  **If `logo.png` is ever regenerated with transparency, the 2 MB comes back.** `raster2.py`
+  shoots it on a white ground and headless Chrome writes an RGB PNG (`file` says "8-bit/color
+  RGB"); keep both, and check that line after regenerating.
+- **ISO 286 refusals quote the standard's reason** (interference fit, gear centre distance) —
+  see the limits-and-fits section.
+- **Gear: `OilTemperatureFromAmbient` defaults to false**, and "Entered directly" is the first
+  option. The defaults agree (20 + 50 = 70 = θ_oil,direct), so the flip moved no number, and
+  share links always carry `ofa`, so an old link reopens on its own route.
+  `TheOilTemperatureIsEnteredByDefaultAndTheFlipMovesNoNumber` pins both.
+- **Gear: helix hand is an input** (`HelixHand1`; `HelixHand2` is derived — opposite on an
+  external pair, the same in an annulus). Shown only when β ≠ 0, in the form and in Basic
+  Geometry; share key `hand` (a link without it keeps Right, which is what the viewer always
+  drew); `Build3dParameters` passes `hand1` = ±1. **The viewer's convention, checked rather than
+  assumed:** a positive twist rate turns the section by +t about +X as x grows, and `prism()` is
+  pure rotations, so +1 is a right-hand helix — the pinion was always drawn right hand. The 3D
+  title now prints the pair, e.g. "β=15.0° (LH/RH)". Verified: a left-hand link reopened with
+  "Left / Right" in the table and LH/RH in the viewer.
+- **Interference fit: one starting state.** A fresh page started from the bare engine — Rz 0 and
+  both service temperatures 0 °C under a 20 °C ambient — while New Calculation filled in a
+  50 / 40 / 80 joint with Rz 4/6 and 20 °C. So the same typed dimensions gave one answer on
+  first load and another after a Clear (no smoothing loss on one; a 20 K cool-down on the
+  other, which matters whenever the two α differ). `SetDefaultValues()` is now the one state for
+  both, assigned before the first await (the restore race), with the dimensions blank like the
+  other three shaft-hub pages. The blank form no longer raises a tolerance warning for d = 0.
+  This closes SH-06.
+- **Key connection's DIN 6892 claim narrowed**, `IsVerified = false` — see the parallel key
+  section.
+- **Home page standard badges**: `#1976d2` on `#e3f2fd` measured 4,03:1 for 11 px text;
+  `#1565c0` is 5,03:1. Both stylesheets → `?v=25` together.
+- **The module status table was stale**: it called four modules "missing GetSafetyRowClass".
+  Three colour inline with thresholds deliberately different from 1,0/1,5, and moment of inertia
+  has no safety factor. Corrected above rather than "fixed" by adding a uniform helper.
+
+**Not done, because each needs a source or a decision:** the bearing catalogue rows (6305, 6807,
+NU314 — the NACHI catalogue the comments name is not in the repo or `references/`), DIN 912's
+M12 d_w = 18 (ISO 4762), σ_ASV (VDI 2230), js rounding (ISO 286-2), DIN 6885 above 130 mm and
+its length series, and the spring/bearing/disc standards listed under "Still waiting on
+sources". Features still open: tolerance stack-up, 3D quality, a compiled input summary in the
+PDF, a share link for single bolt.
 
 ### **The accessibility round (29–30 Nov 2026)**
 
@@ -3723,8 +3785,8 @@ Aggressive:
 
 ---
 
-**Last Updated:** 2026-12-05
-**Template Version:** 3.13 (single bolt: dead inputs wired, tapped body, PDF top-level alerts)
+**Last Updated:** 2026-12-07
+**Template Version:** 3.14 (maintenance: PDF logo, helix hand, θ_oil default, key claim narrowed)
 **Standard Format:** `Pages/KeyConnection.razor` + `Services/KeyConnectionEngine.cs`
 **Contact:** contact@mekanika.org
 **YouTube:** youtube@mekanika.org

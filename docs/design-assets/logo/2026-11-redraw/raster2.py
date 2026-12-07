@@ -61,7 +61,9 @@ shot("touch", 180, 180, INK, touch)
 
 # ── logo.png: the PDF report header, on white. jsPDF places it 32mm wide and
 #    takes the height from this file's aspect, so the margin here is the
-#    margin in the report ────────────────────────────────────────────────────
+#    margin in the report. It MUST stay opaque RGB: pdfGenerator.js embeds the
+#    file's own bytes, and jsPDF can keep a PNG compressed only without alpha -
+#    an alpha PNG is written raw, which is how every report weighed ~2 MB ─────
 shot("logo", 1200, 430, "#ffffff", B.compact("pdf", INK, "#ffffff", ACC, 1060))
 
 shutil.copy(os.path.join(HERE, "_r2_og.png"), os.path.join(WWW, "brand", "og.png"))

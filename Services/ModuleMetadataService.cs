@@ -68,13 +68,19 @@ public class ModuleMetadataService
                 Route = "/key-connection",
                 Category = "Shaft-Hub Connections",
                 Icon = "🔑",
-                Description = "Design and verify parallel key connections to DIN 6885 (dimensions) and DIN 6892 (strength). Calculate contact pressure, shear stress, safety factors, and required key dimensions for reliable torque transmission.",
-                Keywords = "key connection, keyway, DIN 6885, DIN 6892, parallel key, shaft key, power transmission, torque transmission, key design",
+                Description = "Design and verify parallel key connections with DIN 6885 key and keyway dimensions. Calculate surface pressure, shear stress, safety factors, and the required key length for reliable torque transmission.",
+                Keywords = "key connection, keyway, DIN 6885, parallel key, shaft key, feather key, power transmission, torque transmission, key design",
                 RelatedModules = new[] { "interference-fit", "taper-fit", "clamp-connection" },
-                IsVerified = true,
-                // DIN 6885 is the DIMENSION standard; the strength check follows
-                // DIN 6892. Citing only 6885 misdescribed what the module does.
-                VerificationStandards = new[] { "DIN 6885", "DIN 6892", "ISO 773" },
+                // false since Dec 2026. The description, keywords and this list used to claim
+                // DIN 6892 for the strength check, and the engine does not implement it: the
+                // allowables are 0,9 R_e (pressure, against the weaker of part and key) and
+                // 0,6 R_e (shear) practice values, not 6892's support and hardness factors,
+                // equivalent torque or its cast-iron treatment. The page's own FAQ already said
+                // so; the public claim now agrees with it. The 1,3 d load-bearing length limit
+                // IS taken from 6892's guidance and is the one piece of it in the engine.
+                // Promote back only with DIN 6892 to hand and its method implemented.
+                IsVerified = false,
+                VerificationStandards = new[] { "DIN 6885", "ISO 773" },
                 HasVideo = false
             },
 
