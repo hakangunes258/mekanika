@@ -240,8 +240,14 @@ else
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
                     <tr class="highlight"><td>Cross-Sectional Area</td><td>A</td><td>@engine.Area.ToString("F2")</td><td>mm²</td></tr>
-                    <tr><td>Centroid X (from origin)</td><td>x<sub>c</sub></td><td>@engine.CentroidX.ToString("F2")</td><td>mm</td></tr>
-                    <tr><td>Centroid Y (from origin)</td><td>y<sub>c</sub></td><td>@engine.CentroidY.ToString("F2")</td><td>mm</td></tr>
+                    @* MI-12 (Dec 2026): the engine moves the origin to the centroid, so the old
+                       "Centroid X/Y (from origin)" rows read 0,00 on every shape — true, and useless.
+                       What a designer needs (to build a composite section, or to place the neutral
+                       axis on a drawing) is the centroid measured from the section's own left and
+                       bottom edges: the back of a channel's web, the heel of an angle, the stem tip
+                       of a T. Those are the fibre distances the engine already computes. *@
+                    <tr><td>Centroid from Left Edge</td><td>x̄</td><td>@engine.DistanceToLeftFiber.ToString("F2")</td><td>mm</td></tr>
+                    <tr><td>Centroid from Bottom Edge</td><td>ȳ</td><td>@engine.DistanceToBottomFiber.ToString("F2")</td><td>mm</td></tr>
                     <tr class="highlight"><td>Mass per Meter</td><td>m'</td><td>@engine.MassPerMeter.ToString("F3")</td><td>kg/m</td></tr>
                     <tr class="highlight"><td>Total Mass</td><td>m</td><td>@engine.TotalMass.ToString("F3")</td><td>kg</td></tr>
                 </tbody>
@@ -278,9 +284,14 @@ else
                     <div>
                         <strong>X and Y are not principal axes for this section</strong> (I<sub>xy</sub> ≠ 0).
                         Bending applied about X alone will also deflect the section sideways.
-                        For bending design use the principal values: the minor principal moment
-                        I<sub>v</sub> = @FormatLargeNumber(engine.IvPrincipal) mm⁴ governs, and the
-                        principal axes are rotated @engine.PrincipalAngle.ToString("F2")° from X/Y.
+                        The principal axes are rotated @engine.PrincipalAngle.ToString("F2")° from X/Y;
+                        I<sub>v</sub> = @FormatLargeNumber(engine.IvPrincipal) mm⁴ is the <em>stiffness</em> in
+                        the weakest bending direction.
+                        <strong>Bending stress is not I<sub>v</sub>/c.</strong> It needs the load resolved
+                        onto both principal axes, I<sub>u</sub> and I<sub>v</sub> together, and each fibre's
+                        distance from those rotated axes — the section moduli W<sub>x</sub>/W<sub>y</sub>
+                        below are about X/Y and do not apply. This calculator does not take a load
+                        direction, so it does not give that stress.
                         For buckling use <strong>r<sub>v</sub> = @engine.rv.ToString("F2") mm</strong>, not
                         the smaller of r<sub>x</sub> and r<sub>y</sub> (@Math.Min(engine.rx, engine.ry).ToString("F2") mm) —
                         taking the wrong one understates the slenderness by a factor of
@@ -299,8 +310,8 @@ else
                         <strong>I<sub>p</sub> is not the torsion constant for this section.</strong>
                         I<sub>p</sub> = I<sub>x</sub> + I<sub>y</sub> is the polar second moment of area and
                         equals the torsion constant only for a circle or a tube. Twisting is governed by
-                        I<sub>t</sub> = @FormatLargeNumber(engine.It) mm⁴, which here is
-                        @((engine.Ip / Math.Max(engine.It, 1e-9)).ToString("F0")) times smaller —
+                        I<sub>t</sub> = @FormatLargeNumber(engine.It) mm⁴, i.e.
+                        I<sub>p</sub> = @((engine.Ip / Math.Max(engine.It, 1e-9)).ToString("F2")) × I<sub>t</sub> here —
                         @engine.TorsionConstantBasis. Warping restraint is not included, and on an open
                         section it usually carries most of the torque in practice.
                     </div>
@@ -399,12 +410,27 @@ else
 }
 
 @code {
+    /// <summary>
+    /// One id per field, made from its own label. The Nov 2026 labelling pass gave this
+    /// helper the literal id "markupstring-label" (it slugged the Razor expression, not the
+    /// text), so every dimension box on a shape shared it and `for` reached only the first:
+    /// the Height field was announced as "Width (b)". Only one shape's fields render at a
+    /// time, so a label-derived id is unique on the page.
+    /// </summary>
+    private static string DimensionId(string label)
+    {
+        var text = System.Text.RegularExpressions.Regex.Replace(label, "<[^>]+>", "");
+        var slug = System.Text.RegularExpressions.Regex.Replace(text.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+        return "dim-" + slug;
+    }
+
     private RenderFragment RenderDimensionInput(string label, string unit, Func<double> getter, Action<double> setter, bool hasError = false) => __builder =>
     {
+        var id = DimensionId(label);
         <div class="form-group">
-            <label for="markupstring-label">@((MarkupString)label)</label>
+            <label for="@id">@((MarkupString)label)</label>
             <div class="input-group">
-                <input id="markupstring-label" type="number" step="0.1" value="@getter()"
+                <input id="@id" type="number" step="0.1" value="@getter()"
                        @onchange="e => { if (double.TryParse(e.Value?.ToString(), out var v)) { setter(v); UpdatePreview(); } }"
                        class="@(hasError ? "input-error" : "")" />
                 <span class="unit">@unit</span>
@@ -441,7 +467,7 @@ else
 
     .material-info {
         font-size: 12px;
-        color: #6c757d;
+        color: #5f666e;
         margin-top: 4px;
         padding-left: 4px;
     }
@@ -526,7 +552,8 @@ else
     private bool isCalculating = false;
     private bool isSavingPdf = false;
     private int selectedShapeIndex = 0;
-    private int selectedMaterialIndex = 2;
+    private const int DefaultMaterialIndex = 2;   // C45
+    private int selectedMaterialIndex = DefaultMaterialIndex;
     /// <summary>Why Calculate refused, shown by <see cref="ValidationAlert"/>.</summary>
     private List<string> validationMessages = new();
     private bool openedFromSharedLink = false;
@@ -550,6 +577,9 @@ else
     {
         materials = MaterialService.GetMaterials();
         SetDefaultValues();
+        // The density comes from the selected material, never from the engine's own
+        // default - the two used to agree only because C45 happens to be 7850.
+        OnMaterialChanged();
         moduleInfo = MetadataService.GetModule("moment-of-inertia");
         await SetSeoMetadata();
     }
@@ -672,6 +702,11 @@ else
 
     private void BackToInput()
     {
+        // Leaving the results means the next Calculate is the visitor's own, even if
+        // these inputs arrived by a link (Dec 2026, MI-15). The banner sits inside the
+        // results branch, so without this an edited and re-run calculation kept saying
+        // "Opened from a shared link".
+        openedFromSharedLink = false;
         svgBase64Image = "";
         showResults = false;
     }
@@ -682,6 +717,12 @@ else
         selectedShapeIndex = 0;
         engine.SelectedShape = ShapeType.Rectangle;
         SetDefaultValues();
+        // The new engine carries steel's 7850 kg/m3. Leaving the select on the previous
+        // material showed "AlMgSi1, 2700 kg/m3" on the form and computed the mass with
+        // 7850 - 117,750 kg/m reported against an aluminium label (Dec 2026, MI-01).
+        // The select and the engine are reset together, from one place.
+        selectedMaterialIndex = DefaultMaterialIndex;
+        OnMaterialChanged();
         validationMessages.Clear();
         svgBase64Image = "";
         showResults = false;
@@ -817,6 +858,12 @@ else
         catch (Exception ex)
         {
             await JSRuntime.InvokeVoidAsync("console.error", $"PDF generation error: {ex.Message}");
+        }
+        finally
+        {
+            // Without this the button stayed on "Generating PDF..." and disabled after the
+            // first report, so a second one needed a reload (Dec 2026; six pages had it).
+            isSavingPdf = false;
         }
     }
 

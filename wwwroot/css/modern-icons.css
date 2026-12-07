@@ -732,6 +732,33 @@ select:focus {
         overflow-x: auto;
         white-space: nowrap;
     }
+
+    /* The description column may wrap (Dec 2026, MI-02). With every cell held to one
+       line, a long description ("Distance to Extreme Fiber (Right)") alone ran ~370px
+       on a 320px phone, so the Value column started off-screen in every table and the
+       number - the point of the row - had to be scrolled to. Letting only the first
+       column wrap keeps symbols, values and units on one line each and brings them
+       into view; the min-width stops it collapsing to one word per line. */
+    .results-table th:first-child,
+    .results-table td:first-child {
+        white-space: normal;
+        min-width: 7.5em;
+    }
+
+    /* The desktop 16px side padding and percentage widths spend a third of a phone's
+       table on air: a two-letter symbol column measured 87px. On a phone the columns
+       size to their content. table.results-table out-specifies the per-page
+       ".results-table th:nth-child(n)" width rules without touching them, so the
+       canonical desktop block that check-table-css.mjs guards is unchanged. */
+    table.results-table th,
+    table.results-table td {
+        padding-left: 6px;
+        padding-right: 6px;
+    }
+
+    table.results-table th:nth-child(n) {
+        width: auto;
+    }
 }
 
 /* A scroll box a keyboard can reach. The rule above is what keeps the page from

@@ -257,4 +257,70 @@ public class MomentOfInertiaTests
         Assert.Empty(IBeam().Validate());
         Assert.Empty(Angle().Validate());
     }
+
+    /// <summary>
+    /// MI-05 (Dec 2026): width = height = 1e308 passed the "> 0" check and the
+    /// results page showed Infinity for A and every I, and NaN for the radii. A
+    /// non-finite or absurdly large dimension is refused by name now.
+    /// </summary>
+    [Theory]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NaN)]
+    [InlineData(1e308)]
+    [InlineData(10_001)]
+    [InlineData(0.0001)]
+    public void ANonFiniteOrOutOfRangeDimensionIsRefused(double value)
+    {
+        var engine = new MomentOfInertiaEngine { SelectedShape = ShapeType.Rectangle, Width = value, Height = 50 };
+        Assert.Contains(engine.Validate(), m => m.StartsWith("Width"));
+        Assert.False(engine.ValidateInputs());
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(2e6)]
+    public void ANonFiniteOrHugeLengthIsRefused(double value)
+    {
+        var engine = new MomentOfInertiaEngine { SelectedShape = ShapeType.Rectangle, Width = 50, Height = 50, Length = value };
+        Assert.Contains(engine.Validate(), m => m.StartsWith("Length"));
+    }
+
+    /// <summary>
+    /// The bounds exist so that anything accepted gives a finite answer: at both
+    /// ends of the accepted range every reported property must be a real number.
+    /// </summary>
+    [Theory]
+    [InlineData(MomentOfInertiaEngine.MaxDimension)]
+    [InlineData(MomentOfInertiaEngine.MinDimension)]
+    public void EverythingAcceptedGivesFiniteResults(double size)
+    {
+        var engine = new MomentOfInertiaEngine
+        {
+            SelectedShape = ShapeType.Rectangle, Width = size, Height = size,
+            Length = MomentOfInertiaEngine.MaxLength
+        };
+        Assert.Empty(engine.Validate());
+        engine.Calculate();
+        var doubles = typeof(MomentOfInertiaEngine).GetProperties()
+            .Where(p => p.PropertyType == typeof(double))
+            .Select(p => (p.Name, Value: (double)p.GetValue(engine)!));
+        foreach (var (name, value) in doubles)
+            Assert.True(double.IsFinite(value), $"{name} = {value}");
+    }
+
+    /// <summary>
+    /// MI-12 (Dec 2026): the page now reports the centroid from the section's own
+    /// left and bottom edges, which are the engine's fibre distances. For a
+    /// 100 x 100 x 12 angle that is the heel offset, worked by hand:
+    /// (1200 * 50 + 1056 * 6) / 2256 = 29,40 mm on both legs.
+    /// </summary>
+    [Fact]
+    public void AnAnglesCentroidIsReportedFromItsHeel()
+    {
+        var engine = Angle();
+        engine.Calculate();
+        Assert.Equal(29.40, engine.DistanceToLeftFiber, 2);
+        Assert.Equal(29.40, engine.DistanceToBottomFiber, 2);
+    }
 }

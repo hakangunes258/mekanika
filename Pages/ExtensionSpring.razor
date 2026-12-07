@@ -801,6 +801,11 @@ else
 
     private void BackToInput()
     {
+        // Leaving the results means the next Calculate is the visitor's own, even if
+        // these inputs arrived by a link (Dec 2026, MI-15). The banner sits inside the
+        // results branch, so without this an edited and re-run calculation kept saying
+        // "Opened from a shared link".
+        openedFromSharedLink = false;
         showResults = false;
     }
 
@@ -899,6 +904,12 @@ else
         catch (Exception ex)
         {
             await JSRuntime.InvokeVoidAsync("console.error", $"PDF generation error: {ex.Message}");
+        }
+        finally
+        {
+            // Without this the button stayed on "Generating PDF..." and disabled after the
+            // first report, so a second one needed a reload (Dec 2026; six pages had it).
+            isSavingPdf = false;
         }
     }
 

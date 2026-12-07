@@ -620,9 +620,19 @@ public class MomentOfInertiaEngine
     {
         var messages = new List<string>();
 
+        // Bounds, not only a sign (Dec 2026, MI-05). Width = height = 1e308 passed the
+        // "> 0" test and the results page showed Infinity for A and every I and NaN for
+        // the radii of gyration. 1 um to 10 m covers every real section by orders of
+        // magnitude and keeps b*h^3 and its square roots far from overflow and underflow,
+        // so a value that passes here cannot produce a non-finite result.
         void Positive(double value, string name)
         {
-            if (value <= 0) messages.Add($"{name} must be greater than 0.");
+            if (!double.IsFinite(value) || value <= 0)
+                messages.Add($"{name} must be greater than 0.");
+            else if (value < MinDimension)
+                messages.Add($"{name} must be at least {MinDimension} mm.");
+            else if (value > MaxDimension)
+                messages.Add($"{name} must not exceed {MaxDimension:0} mm — beyond any real cross-section, and large enough to overflow the second moments.");
         }
 
         switch (SelectedShape)
@@ -702,13 +712,21 @@ public class MomentOfInertiaEngine
                 break;
         }
 
-        if (Density <= 0) messages.Add("Density must be greater than 0.");
-        if (Length <= 0) messages.Add("Length must be greater than 0.");
+        if (!double.IsFinite(Density) || Density <= 0) messages.Add("Density must be greater than 0.");
+        if (!double.IsFinite(Length) || Length <= 0) messages.Add("Length must be greater than 0.");
+        else if (Length > MaxLength) messages.Add($"Length must not exceed {MaxLength:0} mm.");
 
         return messages;
     }
 
     public bool ValidateInputs() => Validate().Count == 0;
+
+    /// <summary>Smallest accepted section dimension (mm).</summary>
+    public const double MinDimension = 0.001;
+    /// <summary>Largest accepted section dimension (mm): 10 m.</summary>
+    public const double MaxDimension = 10_000;
+    /// <summary>Largest accepted profile length (mm): 1 km.</summary>
+    public const double MaxLength = 1_000_000;
 }
 
 // ============ SHAPE TYPE ENUM ============

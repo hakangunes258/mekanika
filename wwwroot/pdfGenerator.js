@@ -80,6 +80,7 @@ function cleanText(raw) {
         .replace(/\u2032/g, "'")    // PRIME, as in K' and c'
         .replace(/\u200A/g, ' ')    // hair space
         .replace(/\u0304/g, '')     // combining macron: the chordal s-bar reads as s
+        .replace(/\u0233/g, 'y')    // precomposed y-bar (centroid), not in Latin-1
         .replace(/κ/g, 'kappa')
         .replace(/Σ/g, 'Sigma')
         .replace(/Δ/g, 'Delta')
@@ -301,13 +302,17 @@ window.generatePdf = async function (elementId, fileName) {
         // statement, the working-force note, the shaft and contact pattern assumptions. It
         // matched none of these selectors, so all seventeen of them were on the page and
         // not in the report (Nov 2026 gear report, D-09). It is drawn like a paragraph.
-        const BLOCK_SELECTOR = 'table, .alert, .note-box, img[src^="data:image"], p, ul, ol, h3, h4';
+        //
+        // .formula is moment-of-inertia's "Formulas Used" card: one <div> per equation,
+        // so the card printed its heading and nothing under it (Dec 2026 report, MI-03).
+        // Each is drawn as its own indented line.
+        const BLOCK_SELECTOR = 'table, .alert, .note-box, .formula, img[src^="data:image"], p, ul, ol, h3, h4';
 
         function cardBlocks(card) {
             return Array.from(card.querySelectorAll(BLOCK_SELECTOR)).filter(function (el) {
                 // Skip anything inside a block already drawn as a whole: a <p> in an
                 // alert, a <p> in a table cell. <li> is never selected - its list draws it.
-                var owner = el.parentElement && el.parentElement.closest('table, .alert, .note-box');
+                var owner = el.parentElement && el.parentElement.closest('table, .alert, .note-box, .formula');
                 return !owner;
             });
         }
@@ -349,6 +354,17 @@ window.generatePdf = async function (elementId, fileName) {
             curY += 1.5;
             drawWrapped(txt);
             curY += 2.5;
+        }
+
+        function drawFormula(el) {
+            // In an equation a superscript is an exponent, so it keeps a caret:
+            // flattened, "b x h³" printed as "b x h3", which reads as a variable
+            // named h3. Table units ("mm⁴") stay flat - "mm4" is the convention there
+            // and is not ambiguous.
+            var txt = cleanText(el.textContent.replace(/([A-Za-z)])([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, '$1^$2'))
+                .replace(/\s+/g, ' ').trim();
+            if (!txt) return;
+            drawWrapped(txt, { indent: 8, colour: [40, 40, 40], lead: 4.8 });
         }
 
         function drawList(el) {
@@ -568,6 +584,7 @@ window.generatePdf = async function (elementId, fileName) {
                 else if (el.tagName === 'IMG') drawImage(el);
                 else if (el.tagName === 'UL' || el.tagName === 'OL') drawList(el);
                 else if (el.tagName === 'H3' || el.tagName === 'H4') drawSubheading(el);
+                else if (el.classList.contains('formula')) drawFormula(el);
                 else drawParagraph(el);
             });
 

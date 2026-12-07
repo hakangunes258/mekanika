@@ -760,7 +760,15 @@ else
         }
     }
 
-    private void BackToInput() => showResults = false;
+    private void BackToInput()
+    {
+        // Leaving the results means the next Calculate is the visitor's own, even if
+        // these inputs arrived by a link (Dec 2026, MI-15). The banner sits inside the
+        // results branch, so without this an edited and re-run calculation kept saying
+        // "Opened from a shared link".
+        openedFromSharedLink = false;
+        showResults = false;
+    }
 
     private void ClearForm()
     {

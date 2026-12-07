@@ -3299,6 +3299,69 @@ its length series, and the spring/bearing/disc standards listed under "Still wai
 sources". Features still open: tolerance stack-up, 3D quality, a compiled input summary in the
 PDF, a share link for single bolt.
 
+### **The moment of inertia re-test (5–7 Dec 2026)**
+
+Sixth external report, `/moment-of-inertia` on the deployed `2026.11.16` build. Its section
+arithmetic all reproduces (rectangle, I-beam, C, T, L, both hollow shapes, rv on the angle, St
+Venant and Bredt I_t). Of fifteen findings, four did not hold: MI-08 (a refused Calculate *does*
+leave the results — the Nov 2026 rule), MI-09 (already fixed in `0e339fa`, not deployed when it
+was tested), MI-14 (the 2 MB PDF — the logo fix above) and MI-07 (by design). What held:
+
+- **MI-01 — Clear left the material select on the last pick and the engine on steel.** Choose
+  AlMgSi1, press New Calculation: the form still said AlMgSi1 / 2700 kg/m³ and the result was
+  computed at 7850 (117,750 kg/m on the report's case). `ClearForm` rebuilt the engine and never
+  touched `selectedMaterialIndex`. Both now go through `DefaultMaterialIndex` and
+  `OnMaterialChanged()`, on first load as well as on Clear, so the select, the density note and
+  `engine.Density` come from one place. **A select bound to a page field and an engine property
+  fed from it are two states; resetting one is not resetting the other.**
+- **MI-04 — the Nov 2026 labelling round left a duplicate id here, and claimed 0.** Every
+  dimension input was rendered by one helper, and the labelling script turned its
+  `@((MarkupString)label)` into the literal id `markupstring-label` — so all the dimension
+  fields shared one id, and "Height (h)" was announced as "Width (b)". `DimensionId(label)` now
+  slugs each label to `dim-…`. Even the default rectangle has two such fields, so the 0 that
+  round recorded cannot have been measured on this page. A runtime duplicate-id scan across
+  every calculator is part of verifying a form change now, not a grep.
+- **MI-06 — a failed or slow PDF left the button stuck on "Generating PDF…".** `isSavingPdf`
+  was reset only on the success path. A `finally` resets it now on all six pages that carry the
+  flag (moment of inertia, both bearings, compression and extension spring, taper fit).
+- **MI-03 — the formulas never reached the PDF.** `.formula` matched none of the walker's
+  selectors. It is in `BLOCK_SELECTOR` and drawn by `drawFormula`, which **keeps a caret on an
+  exponent** (`Ix = (b x h^3) / 12`, not `h3`, which reads as a variable). Table units stay flat
+  (`mm4`), which is the convention there. ȳ (U+0233) is mapped; it printed `?`.
+  `pdfGenerator.js?v=8`.
+- **MI-05 — 1e308 was a valid width.** It passed `> 0`, and the page showed Infinity for A and
+  every I and NaN for the radii. Dimensions must now be finite and between `MinDimension`
+  (0,001 mm) and `MaxDimension` (10 000 mm), the length finite and at most 1 km, the density
+  finite. The bounds are chosen so that anything accepted gives a finite answer, and
+  `EverythingAcceptedGivesFiniteResults` checks every public double at both ends.
+- **MI-11 — "I_v governs bending" was too broad.** I_v is the stiffness in the weakest
+  direction; the stress in unsymmetric bending needs the load on both principal axes, I_u and
+  I_v together, and each fibre's distance from the rotated axes, and the W_x/W_y on the page
+  are about X/Y. The alert says that now and says this calculator does not take a load
+  direction. r_v for buckling was right and stays.
+- **MI-12 — "Centroid X/Y (from origin)" read 0,00 on every shape**, because the engine moves
+  the origin to the centroid. It is now the centroid from the section's left and bottom edges —
+  the web back of a channel, the heel of an angle — which are the engine's
+  `DistanceToLeftFiber` / `DistanceToBottomFiber`. 100×100×12 angle: 29,40 mm, worked by hand.
+- **MI-13 — "1 times smaller".** The I_p/I_t ratio was printed `F0`; a solid rectangle's 1,82
+  became 2 and a box's 1,2 became 1. It reads `I_p = 1.82 × I_t` now.
+- **MI-10** — `.material-info` #6c757d on its tint (4,45:1) → `--gray-600-on-tint` #5f666e.
+- **MI-02 — sitewide, the mobile result tables hid the number.** The 760px rule held every cell
+  to one line, so a long description pushed the Value column off-screen in every table (on this
+  page it started at 211–458px of a 224px box). The description column may wrap now, and on a
+  phone the cells lose the desktop 16px side padding and the percentage widths
+  (`table.results-table` out-specifies the per-page rules without editing them, so
+  `check-table-css.mjs` is unaffected). Measured: at 375px every Value column is fully visible;
+  at 320px every one starts in view. Both stylesheets → `?v=27`.
+- **MI-15 — sitewide, the shared-link banner survived Back to Input.** Edit the inputs, run
+  again, and the visitor's own result still said "Opened from a shared link".
+  `openedFromSharedLink = false` in `BackToInput` on all thirteen pages that have the flag.
+
+**Not done:** the report's suggestion of principal-axis section moduli and a load-direction
+input (MI-11's real remedy — a feature), and `VerificationStandards = ["Reference"]`, which names
+no source; the formulas are textbook closed forms and Roark's or a steel handbook would be the
+honest citation once someone picks one.
+
 ### **The accessibility round (29–30 Nov 2026)**
 
 The four findings all three external reports shared, done in one pass. Each was
@@ -3331,7 +3394,8 @@ labels, which is how the real exceptions surfaced:
   not a field separator. **Do not infer a field pair from a slash.**
 
 The measurement that matters: every calculator reports 0 controls without a name, 0
-duplicate ids and 0 controls with more than one label. `label`, `select-name` and
+duplicate ids and 0 controls with more than one label. **(Not quite — moment of inertia's
+dimension fields all shared the id `markupstring-label` until Dec 2026; see its re-test.)** `label`, `select-name` and
 `form-field-multiple-labels` are the three rules this closes.
 
 **The closed mobile drawer is `visibility: hidden`, not merely moved.** `transform:
@@ -3786,7 +3850,7 @@ Aggressive:
 ---
 
 **Last Updated:** 2026-12-07
-**Template Version:** 3.14 (maintenance: PDF logo, helix hand, θ_oil default, key claim narrowed)
+**Template Version:** 3.15 (moment of inertia re-test; mobile table value column, shared-link banner sitewide)
 **Standard Format:** `Pages/KeyConnection.razor` + `Services/KeyConnectionEngine.cs`
 **Contact:** contact@mekanika.org
 **YouTube:** youtube@mekanika.org
