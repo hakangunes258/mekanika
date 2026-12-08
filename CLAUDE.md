@@ -1,13 +1,21 @@
 ﻿# Mekanika - Mechanical Engineering Calculator Web Application
 
 ## Project Overview
-Mekanika is a web-based mechanical engineering calculator built with Blazor WebAssembly (.NET 8). It provides various calculation modules for mechanical engineers including interference fits, taper fits, key connections, bolt calculations, bearing life calculations, and spring design.
+Mekanika is a web-based mechanical engineering calculator built with Blazor WebAssembly (.NET 10). It provides various calculation modules for mechanical engineers including interference fits, taper fits, key connections, bolt calculations, bearing life calculations, and spring design.
 
 **Technology Stack:**
 - Frontend: Blazor WebAssembly (C#)
 - Styling: Custom CSS
 - PDF Generation: JavaScript (jsPDF)
-- Target Framework: .NET 8.0
+- Target Framework: .NET 10.0 (LTS, supported to Nov 2028). Moved from .NET 8 in Dec 2026,
+  after .NET 8's support ended on 10 Nov 2026 — and the packages had been pinned at 8.0.0,
+  so the live site carried none of the 8.0.x security patches. What the move changed and
+  did not: `blazor.boot.json` no longer exists (the boot manifest is inlined into
+  `dotnet.js`); `_framework/blazor.webassembly.js` keeps its unfingerprinted name, so
+  `index.html`, `generate-static-pages.mjs` and the deploy workflow's greps needed nothing.
+  The workflow's `setup-dotnet` and the four `Microsoft.AspNetCore.Components.*` packages
+  (10.0.x) have to move together on the next bump. Verified by publishing and serving the
+  output from a server that 404s, not from `dotnet run`.
 
 ---
 
