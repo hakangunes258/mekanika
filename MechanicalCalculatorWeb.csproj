@@ -5,6 +5,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>MechanicalCalculatorWeb</RootNamespace>
+    <!-- Fingerprints blazor.webassembly.js and dotnet.js in index.html. On .NET 10
+         dotnet.js carries the boot manifest, so a CDN copy of it from the previous
+         deploy asks for assemblies that no longer exist. See CLAUDE.md. -->
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
   </PropertyGroup>
 
   <ItemGroup>

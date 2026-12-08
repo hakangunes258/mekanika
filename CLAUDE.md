@@ -9,13 +9,27 @@ Mekanika is a web-based mechanical engineering calculator built with Blazor WebA
 - PDF Generation: JavaScript (jsPDF)
 - Target Framework: .NET 10.0 (LTS, supported to Nov 2028). Moved from .NET 8 in Dec 2026,
   after .NET 8's support ended on 10 Nov 2026 — and the packages had been pinned at 8.0.0,
-  so the live site carried none of the 8.0.x security patches. What the move changed and
-  did not: `blazor.boot.json` no longer exists (the boot manifest is inlined into
-  `dotnet.js`); `_framework/blazor.webassembly.js` keeps its unfingerprinted name, so
-  `index.html`, `generate-static-pages.mjs` and the deploy workflow's greps needed nothing.
-  The workflow's `setup-dotnet` and the four `Microsoft.AspNetCore.Components.*` packages
-  (10.0.x) have to move together on the next bump. Verified by publishing and serving the
-  output from a server that 404s, not from `dotnet run`.
+  so the live site carried none of the 8.0.x security patches. The workflow's
+  `setup-dotnet` and the four `Microsoft.AspNetCore.Components.*` packages (10.0.x) have to
+  move together on the next bump.
+  **The move took the live site down twice on 8 Dec 2026, and the cause is the CDN.**
+  mekanika.org sits behind Cloudflare, which caches every static file for **four hours**
+  (`max-age=14400`, `cf-cache-status: HIT`) while HTML is not cached (`DYNAMIC`). On .NET 10
+  `blazor.boot.json` is gone and the boot manifest — every assembly's fingerprinted name —
+  is inlined into `dotnet.js`. So an unfingerprinted `blazor.webassembly.js` or `dotnet.js`
+  is a file whose *contents* change on every deploy under a name the edge keeps for four
+  hours: first the .NET 8 `blazor.webassembly.js` asked for `blazor.boot.json`, then the
+  previous build's `dotnet.js` asked for a `MechanicalCalculatorWeb.<hash>.wasm` that no
+  longer existed. Both looked like a page that never leaves its static content.
+  **The fix is `<OverrideHtmlAssetPlaceholders>` in the csproj**, the .NET 10 template's own
+  mechanism: `index.html` carries `<link rel="preload" id="webassembly" />`, an empty
+  `<script type="importmap">` and `blazor.webassembly#[.{fingerprint}].js`, and the build
+  fills in fingerprinted names for both files, so each deploy's HTML points at files no
+  cache has seen. `generate-static-pages.mjs` carries the published tag over as written.
+  **Never put an unfingerprinted framework file back in `index.html`**, and do not trust a
+  local test on this: the local server has no CDN in front of it. After a deploy, check
+  `curl -sI https://mekanika.org/_framework/<file>` for `last-modified` and
+  `cf-cache-status` before calling it done.
 
 ---
 

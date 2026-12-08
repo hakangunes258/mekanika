@@ -63,6 +63,10 @@
     </script>
 
     <base href="/" />
+    <!-- Filled in at build time (OverrideHtmlAssetPlaceholders): the preload and the
+         import map point at the fingerprinted dotnet.js of THIS build. -->
+    <link rel="preload" id="webassembly" />
+    <script type="importmap"></script>
 
     <!-- SPA deep-link restore. On GitHub Pages an unknown path (a shared calculator
          link, or the /auth/callback that Google/Supabase returns to with the session
@@ -154,7 +158,7 @@
     <script src="js/auth.js?v=2"></script>
 
     <!-- Core Blazor Framework -->
-    <script src="_framework/blazor.webassembly.js?v=10"></script>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
 
     <!-- Application Scripts -->
     <script src="js/seo.js?v=2"></script>

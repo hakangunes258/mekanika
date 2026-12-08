@@ -281,10 +281,10 @@ for (const route of routes) {
     html = replaceOnce(html, /        <div class="loading-screen">[\s\S]*?\n        <\/div>/,
         staticBody(mod, content), 'loading screen block', route);
 
-    /* Must run before the router does. The tag is carried over as index.html
-       writes it, ?v= included: that query is what moves a returning visitor and
-       the CDN off a cached boot script from the previous .NET version. */
-    const blazorTag = /    <script src="_framework\/blazor\.webassembly\.js(?:\?v=[\w.-]+)?"><\/script>/;
+    /* Must run before the router does. The tag is carried over as the build
+       wrote it: the published name is fingerprinted (blazor.webassembly.<hash>.js),
+       and that is what keeps a CDN from serving the previous deploy's copy. */
+    const blazorTag = /    <script src="_framework\/blazor\.webassembly(?:\.[a-z0-9]+)?\.js(?:\?v=[\w.-]+)?"><\/script>/;
     const blazorTagText = (html.match(blazorTag) || [''])[0];
     html = replaceOnce(html, blazorTag,
         `${SLASH_NORMALISER}${blazorTagText}`, 'blazor script tag', route);
