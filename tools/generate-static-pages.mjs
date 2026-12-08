@@ -281,9 +281,13 @@ for (const route of routes) {
     html = replaceOnce(html, /        <div class="loading-screen">[\s\S]*?\n        <\/div>/,
         staticBody(mod, content), 'loading screen block', route);
 
-    /* Must run before the router does. */
-    html = replaceOnce(html, /    <script src="_framework\/blazor\.webassembly\.js"><\/script>/,
-        `${SLASH_NORMALISER}    <script src="_framework/blazor.webassembly.js"></script>`, 'blazor script tag', route);
+    /* Must run before the router does. The tag is carried over as index.html
+       writes it, ?v= included: that query is what moves a returning visitor and
+       the CDN off a cached boot script from the previous .NET version. */
+    const blazorTag = /    <script src="_framework\/blazor\.webassembly\.js(?:\?v=[\w.-]+)?"><\/script>/;
+    const blazorTagText = (html.match(blazorTag) || [''])[0];
+    html = replaceOnce(html, blazorTag,
+        `${SLASH_NORMALISER}${blazorTagText}`, 'blazor script tag', route);
 
     const out = join(PUBLISH, route.replace(/^\//, ''), 'index.html');
     mkdirSync(dirname(out), { recursive: true });
