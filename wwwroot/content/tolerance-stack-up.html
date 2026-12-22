@@ -1,0 +1,210 @@
+<!--
+    The reference section shown under the tolerance stack-up calculator.
+
+    ONE COPY, TWO READERS. tools/generate-static-pages.mjs inlines this file into
+    the pre-boot HTML, which is what a crawler that does not run JavaScript sees;
+    Shared/ModuleContent.razor fetches the same file and renders it once Blazor
+    has taken over #app. Editing the text here changes both.
+
+    Every number was read off the running page. The worked example is the page's own
+    "Load example" (ToleranceStackEngine.Example): requirement 0.1 to 0.8 mm,
+    20 / -20 / 80 degC, no mean shift, every part normal at Cp 1.00,
+        + housing depth          130.4 +-0.05        AlMgSi1
+        - bearing 1 width         15   0 / -0.12     C45
+        - shaft shoulder length   90   h9            C45
+        - bearing 2 width         15   0 / -0.12     C45
+        - cover spigot            10   ISO 2768-f    AlMgSi1
+    The variants change one thing each and are named where they are quoted. Re-run them
+    if Services/ToleranceStackEngine.cs changes.
+
+    The ISO 2768 table is not reproduced here, on purpose - see the note on quoting
+    standards in CLAUDE.md.
+
+    SUBSCRIPTS: <pre> blocks use plain ASCII (G_max, L_i). Prose uses <sub>.
+-->
+<section class="module-content">
+
+    <h2>How a tolerance stack-up works</h2>
+
+    <p>When several parts sit side by side, the gap that is left over is not on any drawing. It
+    is the result of all the dimensions around it, and it collects all of their tolerances. A
+    <strong>tolerance stack-up</strong> follows the chain of dimensions from one side of the gap
+    to the other and works out how small and how large that <strong>closing dimension</strong>
+    can become.</p>
+
+    <p>There are two ways to add the tolerances. The <strong>worst case</strong> assumes that every
+    part is at its unfavourable limit at the same time: it is certain, and it gets expensive as the
+    chain grows. The <strong>statistical</strong> method (root sum square, RSS) uses the fact that
+    this almost never happens, and gives a narrower range that a small share of assemblies will
+    fall outside. This calculator gives both, and repeats them for the assembly temperature and
+    for the lowest and highest operating temperature, because parts of different materials do not
+    grow by the same amount.</p>
+
+    <details>
+        <summary>The equations</summary>
+        <div class="mc-body">
+<pre>Closing dimension    G      = sum( a_i * L_i )
+                     a_i    = +factor if the part opens the gap, -factor if it closes it
+
+Mid-tolerance        L_m,i  = nominal + (upper + lower) / 2
+                     t_i    = (upper - lower) / 2
+
+Worst case           G      = G_m +- sum( |a_i| * t_i )
+
+Statistical          G      = G_m +- [ m * sum( |a_i| * t_i )
+                                     + 3 * sqrt( sum( ((1 - m) * a_i * sigma_i)^2 ) ) ]
+                     never wider than the worst case
+
+sigma_i              t/3, t/4, t/5   normal, Cp = 1.00, 1.33, 1.67
+                     t/sqrt(6)       triangular
+                     t/sqrt(3)       uniform
+
+Temperature          L_i(T) = L_i * (1 + alpha_i * (T - 20))</pre>
+            <p>With no mean shift and every part at C<sub>p</sub> = 1.00, the statistical line
+            reduces to the familiar RSS formula, the root of the sum of the squared
+            tolerances.</p>
+            <table class="mc-sym">
+                <thead><tr><th>Symbol</th><th>Meaning</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr><td>G</td><td>Closing dimension: the gap, play or overlap you want to know</td><td>mm</td></tr>
+                    <tr><td>G<sub>m</sub></td><td>Closing dimension with every part at mid-tolerance</td><td>mm</td></tr>
+                    <tr><td>L<sub>i</sub></td><td>Dimension of part <em>i</em></td><td>mm</td></tr>
+                    <tr><td>a<sub>i</sub></td><td>Direction and factor of part <em>i</em></td><td>&ndash;</td></tr>
+                    <tr><td>t<sub>i</sub></td><td>Half the tolerance of part <em>i</em></td><td>mm</td></tr>
+                    <tr><td>&sigma;<sub>i</sub></td><td>Standard deviation of part <em>i</em></td><td>mm</td></tr>
+                    <tr><td>m</td><td>Mean shift: how far a process may run off centre, as a share of t</td><td>%</td></tr>
+                    <tr><td>&alpha;<sub>i</sub></td><td>Coefficient of thermal expansion</td><td>10<sup>&minus;6</sup>/K</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </details>
+
+    <details>
+        <summary>Worked example: axial play of a shaft in a housing</summary>
+        <div class="mc-body">
+            <p>A steel shaft runs in two bearings inside an aluminium housing closed by an
+            aluminium cover. The axial play must stay between 0.1 and 0.8 mm, from &minus;20 to
+            80&nbsp;&deg;C. The <em>Load example</em> button fills in these inputs.</p>
+<pre>+ Housing depth           130.4   +-0.05           aluminium
+- Bearing 1 width          15     0 / -0.12        steel
+- Shaft shoulder length    90     h9 = 0 / -0.087  steel
+- Bearing 2 width          15     0 / -0.12        steel
+- Cover spigot             10     ISO 2768-f, +-0.1  aluminium
+
+Nominal          G    = 130.4 - 15 - 90 - 15 - 10       = 0.400 mm
+Mid-tolerance    G_m  = 0.400 + 0.06 + 0.0435 + 0.06    = 0.564 mm
+Worst case       sum t = 0.05 + 0.06 + 0.0435 + 0.06 + 0.1 = 0.314 mm
+RSS              sqrt( sum t^2 )                        = 0.147 mm
+
+                 worst case         statistical        movement
+Assembly 20 C    0.250 .. 0.877     0.417 .. 0.710      0.000
+Cold    -20 C    0.195 .. 0.821     0.361 .. 0.655     -0.056
+Hot      80 C    0.333 .. 0.961     0.500 .. 0.794     +0.083</pre>
+            <p><strong>Three things to see.</strong> The nominal play is 0.400 mm, but the average
+            assembly has 0.564, because three of the tolerances are one-sided. The worst case
+            misses the upper limit in every state, while the statistical range stays inside it in
+            every state, with about 900 assemblies in a million expected outside when hot. And
+            temperature alone moves the play by 0.139 mm between cold and hot.</p>
+            <p><strong>Making it safe.</strong> Two changes are enough to meet the requirement
+            in the worst case: a tolerance of &plusmn;0.05 mm on the cover spigot instead of the
+            general one, and a housing depth of 130.27 instead of 130.4 mm. The play then runs from
+            0.115 to 0.781 mm over all three states. Neither change is enough alone.</p>
+            <p><strong>The same chain with a steel housing</strong> moves by only 0.011 mm between
+            cold and hot, because nearly everything in it now expands together.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Setting up the chain</summary>
+        <div class="mc-body">
+            <p><strong>Go round once.</strong> Start at one side of the gap and step from surface
+            to surface until you arrive at the other side. Every dimension you walk along belongs
+            in the chain, once, and no other does.</p>
+            <p><strong>Get the direction by asking one question.</strong> If this dimension alone
+            grew, would the gap get larger? If so it is <strong>+</strong>; if the gap would shrink
+            it is <strong>&minus;</strong>.</p>
+            <p><strong>Use the dimensions on the drawing.</strong> If the drawing gives the length
+            directly, do not build it from two others: each extra link adds its tolerance. A chain
+            that is too long is often a sign that the parts are dimensioned from the wrong
+            surface.</p>
+            <p><strong>The factor</strong> is 1 for a dimension along the gap. Use 0.5 when a
+            diameter acts through its radius, or the number of pieces when one part from the same
+            batch is used several times. Entering four washers as a factor of 4 treats them as
+            equal; entering them as four rows treats them as independent.</p>
+            <p><strong>Form and position</strong> are not in the chain by themselves. If a runout or
+            a parallelism matters, add it as a row with a nominal of 0 and its own &plusmn;
+            value.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Worst case or statistical?</summary>
+        <div class="mc-body">
+            <p><strong>Use the worst case</strong> when a part outside the requirement is dangerous
+            or cannot be sorted out, when the chain has only two or three links, or when you make
+            only a few pieces. It needs no assumption about how the parts are made.</p>
+            <p><strong>The statistical result pays off</strong> in chains of about four or more
+            dimensions of similar tolerance, in series production. It assumes that the parts are
+            independent of each other and that you know something about how each dimension
+            scatters.</p>
+            <p><strong>Do not trust a perfectly centred process.</strong> A tool wears, and a machine
+            is often set to one side of the tolerance on purpose. The <em>mean shift</em> field
+            allows for this. With 25&nbsp;% the example above no longer passes: the hot range
+            becomes 0.458 to 0.836 mm, and the expected share outside rises from 900 ppm to
+            2.1&nbsp;%. A result that only holds at zero shift is not a safe result.</p>
+            <p><strong>If you have no data at all</strong>, choose the uniform distribution. It says
+            that every size inside the tolerance is equally likely, which is more cautious than a
+            normal distribution.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>What is not included</summary>
+        <div class="mc-body">
+            <p>The chain is one-dimensional. Angles, tilting and two- or three-dimensional
+            effects need another method.</p>
+            <p>Parts are rigid and expand freely. Once the gap closes, the parts press on each other
+            and the real dimension no longer follows the result. An
+            <a href="interference-fit">interference fit</a> is calculated differently.</p>
+            <p>Each part has one uniform temperature. A shaft that runs hotter than its housing can
+            be entered with its own hot temperature, but the temperature itself has to come from
+            you.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Frequently asked questions</summary>
+        <div class="mc-body">
+            <p class="mc-q">Which tolerance should I tighten first?</p>
+            <p>The one at the top of the contribution table. In the statistical result the largest
+            tolerance counts even more than it looks, because the values are squared: in the example
+            the cover spigot is 31.9&nbsp;% of the worst case but 46.3&nbsp;% of the variance.
+            Tightening a small contributor costs money and changes almost nothing.</p>
+
+            <p class="mc-q">The range is narrow enough but the requirement is still not met. Why?</p>
+            <p>It sits in the wrong place. Change a nominal dimension, which costs nothing, rather
+            than a tolerance. The results give the change that centres the range.</p>
+
+            <p class="mc-q">Can I use ISO 2768 general tolerances in a stack-up?</p>
+            <p>You can, and the calculator offers the four classes of ISO 2768-1:1989. But the
+            standard says that a part beyond a general tolerance is not automatically rejected if
+            its function is not impaired. If the gap depends on a dimension, give that dimension its
+            own tolerance on the drawing.</p>
+
+            <p class="mc-q">What does the ppm figure mean?</p>
+            <p>The expected number of assemblies in a million outside the requirement, if the parts
+            scatter as assumed. It is an estimate from your assumptions, not a measurement. Whether
+            it says 5 or 50 means little; whether it says 5 or 5000 means a lot.</p>
+
+            <p class="mc-q">Why is the statistical range sometimes equal to the worst case?</p>
+            <p>With one or two uniform dimensions, or a large mean shift, three standard deviations
+            reach beyond what the parts can physically do. The range is then cut off at the worst
+            case.</p>
+
+            <p class="mc-q">Where do the limits of a class such as h9 come from?</p>
+            <p>From ISO 286-1:2010, through the same tables as the
+            <a href="limits-fits">Limits and Fits calculator</a>.</p>
+        </div>
+    </details>
+
+</section>

@@ -171,7 +171,7 @@ public class ModuleMetadataService
                 Icon = "📏",
                 Description = "ISO 286 limits and fits calculator. Limit deviations of any hole or shaft tolerance class, A to ZC and a to zc, IT01 to IT18, up to 3150 mm, and the clearance, transition or interference fit they make, with the preferable fits of ISO 286-1.",
                 Keywords = "limits and fits, ISO 286, tolerance class, H7 g6, hole basis, shaft basis, clearance fit, interference fit, transition fit, IT grade, fundamental deviation, shaft tolerance, hole tolerance",
-                RelatedModules = new[] { "interference-fit", "taper-fit", "key-connection" },
+                RelatedModules = new[] { "tolerance-stack-up", "interference-fit", "key-connection" },
                 // Verified: the engine is the standard's own tables and reading rules, not a
                 // model. Tests/Iso286Tests.cs reproduces every worked example ISO 286-1:2010
                 // prints (4.3.2.4, 4.3.2.5, 4.3.3 and the three Annex B fits) to the
@@ -181,6 +181,27 @@ public class ModuleMetadataService
                 // Services/Iso286.cs and on the results page.
                 IsVerified = true,
                 VerificationStandards = new[] { "ISO 286-1:2010" },
+                HasVideo = false
+            },
+
+            ["tolerance-stack-up"] = new ModuleInfo
+            {
+                Key = "tolerance-stack-up",
+                Name = "Tolerance Stack-Up Calculator",
+                Route = "/tolerance-stack-up",
+                Category = "Tolerances",
+                Icon = "📏",
+                Description = "Free tolerance stack-up calculator for a linear dimension chain. Worst-case and statistical (RSS) range with mean shift, thermal expansion of each part at assembly, cold and hot, ISO 286 and ISO 2768-1 tolerances, and the contribution of each dimension.",
+                Keywords = "tolerance stack-up, tolerance analysis, worst case, RSS, root sum square, statistical tolerancing, dimension chain, thermal expansion, mean shift, ISO 286, ISO 2768, gap analysis",
+                RelatedModules = new[] { "limits-fits", "interference-fit", "single-bolt" },
+                // Not verified against an outside report: none has been run. The arithmetic is
+                // checked by identities (full mean shift = worst case, none = plain RSS), by the
+                // ISO 286 fits and by a simulation in Tests/ToleranceStackTests.cs. What stays a
+                // model is the rate outside the requirement, which takes the closing dimension
+                // as normally distributed. ISO 2768-1 is the 1989 edition, read off its public
+                // Indian adoption; the edition replacing it has not been compared.
+                IsVerified = false,
+                VerificationStandards = new[] { "ISO 286-1:2010", "ISO 2768-1:1989" },
                 HasVideo = false
             },
 

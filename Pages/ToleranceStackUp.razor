@@ -1,0 +1,1076 @@
+@page "/tolerance-stack-up"
+@inject AnalyticsService Analytics
+@inject SeoService Seo
+@inject ModuleMetadataService Metadata
+@inject MaterialService MaterialService
+@inject IJSRuntime JSRuntime
+@using System.Globalization
+@using MechanicalCalculatorWeb.Models
+
+<PageTitle>Tolerance Stack-Up Calculator - Mekanika</PageTitle>
+
+<div class="page-header">
+    <h1>
+        <ModuleIcon Type="tolerance-stack-up" Size="large" Style="transparent" CustomStyle="margin-right: 12px;" />
+        Tolerance Stack-Up Calculator
+    </h1>
+    <p>Worst-case and statistical analysis of a linear dimension chain, cold and hot</p>
+</div>
+
+<SharedCalculationLoader Module="tolerance-stack-up" OnRestore="ApplyShareState" />
+
+@if (!showResults)
+{
+    <!-- INPUT FORM -->
+    <div class="form-grid">
+        <!-- Contributors -->
+        <div class="card stack-wide">
+            <div class="card-header">
+                <ModuleIcon Type="tolerance-stack-up" Size="medium" Style="solid" />
+                <h2>Contributors</h2>
+            </div>
+            <p class="field-note stack-intro">
+                Go round the chain once, from one side of the gap to the other. A dimension that makes the gap
+                larger when it grows is +, one that makes it smaller is −.
+            </p>
+
+            @for (int i = 0; i < engine.Contributors.Count; i++)
+            {
+                int index = i;
+                var c = engine.Contributors[index];
+                <div class="stack-row" @key="c">
+                    <div class="stack-row-head">
+                        <strong>A@(index + 1)</strong>
+                        <div class="stack-row-tools">
+                            <button type="button" class="btn btn-sm btn-outline" @onclick="() => Move(index, -1)" disabled="@(index == 0)" aria-label="@($"Move contributor {index + 1} up")">↑</button>
+                            <button type="button" class="btn btn-sm btn-outline" @onclick="() => Move(index, 1)" disabled="@(index == engine.Contributors.Count - 1)" aria-label="@($"Move contributor {index + 1} down")">↓</button>
+                            <button type="button" class="btn btn-sm btn-outline" @onclick="() => engine.Contributors.RemoveAt(index)" disabled="@(engine.Contributors.Count <= ToleranceStackEngine.MinContributors)" aria-label="@($"Remove contributor {index + 1}")">Remove</button>
+                        </div>
+                    </div>
+                    <div class="stack-fields">
+                        <div class="form-group stack-name">
+                            <label for="@Id(index, "name")">Name</label>
+                            <input id="@Id(index, "name")" type="text" maxlength="60" @bind="c.Name" placeholder="e.g. Housing depth" />
+                        </div>
+                        <div class="form-group">
+                            <label for="@Id(index, "direction")">Direction</label>
+                            <select id="@Id(index, "direction")" @bind="c.Direction">
+                                <option value="1">+ opens the gap</option>
+                                <option value="-1">− closes the gap</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="@Id(index, "nominal")">Nominal</label>
+                            <div class="input-group">
+                                <input id="@Id(index, "nominal")" type="number" step="0.001" min="0" @bind="c.Nominal" />
+                                <span class="unit">mm</span>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="@Id(index, "type")">Tolerance as</label>
+                            <select id="@Id(index, "type")" @bind="c.ToleranceType">
+                                <option value="@StackToleranceType.Symmetric">± symmetric</option>
+                                <option value="@StackToleranceType.Limits">Upper / lower</option>
+                                <option value="@StackToleranceType.Iso286">ISO 286 class</option>
+                                <option value="@StackToleranceType.Iso2768">ISO 2768-1 general</option>
+                            </select>
+                        </div>
+                        @switch (c.ToleranceType)
+                        {
+                            case StackToleranceType.Symmetric:
+                                <div class="form-group">
+                                    <label for="@Id(index, "sym")">± t</label>
+                                    <div class="input-group">
+                                        <input id="@Id(index, "sym")" type="number" step="0.001" min="0" @bind="c.SymmetricTolerance" />
+                                        <span class="unit">mm</span>
+                                    </div>
+                                </div>
+                                break;
+                            case StackToleranceType.Limits:
+                                <div class="form-group">
+                                    <label for="@Id(index, "upper")">Upper deviation</label>
+                                    <div class="input-group">
+                                        <input id="@Id(index, "upper")" type="number" step="0.001" @bind="c.UpperDeviation" />
+                                        <span class="unit">mm</span>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="@Id(index, "lower")">Lower deviation</label>
+                                    <div class="input-group">
+                                        <input id="@Id(index, "lower")" type="number" step="0.001" @bind="c.LowerDeviation" />
+                                        <span class="unit">mm</span>
+                                    </div>
+                                </div>
+                                break;
+                            case StackToleranceType.Iso286:
+                                <div class="form-group">
+                                    <label for="@Id(index, "class")">Class</label>
+                                    <input id="@Id(index, "class")" type="text" maxlength="6" autocapitalize="off" autocomplete="off" spellcheck="false" @bind="c.IsoClass" placeholder="H7, h9, js11" />
+                                </div>
+                                break;
+                            default:
+                                <div class="form-group">
+                                    <label for="@Id(index, "general")">Class</label>
+                                    <select id="@Id(index, "general")" @bind="c.GeneralClass">
+                                        @foreach (var g in Iso2768.Classes)
+                                        {
+                                            <option value="@g.Code">@g.Code – @g.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                                break;
+                        }
+                        <div class="form-group stack-name">
+                            <label for="@Id(index, "distribution")">Distribution</label>
+                            <select id="@Id(index, "distribution")" @bind="c.Distribution">
+                                <option value="@StackDistribution.NormalCp100">Normal, ±3σ (Cp 1.00)</option>
+                                <option value="@StackDistribution.NormalCp133">Normal, ±4σ (Cp 1.33)</option>
+                                <option value="@StackDistribution.NormalCp167">Normal, ±5σ (Cp 1.67)</option>
+                                <option value="@StackDistribution.Triangular">Triangular</option>
+                                <option value="@StackDistribution.Uniform">Uniform (no data)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="@Id(index, "factor")">Factor</label>
+                            <input id="@Id(index, "factor")" type="number" step="0.1" min="0" @bind="c.Factor" />
+                        </div>
+                        @if (engine.IncludeTemperature)
+                        {
+                            <div class="form-group stack-name">
+                                <label for="@Id(index, "material")">Material</label>
+                                <select id="@Id(index, "material")" @bind="c.MaterialName" @bind:after="() => OnMaterialChanged(c)">
+                                    <option value="">Enter α directly</option>
+                                    @foreach (var m in materials)
+                                    {
+                                        <option value="@m.Name">@m.ToString()</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="@Id(index, "alpha")">Expansion (α)</label>
+                                <div class="input-group">
+                                    <input id="@Id(index, "alpha")" type="number" step="0.1" @bind="c.Alpha" readonly="@(c.MaterialName != "")" />
+                                    <span class="unit">10⁻⁶/K</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="@Id(index, "cold")">Own cold temp.</label>
+                                <div class="input-group">
+                                    <input id="@Id(index, "cold")" type="number" step="1" @bind="c.ColdTemperature" placeholder="@Plain(engine.ColdTemperature)" />
+                                    <span class="unit">°C</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="@Id(index, "hot")">Own hot temp.</label>
+                                <div class="input-group">
+                                    <input id="@Id(index, "hot")" type="number" step="1" @bind="c.HotTemperature" placeholder="@Plain(engine.HotTemperature)" />
+                                    <span class="unit">°C</span>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    @Preview(c)
+                </div>
+            }
+
+            <div class="stack-actions">
+                <button type="button" class="btn btn-sm btn-outline" @onclick="AddContributor" disabled="@(engine.Contributors.Count >= ToleranceStackEngine.MaxContributors)">+ Add contributor</button>
+                <button type="button" class="btn btn-sm btn-outline" @onclick="LoadExample">Load example</button>
+                <span class="stack-nominal">Nominal closing dimension: <strong>@Mm(engine.Contributors.Sum(c => c.Coefficient * c.Nominal)) mm</strong></span>
+            </div>
+        </div>
+
+        <!-- Requirement -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Closing Dimension</h2>
+            </div>
+            <div class="form-group closing-name-field">
+                <label for="closing-name">Name</label>
+                <input id="closing-name" type="text" maxlength="60" @bind="engine.ClosingName" placeholder="e.g. Axial play" />
+            </div>
+            <div class="form-group">
+                <label for="required-minimum">Required Minimum (G<sub>min</sub>)</label>
+                <div class="input-group">
+                    <input id="required-minimum" type="number" step="0.001" @bind="engine.RequiredMin" placeholder="no limit" />
+                    <span class="unit">mm</span>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="required-maximum">Required Maximum (G<sub>max</sub>)</label>
+                <div class="input-group">
+                    <input id="required-maximum" type="number" step="0.001" @bind="engine.RequiredMax" placeholder="no limit" />
+                    <span class="unit">mm</span>
+                </div>
+                <small class="field-note">Leave either one empty if the function sets no limit there. A negative closing dimension is an interference.</small>
+            </div>
+        </div>
+
+        <!-- Statistics -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="operation-conditions" Size="medium" Style="solid" />
+                <h2>Statistical Model</h2>
+            </div>
+            <div class="form-group">
+                <label for="mean-shift">Mean Shift (m)</label>
+                <div class="input-group">
+                    <input id="mean-shift" type="number" step="5" min="0" max="100" @bind="engine.MeanShiftPercent" />
+                    <span class="unit">%</span>
+                </div>
+                <small class="field-note">
+                    How far each process may run off the middle of its tolerance, as a share of the half tolerance.
+                    0 % is the plain root sum of squares and assumes every process perfectly centred. 100 % is the worst case.
+                </small>
+            </div>
+        </div>
+
+        <!-- Temperature -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="operation-conditions" Size="medium" Style="solid" />
+                <h2>Temperature</h2>
+            </div>
+            <div class="form-group">
+                <label class="stack-check" for="include-temperature">
+                    <input id="include-temperature" type="checkbox" @bind="engine.IncludeTemperature" />
+                    <span>Include thermal expansion</span>
+                </label>
+                <small class="field-note">Dimensions and tolerances apply at 20 °C (ISO 1).</small>
+            </div>
+            @if (engine.IncludeTemperature)
+            {
+                <div class="form-group">
+                    <label for="assembly-temperature">Assembly</label>
+                    <div class="input-group">
+                        <input id="assembly-temperature" type="number" step="1" @bind="engine.AssemblyTemperature" />
+                        <span class="unit">°C</span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="lowest-operating-temperature">Lowest Operating (cold)</label>
+                    <div class="input-group">
+                        <input id="lowest-operating-temperature" type="number" step="1" @bind="engine.ColdTemperature" />
+                        <span class="unit">°C</span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="highest-operating-temperature">Highest Operating (hot)</label>
+                    <div class="input-group">
+                        <input id="highest-operating-temperature" type="number" step="1" @bind="engine.HotTemperature" />
+                        <span class="unit">°C</span>
+                    </div>
+                    <small class="field-note">A part that runs hotter or colder than the rest gets its own temperature in its row.</small>
+                </div>
+            }
+        </div>
+    </div>
+
+    <ValidationAlert Messages="validationMessages" />
+
+    <div class="button-group">
+        <button class="btn btn-success btn-lg @(isCalculating ? "btn-calculating" : "")" @onclick="Calculate" disabled="@isCalculating">
+            @if (isCalculating)
+            {
+                <span class="spinner"></span>
+                <span>Calculating...</span>
+            }
+            else
+            {
+                <ModuleIcon Type="calculate" Size="button" Style="default" />
+                <span>Calculate</span>
+            }
+        </button>
+        <button class="btn btn-secondary" @onclick="ClearForm" disabled="@isCalculating">
+            <ModuleIcon Type="clear" Size="button" Style="default" />
+            Clear
+        </button>
+    </div>
+}
+else
+{
+    <!-- RESULTS -->
+    @* Scrolls to the top once, as the results replace the form. *@
+    <ScrollToResults />
+    <div class="button-group" style="margin-bottom: 24px;">
+        <button class="btn btn-secondary" @onclick="BackToInput">
+            <ModuleIcon Type="back" Size="button" Style="default" />
+            Back to Input
+        </button>
+        <button class="btn btn-secondary" @onclick="ClearForm">
+            <ModuleIcon Type="new" Size="button" Style="default" />
+            New Calculation
+        </button>
+        <button class="btn btn-info @(isSavingPdf ? "btn-saving" : "")" @onclick="SaveAsPdf" disabled="@isSavingPdf">
+            @if (isSavingPdf)
+            {
+                <span class="spinner"></span>
+                <span>Generating PDF...</span>
+            }
+            else
+            {
+                <ModuleIcon Type="pdf" Size="button" Style="default" />
+                <span>Save as PDF</span>
+            }
+        </button>
+        <ShareCalculation Module="tolerance-stack-up" State="@BuildShareState()" />
+        <SaveCalculation Module="tolerance-stack-up" State="@BuildShareState()" />
+    </div>
+
+    @if (openedFromSharedLink)
+    {
+        <div class="alert alert-info" style="margin-bottom: 24px;">
+            <ModuleIcon Type="info" Size="small" Style="default" />
+            <div>
+                <strong>Opened from a shared link.</strong>
+                The inputs below came from the link and were recalculated with the current engine.
+            </div>
+        </div>
+    }
+
+    <div id="results-content">
+        <!-- Verdict -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="tolerance" Size="medium" Style="solid" />
+                <h2>@ClosingLabel</h2>
+            </div>
+            @RangeChart()
+            <div class="diagram-caption">
+                Thick bar: statistical range. Thin line: worst case. Tick: every part at mid-tolerance.@(engine.HasRequirement ? " Shaded: the requirement." : "")
+            </div>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                <tbody>
+                    @if (engine.HasRequirement)
+                    {
+                        <tr><td>Required minimum</td><td>G<sub>min</sub></td><td>@(engine.RequiredMin is { } lo ? Mm(lo) : "no limit")</td><td>mm</td></tr>
+                        <tr><td>Required maximum</td><td>G<sub>max</sub></td><td>@(engine.RequiredMax is { } hi ? Mm(hi) : "no limit")</td><td>mm</td></tr>
+                    }
+                    <tr class="@LimitClass(engine.WindowWorstMin, engine.WindowStatMin, true)"><td>Smallest, worst case@(OverStates)</td><td>–</td><td>@Mm(engine.WindowWorstMin)</td><td>mm</td></tr>
+                    <tr class="@LimitClass(engine.WindowWorstMax, engine.WindowStatMax, false)"><td>Largest, worst case@(OverStates)</td><td>–</td><td>@Mm(engine.WindowWorstMax)</td><td>mm</td></tr>
+                    <tr><td>Smallest, statistical@(OverStates)</td><td>–</td><td>@Mm(engine.WindowStatMin)</td><td>mm</td></tr>
+                    <tr><td>Largest, statistical@(OverStates)</td><td>–</td><td>@Mm(engine.WindowStatMax)</td><td>mm</td></tr>
+                    @if (engine.MaxRejectRate is { } reject)
+                    {
+                        <tr><td>Expected outside the requirement@(engine.States.Count > 1 ? ", worst state" : "")</td><td>p</td><td>@Rate(reject).Value</td><td>@Rate(reject).Unit</td></tr>
+                    }
+                </tbody>
+            </table>
+            <div class="alert @VerdictClass" style="margin-top: 16px;">
+                <ModuleIcon Type="@VerdictIcon" Size="small" Style="default" />
+                <div>@VerdictText()</div>
+            </div>
+        </div>
+
+        <!-- One card per state -->
+        @foreach (var s in engine.States)
+        {
+            <div class="card">
+                <div class="card-header">
+                    <ModuleIcon Type="@(engine.IncludeTemperature ? "operation-conditions" : "dimensions")" Size="medium" Style="solid" />
+                    <h2>@StateTitle(s)</h2>
+                </div>
+                <table class="results-table">
+                    <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                    <tbody>
+                        <tr><td>With every part at its nominal size</td><td>G<sub>nom</sub></td><td>@Mm(s.Nominal)</td><td>mm</td></tr>
+                        <tr class="highlight"><td>With every part at mid-tolerance</td><td>G<sub>m</sub></td><td>@Mm(s.Mean)</td><td>mm</td></tr>
+                        @if (engine.IncludeTemperature)
+                        {
+                            <tr><td>Moved by expansion since 20 °C</td><td>ΔG</td><td>@Signed(s.ThermalShift)</td><td>mm</td></tr>
+                        }
+                        <tr class="@LimitClass(s.WorstMin, s.StatMin, true)"><td>Worst-case minimum</td><td>–</td><td>@Mm(s.WorstMin)</td><td>mm</td></tr>
+                        <tr class="@LimitClass(s.WorstMax, s.StatMax, false)"><td>Worst-case maximum</td><td>–</td><td>@Mm(s.WorstMax)</td><td>mm</td></tr>
+                        @if (s.MarginMin is { } marginMin)
+                        {
+                            <tr><td>Worst-case margin to the required minimum</td><td>–</td><td>@Signed(marginMin)</td><td>mm</td></tr>
+                        }
+                        @if (s.MarginMax is { } marginMax)
+                        {
+                            <tr><td>Worst-case margin to the required maximum</td><td>–</td><td>@Signed(marginMax)</td><td>mm</td></tr>
+                        }
+                        <tr><td>Standard deviation</td><td>σ</td><td>@s.StdDev.ToString("0.0000", CultureInfo.InvariantCulture)</td><td>mm</td></tr>
+                        @if (s.MeanShift > 0)
+                        {
+                            <tr><td>Arithmetic part, from the mean shift</td><td>±</td><td>@Mm(s.MeanShift)</td><td>mm</td></tr>
+                        }
+                        <tr><td>Statistical minimum (3σ)</td><td>–</td><td>@Mm(s.StatMin)</td><td>mm</td></tr>
+                        <tr><td>Statistical maximum (3σ)</td><td>–</td><td>@Mm(s.StatMax)</td><td>mm</td></tr>
+                        @if (s.RejectRate is { } rate)
+                        {
+                            <tr><td>Expected outside the requirement</td><td>p</td><td>@Rate(rate).Value</td><td>@Rate(rate).Unit</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <!-- The chain -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="tolerance-stack-up" Size="medium" Style="solid" />
+                <h2>The Dimension Chain</h2>
+            </div>
+            @ChainDiagram()
+            <div class="diagram-caption">Nominal sizes to scale, head to tail. The chain starts at the dashed line, and what is left at the end is the closing dimension G.</div>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                <tbody>
+                    @for (int i = 0; i < engine.Contributors.Count; i++)
+                    {
+                        var c = engine.Contributors[i];
+                        <tr><td>@engine.Label(i) (@ToleranceText(c); @DistributionText(c.Distribution))</td><td>@Term(i)</td><td style="white-space: normal;">@Plain(c.Nominal) @Dev(c.Upper) / @Dev(c.Lower)</td><td>mm</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Who causes it -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="table" Size="medium" Style="solid" />
+                <h2>Contribution to the Variation</h2>
+            </div>
+            <h3 class="stack-sub">Share of the worst-case tolerance</h3>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                <tbody>
+                    @foreach (var i in Order(c => c.WorstCaseShare))
+                    {
+                        <tr><td>@engine.Label(i)</td><td>A@(i + 1)</td><td>@Percent(engine.Contributors[i].WorstCaseShare)</td><td>%</td></tr>
+                    }
+                </tbody>
+            </table>
+            <h3 class="stack-sub">Share of the variance (statistical)</h3>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                <tbody>
+                    @foreach (var i in Order(c => c.VarianceShare))
+                    {
+                        <tr><td>@engine.Label(i)</td><td>A@(i + 1)</td><td>@Percent(engine.Contributors[i].VarianceShare)</td><td>%</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (engine.IncludeTemperature)
+        {
+            <div class="card">
+                <div class="card-header">
+                    <ModuleIcon Type="operation-conditions" Size="medium" Style="solid" />
+                    <h2>Thermal Movement by Part</h2>
+                </div>
+                @ThermalTable("Cold", c => c.ColdMovement, c => c.ColdTemperature ?? engine.ColdTemperature)
+                @ThermalTable("Hot", c => c.HotMovement, c => c.HotTemperature ?? engine.HotTemperature)
+            </div>
+        }
+
+        <!-- Recommendation -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="design" Size="medium" Style="solid" />
+                <h2>Design Recommendation</h2>
+            </div>
+            @if (engine.HasRequirement)
+            {
+                <table class="results-table">
+                    <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                    <tbody>
+                        @if (engine.RequiredRange is { } range)
+                        {
+                            <tr><td>Range the requirement allows</td><td>–</td><td>@Mm(range)</td><td>mm</td></tr>
+                        }
+                        <tr class="highlight"><td>Range the worst case needs@(OverStates)</td><td>–</td><td>@Mm(engine.WorstRange)</td><td>mm</td></tr>
+                        <tr><td>Range the statistical result needs@(OverStates)</td><td>–</td><td>@Mm(engine.StatRange)</td><td>mm</td></tr>
+                        @if (engine.NominalCorrection is { } correction && engine.RequiredRange != null)
+                        {
+                            <tr><td>Change of the nominal that centres it</td><td>–</td><td>@Signed(correction)</td><td>mm</td></tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            <ul class="scope-list" style="margin-top: 16px;">
+                @foreach (var line in Advice())
+                {
+                    <li>@line</li>
+                }
+            </ul>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="info" Size="medium" Style="solid" />
+                <h2>What These Numbers Are, and Are Not</h2>
+            </div>
+            <ul class="scope-list">
+                @foreach (var note in engine.Notes)
+                {
+                    <li>@note</li>
+                }
+                <li>The statistical result assumes the deviations are independent. Two parts from the same batch, or the same dimension used twice, move together, and their tolerances then add like the worst case.</li>
+                <li>The rate outside the requirement treats the closing dimension as normally distributed@(engine.MeanShiftPercent > 0 ? ", with every process mean off centre towards the same bad side" : " and every process as centred"). It is an estimate from assumed distributions, not a measured one. Read its order of magnitude.</li>
+                <li>One dimension only. Form, orientation, tilt and the give of parts under load are not in the result unless you enter them as contributors, for example a runout as 0 ± t.</li>
+                @if (engine.IncludeTemperature)
+                {
+                    <li>Expansion is free and each part has one uniform temperature. If the gap closes, the parts press on each other and the real dimension no longer follows this result.</li>
+                }
+                <li>ISO 286 classes come from ISO 286-1:2010 and general tolerances from Table 1 of ISO 2768-1:1989. A new edition of ISO 2768 is being published to replace the latter and has not been compared.</li>
+            </ul>
+        </div>
+    </div>
+}
+
+<style>
+    .field-note { display: block; color: var(--gray-600-on-tint, #5f666e); font-size: 12px; margin-top: 4px; }
+
+    .stack-wide { grid-column: 1 / -1; }
+    .stack-intro { margin: 0 0 12px; font-size: 13px; }
+    .stack-row { border: 1px solid #dee2e6; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+    .stack-row-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .stack-row-tools { display: flex; gap: 6px; }
+    .stack-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 12px; align-items: start; }
+    .stack-fields .form-group { margin-bottom: 0; min-width: 0; }
+    .stack-fields .stack-name { grid-column: span 2; }
+    .stack-fields label { white-space: nowrap; }
+    /* Same height for a select, a bare box and a box with a unit tab, so a row lines up. */
+    .stack-fields select, .stack-fields input, .stack-fields .unit { height: 42px; box-sizing: border-box; }
+    /* The shared sheet styles an input only inside .input-group; these boxes have no unit. */
+    .stack-fields .form-group > input, .closing-name-field input {
+        width: 100%; box-sizing: border-box; padding: 11px 14px; border: 1.5px solid #dee2e6;
+        border-radius: 8px; font-size: 14px; background: white; transition: all 0.2s ease;
+    }
+    .stack-fields .form-group > input:focus, .closing-name-field input:focus {
+        outline: none; border-color: #0077be; box-shadow: 0 0 0 3px rgba(0, 119, 190, 0.1);
+    }
+    .stack-preview { margin-top: 8px; font-size: 13px; color: #495057; font-family: 'Consolas', 'Courier New', monospace; }
+    .stack-preview.error { color: #8a1c1c; font-family: inherit; }
+    .stack-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .stack-nominal { margin-left: auto; font-size: 14px; }
+    .btn-outline { background: transparent; border: 1px solid #2471a3; color: #2471a3; margin-left: 0; }
+    .btn-outline:disabled { opacity: 0.45; cursor: default; }
+    .stack-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    .stack-check input { width: auto; }
+    .stack-sub { font-size: 15px; margin: 16px 0 8px; color: #2c3e50; }
+
+    .stack-diagram { width: 100%; max-width: 900px; height: auto; display: block; margin: 0 auto; }
+    .diagram-caption { color: #6c757d; font-size: 12px; margin: 8px 0 16px; }
+    .scope-list { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6; color: #495057; }
+    .scope-list li + li { margin-top: 6px; }
+
+    .results-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .results-table th { background: #f8f9fa; padding: 12px 16px; text-align: left; font-weight: 600; color: #2c3e50; border-bottom: 2px solid #dee2e6; }
+    .results-table td { padding: 10px 16px; border-bottom: 1px solid #eee; }
+    .results-table tr:hover { background: #f8f9fa; }
+    .results-table tr.highlight { background: #e3f2fd; font-weight: 500; }
+    .results-table tr.warning { background: #fff8e1; }
+    .results-table tr.danger { background: #ffebee; }
+    .results-table tr.success { background: #e8f5e9; }
+
+    /* Column Alignment Styles */
+    .results-table th:nth-child(1) { width: 40%; }
+    .results-table th:nth-child(2) { width: 15%; text-align: center; }
+    .results-table th:nth-child(3) { width: 25%; text-align: right; }
+    .results-table th:nth-child(4) { width: 20%; text-align: center; }
+
+    .results-table td:nth-child(2) {
+        text-align: center;
+        font-family: 'Times New Roman', serif;
+        font-style: italic;
+        color: #666;
+    }
+
+    .results-table td:nth-child(3) {
+        text-align: right;
+        font-weight: 500;
+        font-family: 'Consolas', 'Courier New', monospace;
+    }
+
+    .results-table td:nth-child(4) {
+        text-align: center;
+        color: #666;
+    }
+
+    @@media (max-width: 480px) {
+        .stack-fields { grid-template-columns: 1fr 1fr; }
+        .stack-nominal { margin-left: 0; }
+    }
+</style>
+
+<ModuleContent Module="tolerance-stack-up" />
+
+@code {
+    private ToleranceStackEngine engine = Blank();
+    /// <summary>Why Calculate refused, shown by <see cref="ValidationAlert"/>.</summary>
+    private List<string> validationMessages = new();
+    private List<Material> materials = new();
+    private ModuleInfo moduleInfo = new();
+    private bool showResults = false;
+    private bool isCalculating = false;
+    private bool isSavingPdf = false;
+    private bool openedFromSharedLink = false;
+
+    /// <summary>The one starting state, for a fresh page and for Clear alike.</summary>
+    private static ToleranceStackEngine Blank() => new() { Contributors = { NewContributor(), NewContributor(), NewContributor() } };
+
+    /// <summary>
+    /// C45 is preselected so that switching temperature on shows a material rather than a bare
+    /// coefficient; the coefficient is the library's own.
+    /// </summary>
+    private static StackContributor NewContributor()
+    {
+        var c = new StackContributor();
+        if (MaterialService.GetMaterial("C45") is { } steel) { c.MaterialName = steel.Name; c.Alpha = steel.ThermalExpansion; }
+        return c;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Before the first await: a share link is restored on the render that follows it.
+        materials = MaterialService.GetMaterials();
+        moduleInfo = Metadata.GetModule("tolerance-stack-up");
+        await SetSeoMetadata();
+        await SetStructuredData();
+        await Analytics.TrackPageView("/tolerance-stack-up", moduleInfo.Name);
+    }
+
+    private async Task SetSeoMetadata()
+    {
+        var baseUrl = "https://mekanika.org";
+        await Seo.SetMetaTags(new SeoMetadata
+        {
+            Title = $"{moduleInfo.Name} - Worst Case and RSS Free Online Tool | Mekanika",
+            Description = moduleInfo.Description,
+            Keywords = moduleInfo.Keywords,
+            CanonicalUrl = $"{baseUrl}{moduleInfo.Route}",
+            OgTitle = moduleInfo.Name,
+            OgDescription = moduleInfo.Description,
+            OgImage = $"{baseUrl}/brand/og.png",
+            OgUrl = $"{baseUrl}{moduleInfo.Route}",
+            TwitterCard = "summary",
+            TwitterTitle = moduleInfo.Name,
+            TwitterDescription = moduleInfo.Description,
+            TwitterImage = $"{baseUrl}/brand/og.png"
+        });
+    }
+
+    private async Task SetStructuredData()
+    {
+        await Seo.SetStructuredData(new
+        {
+            context = "https://schema.org",
+            type = "SoftwareApplication",
+            name = moduleInfo.Name,
+            description = moduleInfo.Description,
+            applicationCategory = "EngineeringApplication",
+            operatingSystem = "Web Browser",
+            browserRequirements = "Requires JavaScript, WebAssembly support",
+            offers = new { type = "Offer", price = "0", priceCurrency = "USD" },
+            author = new { type = "Organization", name = "Mekanika", url = "https://mekanika.org" },
+            featureList = new[]
+            {
+                "Worst-case and statistical (RSS) tolerance stack-up with mean shift",
+                "Thermal expansion of each part: assembly, cold and hot",
+                "Tolerances as ± values, limit deviations, ISO 286 classes or ISO 2768-1 general tolerances",
+                "Contribution of each dimension and expected rate outside the requirement",
+                "PDF export",
+                "No registration required",
+                "Privacy-focused (client-side calculation)"
+            }
+        });
+    }
+
+    // ============ FORM ============
+
+    private static string Id(int index, string field) => $"stack-{index + 1}-{field}";
+
+    private void AddContributor() => engine.Contributors.Add(NewContributor());
+
+    private void Move(int index, int by)
+        => (engine.Contributors[index], engine.Contributors[index + by]) = (engine.Contributors[index + by], engine.Contributors[index]);
+
+    private void OnMaterialChanged(StackContributor c)
+    {
+        if (MaterialService.GetMaterial(c.MaterialName) is { } m) c.Alpha = m.ThermalExpansion;
+    }
+
+    private void LoadExample()
+    {
+        engine = ToleranceStackEngine.Example();
+        validationMessages.Clear();
+    }
+
+    private async Task Calculate()
+    {
+        isCalculating = true;
+        StateHasChanged();
+        await Task.Delay(250);
+        try
+        {
+            validationMessages = engine.Validate();
+
+            if (validationMessages.Count > 0)
+            {
+                // Back to the form, where the alert is. A shared link opened while results are
+                // on screen would otherwise leave the PREVIOUS results showing under the new
+                // link's banner.
+                showResults = false;
+                await Analytics.TrackCalculationError("tolerance-stack-up", "validation_failed", string.Join("; ", validationMessages));
+                return;
+            }
+
+            engine.Calculate();
+            showResults = true;
+            await Analytics.TrackCalculationCompleted("tolerance-stack-up", new Dictionary<string, object>
+            {
+                { "contributors", engine.Contributors.Count },
+                { "temperature", engine.IncludeTemperature },
+                { "mean_shift", engine.MeanShiftPercent },
+                { "verdict", engine.Verdict.ToString() }
+            });
+        }
+        catch (Exception ex)
+        {
+            await Analytics.TrackCalculationError("tolerance-stack-up", "calculation_failed", ex.Message);
+            throw;
+        }
+        finally
+        {
+            isCalculating = false;
+        }
+    }
+
+    // ============ RESULTS: formatting ============
+
+    /// <summary>Three decimals with a true minus sign, and never "−0.000".</summary>
+    private static string Mm(double mm)
+    {
+        double r = Math.Round(mm, 3, MidpointRounding.AwayFromZero);
+        return (r < 0 ? "−" : "") + Math.Abs(r).ToString("0.000", CultureInfo.InvariantCulture);
+    }
+
+    private static string Signed(double mm)
+    {
+        var text = Mm(mm);
+        return text[0] == '−' || text == "0.000" ? text : "+" + text;
+    }
+
+    /// <summary>A deviation as a drawing writes it: +0.05, −0.087, 0.</summary>
+    private static string Dev(double mm)
+    {
+        double r = Math.Round(mm, 4);
+        return r == 0 ? "0" : (r < 0 ? "−" : "+") + Math.Abs(r).ToString("0.####", CultureInfo.InvariantCulture);
+    }
+
+    private static string Plain(double v)
+        => (v < 0 ? "−" : "") + Math.Abs(v).ToString("0.####", CultureInfo.InvariantCulture);
+
+    private static string Percent(double share) => (share * 100).ToString("0.0", CultureInfo.InvariantCulture);
+
+    /// <summary>Two significant digits: the distributions behind it are assumed, not measured.</summary>
+    private static (string Value, string Unit) Rate(double p)
+    {
+        if (p <= 0) return ("0", "ppm");
+        if (p >= 0.01) return ((p * 100).ToString(p < 0.1 ? "0.0" : "0", CultureInfo.InvariantCulture), "%");
+        double ppm = p * 1e6;
+        if (ppm < 1) return ("< 1", "ppm");
+        double step = Math.Pow(10, Math.Floor(Math.Log10(ppm)) - 1);
+        return ((Math.Round(ppm / step) * step).ToString("0.#", CultureInfo.InvariantCulture), "ppm");
+    }
+
+    private string ClosingLabel => string.IsNullOrWhiteSpace(engine.ClosingName) ? "Closing Dimension" : $"Closing Dimension: {engine.ClosingName.Trim()}";
+    private string OverStates => engine.States.Count > 1 ? ", all states" : "";
+
+    private static string StateTitle(StackState s)
+        => s.Name == "Reference" ? "At 20 °C"
+         : $"{s.Name}, {Plain(s.Temperature)} °C{(s.HasOwnTemperatures ? " (some parts at their own)" : "")}";
+
+    /// <summary>+A1, −A2, or −0.5·A4 when a factor applies.</summary>
+    private string Term(int i)
+    {
+        var c = engine.Contributors[i];
+        return (c.Direction > 0 ? "+" : "−") + (c.Factor == 1 ? "" : Plain(c.Factor) + "·") + $"A{i + 1}";
+    }
+
+    private static string ToleranceText(StackContributor c) => c.ToleranceType switch
+    {
+        StackToleranceType.Iso286 => Iso286.TryParse(c.IsoClass, out var cls) ? cls.Code : c.IsoClass,
+        StackToleranceType.Iso2768 => $"ISO 2768-{c.GeneralClass}",
+        StackToleranceType.Limits => "limits",
+        _ => "±"
+    };
+
+    private static string DistributionText(StackDistribution d) => d switch
+    {
+        StackDistribution.NormalCp133 => "normal, Cp 1.33",
+        StackDistribution.NormalCp167 => "normal, Cp 1.67",
+        StackDistribution.Triangular => "triangular",
+        StackDistribution.Uniform => "uniform",
+        _ => "normal, Cp 1.00"
+    };
+
+    private IEnumerable<int> Order(Func<StackContributor, double> by)
+        => Enumerable.Range(0, engine.Contributors.Count).OrderByDescending(i => by(engine.Contributors[i]));
+
+    /// <summary>Green when the worst case meets this limit, amber when only the statistical range does.</summary>
+    private string LimitClass(double worst, double statistical, bool lower)
+    {
+        if ((lower ? engine.RequiredMin : engine.RequiredMax) is null) return "highlight";
+        bool Ok(double v) => lower ? engine.Meets(v, double.NegativeInfinity) : engine.Meets(double.PositiveInfinity, v);
+        return Ok(worst) ? "success" : Ok(statistical) ? "warning" : "danger";
+    }
+
+    private string VerdictClass => engine.Verdict switch
+    {
+        StackVerdict.WorstCaseMet => "alert-success",
+        StackVerdict.StatisticalOnly => "alert-warning",
+        StackVerdict.NotMet => "alert-danger",
+        _ => "alert-info"
+    };
+
+    private string VerdictIcon => engine.Verdict switch
+    {
+        StackVerdict.WorstCaseMet => "check",
+        StackVerdict.StatisticalOnly => "warning",
+        StackVerdict.NotMet => "error",
+        _ => "info"
+    };
+
+    private string RequirementText()
+        => engine.RequiredMin is { } lo && engine.RequiredMax is { } hi ? $"{Mm(lo)} to {Mm(hi)} mm"
+         : engine.RequiredMin is { } onlyLo ? $"at least {Mm(onlyLo)} mm"
+         : $"at most {Mm(engine.RequiredMax!.Value)} mm";
+
+    private string VerdictText()
+    {
+        string where = engine.States.Count > 1 ? " in all three temperature states" : "";
+        string worst = $"{Mm(engine.WindowWorstMin)} to {Mm(engine.WindowWorstMax)} mm";
+        string stat = $"{Mm(engine.WindowStatMin)} to {Mm(engine.WindowStatMax)} mm";
+        return engine.Verdict switch
+        {
+            StackVerdict.WorstCaseMet =>
+                $"OK: every combination of parts inside their tolerances meets the requirement ({RequirementText()}){where}. The worst case runs from {worst}.",
+            StackVerdict.StatisticalOnly =>
+                $"Met statistically, not in the worst case. The requirement is {RequirementText()}; the worst case runs from {worst}, the statistical range from {stat}. " +
+                "Whether that is acceptable depends on the assumed distributions, on independent parts, and on what a part outside the requirement costs.",
+            StackVerdict.NotMet =>
+                $"Not met. The requirement is {RequirementText()}, and even the statistical range runs from {stat}. The worst case runs from {worst}.",
+            _ =>
+                $"No requirement was entered, so there is nothing to judge. The worst case runs from {worst}, the statistical range from {stat}."
+        };
+    }
+
+    private IEnumerable<string> Advice()
+    {
+        int worstTop = Order(c => c.WorstCaseShare).First();
+        double share = engine.Contributors[worstTop].WorstCaseShare;
+
+        if (engine.HasRequirement && engine.Verdict != StackVerdict.WorstCaseMet && engine.NominalCorrection is { } shift)
+        {
+            string target = $"Change the nominal closing dimension by {Signed(shift)} mm";
+            if (engine.RequiredRange is not { } range)
+                yield return $"{target} and the worst case meets the limit without touching any tolerance.";
+            else if (engine.WorstRange <= range + ToleranceStackEngine.DisplayTolerance)
+                yield return $"{target}: the worst case is narrow enough, it only sits in the wrong place.";
+            else
+            {
+                yield return $"No change of a nominal can meet the requirement in the worst case: it needs {Mm(engine.WorstRange)} mm and {Mm(range)} mm is allowed. " +
+                             $"The tolerances{(engine.IncludeTemperature ? " and the thermal movement" : "")} would have to come down by {Mm(engine.WorstRange - range)} mm in total.";
+                if (engine.StatRange <= range + ToleranceStackEngine.DisplayTolerance && Math.Abs(shift) > ToleranceStackEngine.DisplayTolerance)
+                    yield return $"{target} to centre it. That lowers the rate outside the requirement at no cost.";
+            }
+        }
+
+        if (share > 0)
+            yield return $"The first tolerance to look at is {engine.Label(worstTop)}, with {Percent(share)} % of the worst case and {Percent(engine.Contributors[worstTop].VarianceShare)} % of the variance.";
+
+        if (engine.IncludeTemperature)
+        {
+            double cold = engine.States[1].ThermalShift, hot = engine.States[2].ThermalShift;
+            yield return $"Between cold and hot the closing dimension moves by {Mm(Math.Abs(hot - cold))} mm. No tolerance changes that; only materials, lengths or temperatures do.";
+        }
+        if (engine.MeanShiftPercent == 0)
+            yield return "The statistical range assumes every process runs exactly centred. If you have no data for that, repeat it with a mean shift of 10 to 25 % and see whether the answer changes.";
+    }
+
+    // ============ RESULTS: fragments ============
+
+    private RenderFragment Preview(StackContributor c) => __builder =>
+    {
+        if (ToleranceStackEngine.Resolve(c, out var error))
+        {
+            if (c.Nominal != 0 || c.Upper != 0 || c.Lower != 0)
+            {
+                <div class="stack-preview">@Plain(c.Nominal) @Dev(c.Upper) / @Dev(c.Lower) mm</div>
+            }
+        }
+        else if (c.Nominal != 0)
+        {
+            <div class="stack-preview error">@(char.ToUpperInvariant(error[0]) + error[1..])</div>
+        }
+    };
+
+    private RenderFragment ThermalTable(string state, Func<StackContributor, double> movement, Func<StackContributor, double> temperature) => __builder =>
+    {
+        <h3 class="stack-sub">@state</h3>
+        <table class="results-table">
+            <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+            <tbody>
+                @for (int i = 0; i < engine.Contributors.Count; i++)
+                {
+                    var c = engine.Contributors[i];
+                    <tr><td>@engine.Label(i) (α @Plain(c.Alpha), @Plain(temperature(c)) °C)</td><td>@Term(i)</td><td>@Signed(movement(c))</td><td>mm</td></tr>
+                }
+                <tr class="highlight"><td>Closing dimension</td><td>ΔG</td><td>@Signed(engine.Contributors.Sum(movement))</td><td>mm</td></tr>
+            </tbody>
+        </table>
+    };
+
+    private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    /// <summary>Requirement, worst case and statistical range of every state on one scale.</summary>
+    private RenderFragment RangeChart() => __builder =>
+    {
+        const double W = 720, x0 = 160, x1 = 650, rowH = 46, top = 26;
+        double H = top + rowH * engine.States.Count + 14;
+        double min = Math.Min(engine.WindowWorstMin, engine.RequiredMin ?? engine.RequiredMax ?? engine.WindowWorstMin);
+        double max = Math.Max(engine.WindowWorstMax, engine.RequiredMax ?? engine.RequiredMin ?? engine.WindowWorstMax);
+        double span = Math.Max(max - min, 1e-6);
+        min -= span * 0.12; max += span * 0.12;
+        double X(double v) => x0 + (v - min) / (max - min) * (x1 - x0);
+        double bottom = H - 14;
+
+        <svg class="stack-diagram" viewBox="0 0 @F(W) @F(H)" role="img" aria-label="Range of the closing dimension in each state against the requirement">
+            @if (engine.HasRequirement)
+            {
+                double left = engine.RequiredMin is { } lo ? X(lo) : x0, right = engine.RequiredMax is { } hi ? X(hi) : x1;
+                <g>
+                    <rect x="@F(left)" y="@F(top - 4)" width="@F(right - left)" height="@F(bottom - top + 4)" fill="rgba(40,167,69,0.12)" />
+                    @if (engine.RequiredMin is { } a)
+                    {
+                        <g><line x1="@F(X(a))" x2="@F(X(a))" y1="@F(top - 4)" y2="@F(bottom)" stroke="#1e7e34" stroke-width="1.5" /><text x="@F(X(a))" y="16" font-size="12" text-anchor="middle" fill="#1e7e34">@Mm(a)</text></g>
+                    }
+                    @if (engine.RequiredMax is { } b)
+                    {
+                        <g><line x1="@F(X(b))" x2="@F(X(b))" y1="@F(top - 4)" y2="@F(bottom)" stroke="#1e7e34" stroke-width="1.5" /><text x="@F(X(b))" y="16" font-size="12" text-anchor="middle" fill="#1e7e34">@Mm(b)</text></g>
+                    }
+                </g>
+            }
+            @for (int i = 0; i < engine.States.Count; i++)
+            {
+                var s = engine.States[i];
+                double y = top + rowH * i + rowH / 2;
+                <g>
+                    <text x="8" y="@F(y + 4)" font-size="13" font-weight="600" fill="#2c3e50">@($"{(s.Name == "Reference" ? "At" : s.Name)} {Plain(s.Temperature)} °C")</text>
+                    <line x1="@F(X(s.WorstMin))" x2="@F(X(s.WorstMax))" y1="@F(y)" y2="@F(y)" stroke="#2b3550" stroke-width="2" />
+                    <line x1="@F(X(s.WorstMin))" x2="@F(X(s.WorstMin))" y1="@F(y - 7)" y2="@F(y + 7)" stroke="#2b3550" stroke-width="2" />
+                    <line x1="@F(X(s.WorstMax))" x2="@F(X(s.WorstMax))" y1="@F(y - 7)" y2="@F(y + 7)" stroke="#2b3550" stroke-width="2" />
+                    <rect x="@F(X(s.StatMin))" y="@F(y - 6)" width="@F(Math.Max(X(s.StatMax) - X(s.StatMin), 1))" height="12" rx="2" fill="#0077be" />
+                    <line x1="@F(X(s.Mean))" x2="@F(X(s.Mean))" y1="@F(y - 9)" y2="@F(y + 9)" stroke="#fff" stroke-width="2" />
+                    <text x="@F(X(s.WorstMin) - 6)" y="@F(y + 4)" font-size="12" text-anchor="end" fill="#2c3e50" font-family="Consolas, monospace">@Mm(s.WorstMin)</text>
+                    <text x="@F(X(s.WorstMax) + 6)" y="@F(y + 4)" font-size="12" fill="#2c3e50" font-family="Consolas, monospace">@Mm(s.WorstMax)</text>
+                </g>
+            }
+        </svg>
+    };
+
+    /// <summary>The chain as it was entered, head to tail: a wrong direction shows at a glance.</summary>
+    private RenderFragment ChainDiagram() => __builder =>
+    {
+        const double W = 720, x0 = 210, x1 = 690, rowH = 26, top = 12;
+        int n = engine.Contributors.Count;
+        double H = top + rowH * (n + 1) + 8;
+        var ends = new List<double> { 0 };
+        foreach (var c in engine.Contributors) ends.Add(ends[^1] + c.Coefficient * c.Nominal);
+        double min = ends.Min(), max = ends.Max(), span = Math.Max(max - min, 1e-6);
+        double X(double v) => x0 + (v - min) / span * (x1 - x0);
+        double closing = ends[^1];
+        double yG = top + rowH * n + rowH / 2;
+
+        <svg class="stack-diagram" viewBox="0 0 @F(W) @F(H)" role="img" aria-label="The dimension chain drawn head to tail">
+            <line x1="@F(X(0))" x2="@F(X(0))" y1="4" y2="@F(H - 4)" stroke="#868e96" stroke-width="1" stroke-dasharray="4 4" />
+            @for (int i = 0; i < n; i++)
+            {
+                double y = top + rowH * i + rowH / 2, from = X(ends[i]), to = X(ends[i + 1]);
+                string name = engine.Label(i);
+                <g>
+                    <text x="8" y="@F(y + 4)" font-size="12" fill="#2c3e50">@($"{Term(i)}  {(name.Length > 22 ? name[..21] + "…" : name)}")</text>
+                    @Arrow(from, to, y, engine.Contributors[i].Direction > 0 ? "#0077be" : "#2b3550", 2)
+                    <line x1="@F(to)" x2="@F(to)" y1="@F(y)" y2="@F(y + rowH)" stroke="#ced4da" stroke-width="1" />
+                </g>
+            }
+            <text x="8" y="@F(yG + 4)" font-size="12" font-weight="700" fill="#2c3e50">@($"G  {Mm(closing)} mm")</text>
+            @Arrow(X(0), X(closing), yG, "#1e7e34", 4)
+        </svg>
+    };
+
+    private static RenderFragment Arrow(double from, double to, double y, string colour, double width) => __builder =>
+    {
+        // A closing dimension of tenths beside parts of a hundred millimetres is under a pixel
+        // long: draw it as a mark there rather than as an arrowhead larger than itself.
+        double length = Math.Abs(to - from), head = Math.Min(8, length), dir = Math.Sign(to - from);
+        if (length < 3)
+        {
+            <circle cx="@F((from + to) / 2)" cy="@F(y)" r="4" fill="@colour" />
+        }
+        else
+        {
+            <g>
+                <line x1="@F(from)" x2="@F(to - dir * head)" y1="@F(y)" y2="@F(y)" stroke="@colour" stroke-width="@F(width)" />
+                <path d="M @F(to) @F(y) L @F(to - dir * head) @F(y - 4.5) L @F(to - dir * head) @F(y + 4.5) Z" fill="@colour" />
+            </g>
+        }
+    };
+
+    // ============ SHARE / RESTORE ============
+
+    /// <summary>The keys are numbered per contributor, so they live in a class a test can round-trip.</summary>
+    private CalculationState BuildShareState() => ToleranceStackShare.Write(engine);
+
+    private async Task ApplyShareState(CalculationState state)
+    {
+        // The new engine has no results yet, and Calculate renders once before it runs. Leave the
+        // results view first, or a link opened over an earlier result renders an empty one.
+        showResults = false;
+        engine = ToleranceStackShare.Read(state);
+        openedFromSharedLink = true;
+        await Calculate();
+    }
+
+    private void BackToInput()
+    {
+        // The next Calculate is the visitor's own, even if these inputs arrived by a link.
+        openedFromSharedLink = false;
+        showResults = false;
+    }
+
+    private void ClearForm()
+    {
+        engine = Blank();
+        validationMessages.Clear();
+        showResults = false;
+        openedFromSharedLink = false;
+    }
+
+    private async Task SaveAsPdf()
+    {
+        isSavingPdf = true;
+        StateHasChanged();
+        try
+        {
+            var fileName = $"ToleranceStackUp-Report-{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+            await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", fileName);
+            await Analytics.TrackPdfDownload("tolerance-stack-up", fileName);
+        }
+        catch (Exception ex)
+        {
+            await Analytics.TrackCalculationError("tolerance-stack-up", "pdf_generation_failed", ex.Message);
+            await JSRuntime.InvokeVoidAsync("console.error", $"PDF generation error: {ex.Message}");
+        }
+        finally
+        {
+            isSavingPdf = false;
+        }
+    }
+}

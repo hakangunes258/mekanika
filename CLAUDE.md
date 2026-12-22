@@ -829,6 +829,7 @@ Standard emoji icons for consistency:
 | **Compression Spring** | CompressionSpring.razor | ✅ | ✅ | ✅ | inline | ✅ rows coloured inline (1,0 / 1,2) |
 | **Moment of Inertia** | MomentOfInertia.razor | ✅ | ✅ | ✅ | n/a | ✅ a section-property calculator: no safety factor exists |
 | **Limits and Fits** | LimitsFits.razor | ✅ | ✅ | ✅ | n/a | ✅ **Full Standard** (no safety factor exists: a lookup, see below) |
+| **Tolerance Stack-Up** | ToleranceStackUp.razor | ✅ | ✅ | ✅ | n/a | ✅ **Full Standard** (a verdict on the requirement, not a safety factor; see below) |
 
 ### Info / Database Pages (Standard format not required)
 
@@ -843,7 +844,7 @@ Standard emoji icons for consistency:
 
 ### Summary
 
-- ✅ **Full Standard (10/14 calc modules):** KeyConnection, InterferenceFit, TaperFit, SingleBolt, ClampConnection, ExtensionSpring, TorsionSpring, DiscSpring, GearPair, LimitsFits
+- ✅ **Full Standard (11/15 calc modules):** KeyConnection, InterferenceFit, TaperFit, SingleBolt, ClampConnection, ExtensionSpring, TorsionSpring, DiscSpring, GearPair, LimitsFits, ToleranceStackUp
 - **The other four (Dec 2026, re-read rather than carried forward):** BallBearing, RollerBearing and CompressionSpring colour their safety rows inline, each with thresholds chosen for that check (a roller bearing's S₀ wants 2,0, a spring's static check 1,2) — so a shared 1,0/1,5 helper would be a regression, not a tidy-up; if one is ever extracted it must take the thresholds explicitly, like DiscSpring's `GetBandClass`. MomentOfInertia computes section properties and has no safety factor at all, like LimitsFits. This list called all four "missing GetSafetyRowClass" for over a year.
 
 **DiscSpring names its helpers `GetBandClass` / `GetBandStatus`, and that is deliberate.** They
@@ -900,7 +901,7 @@ When updating other modules to match the keyway format:
 - Always provide units in the UI
 - Material properties are injected via `MaterialService`
 - PDF generation uses JavaScript interop with jsPDF library (`Pages/pdfGenerator.js`)
-- **Every calculator shows why Calculate refused.** All fourteen (fifteen routes — internal-gear
+- **Every calculator shows why Calculate refused.** All fifteen (sixteen routes — internal-gear
   shares gear-pair's component) fill a `List<string>` and
   render `Shared/ValidationAlert.razor` above the button (moment-of-inertia uses its own
   `validationError` string). A bare `return` in a Calculate guard is a bug: the button
@@ -917,7 +918,7 @@ When updating other modules to match the keyway format:
   *inside* the results branch on every page, so resetting `showResults` takes it off screen
   too and no separate flag is needed; adding a new calculator means adding the line.
 
-### **Result-table column rules are duplicated in thirteen pages — keep them identical**
+### **Result-table column rules are duplicated in fourteen pages — keep them identical**
 
 Every single-shape calculator declares the same `.results-table` column widths and
 alignments in its own Razor `<style>` block. `tools/check-table-css.mjs` (run by the deploy
@@ -1666,7 +1667,7 @@ discs, every part through `lathe`, every sector `[0, 1.5π]`. Four things decide
 ### **Shareable Calculation Links**
 
 Every calculation module can produce a link that reopens it with the same inputs.
-Live on **thirteen of the fourteen calculators** — `single-bolt` has no
+Live on **fourteen of the fifteen calculators** — `single-bolt` has no
 `SharedCalculationLoader`, no `ShareCalculation` and no `ApplyShareState`, which is
 worth knowing before adding one: its `OnInitializedAsync` assigns a page's worth of
 defaults *after* three awaits (see the restore race below), and that is harmless only
@@ -1723,7 +1724,7 @@ the original path and fragment.
 ### **Module Reference Content (the SEO sections)**
 
 The section under a calculator — what it computes, where the inputs come from, a worked
-example, an FAQ. Live on **all fourteen calculators** (Aug 2026; disc-spring and limits-fits Nov 2026); the mechanism is per-module and
+example, an FAQ. Live on **all fifteen calculators** (Aug 2026; disc-spring and limits-fits Nov 2026, tolerance-stack-up Dec 2026); the mechanism is per-module and
 optional, so a module with no content file simply gets no section.
 
 **Every number in every worked example was read off the running page, not out of a textbook.**
@@ -2504,7 +2505,7 @@ ISO 286-1:2010 in full: every tolerance class A–ZC / a–zc, IT01–IT18, nomi
 to 3150 mm, and the fit two classes make. `Services/Iso286.cs` (tables + the 4.3 reading rules),
 `Services/LimitsFitsEngine.cs` (the fit, Figures 10–13), `Pages/LimitsFits.razor`,
 `Tests/Iso286Tests.cs`, `wwwroot/content/limits-fits.html`. First module of the new
-**Tolerances** nav category, which the tolerance stack-up is planned to join. It was built first
+**Tolerances** nav category, which the tolerance stack-up joined in Dec 2026. It was built first
 *because* the stack-up needs it: a stack contributor should be enterable as "Ø25 H7". (Whether
 any free stack-up tool already does that has not been checked; none was opened and tried.)
 
@@ -2579,6 +2580,49 @@ are listed but not starred — H10 and h8 themselves are not first choices.
 of limits and the fit they make, judged by type (clearance / transition / interference) and by
 whether it is a preferable fit. The verdict alert follows the type. Do not invent a safety
 factor to fill the template.
+
+### **Tolerance Stack-Up — `/tolerance-stack-up` (Dec 2026)**
+
+A one-dimensional chain of 2–30 contributors, worst case and statistical, at the assembly
+temperature and at the lowest and highest operating temperature. `Services/ToleranceStackEngine.cs`,
+`Services/Iso2768.cs` (Table 1 of ISO 2768-1:1989), `Services/ToleranceStackShare.cs`,
+`Pages/ToleranceStackUp.razor`, `Tests/ToleranceStackTests.cs`,
+`wwwroot/content/tolerance-stack-up.html`. Second row of the **Tolerances** nav category.
+ISO 286 classes come from `Iso286.TryResolve`, the same call the limits-and-fits page makes.
+
+**`IsVerified = false`.** No reference report has been run. What it rests on: identities (RSS
+against the closed form, full shift = worst case, mirrored directions, shares summing to 1), a one-million-sample
+simulation, an ISO 286 fit entered as a two-link chain (36 H8/f7 gives the standard's own 25 and
+89 µm), and hand-calculated expansion.
+
+**The statistical range is the estimated-mean-shift model**, `m·Σ|a|t + 3·√Σ((1−m)|a|σ)²`,
+capped at the worst case. At m = 0 and Cp 1,00 it is plain RSS; at m = 100 % it is the worst case.
+The cap is needed: two uniform contributors have 3σ = 2,45 t against a possible 2 t.
+
+- **The rate outside the requirement is a normal approximation**, taken on the worse side of the
+  shifted mean. Bounded distributions that cannot leave the requirement report 0. The page says to
+  read its order of magnitude only.
+- **The verdict covers all temperature states at once**, and a nominal correction is computed over
+  the same window: a chain centred cold can fail hot.
+- **Expansion applies to the size including its deviation**, from the 20 °C reference, so the
+  assembly state moves as well when assembly is not at 20 °C.
+- **ISO 2768-1's table was checked cell by cell** against the identical Indian adoption
+  (IS 2102-1:1993, public). Class c above 3 up to 6 mm is ±0,3; a search summary said 0,2. A new
+  edition of ISO 2768 is being published and has **not** been compared — see `references/README.md`.
+
+**A page that REPLACES its engine on restore must leave the results view first.** Every other
+`ApplyShareState` writes into the existing engine; this one assigns a new one, and `Calculate()`
+renders once (the spinner) before it validates. With results already on screen, that render read
+`States[0]` of an engine that had none and took the page down — for a valid link as well as a
+damaged one. `showResults = false` comes before the assignment. Only opening a second link over
+visible results shows it; a first load never does.
+
+**Chart captions are `<div>`, not `<p>`.** The PDF walker prints paragraphs and does not draw
+inline SVG, so a caption written as `<p>` lands in the report describing a chart that is not there.
+(`LimitsFits.razor` still has one.)
+
+**Not modelled, and said on the page:** 2D/3D chains, form and tilt unless entered as rows,
+correlated parts, forces once the gap closes, and temperature gradients.
 
 ### **Parallel Key — the Nov 2026 review**
 
@@ -3318,7 +3362,7 @@ without a standard or a catalogue. Each was verified in a browser, not only by t
 NU314 — the NACHI catalogue the comments name is not in the repo or `references/`), DIN 912's
 M12 d_w = 18 (ISO 4762), σ_ASV (VDI 2230), js rounding (ISO 286-2), DIN 6885 above 130 mm and
 its length series, and the spring/bearing/disc standards listed under "Still waiting on
-sources". Features still open: tolerance stack-up, 3D quality, a compiled input summary in the
+sources". Features still open: 3D quality, a compiled input summary in the
 PDF, a share link for single bolt.
 
 ### **The moment of inertia re-test (5–7 Dec 2026)**
@@ -3871,8 +3915,8 @@ Aggressive:
 
 ---
 
-**Last Updated:** 2026-12-07
-**Template Version:** 3.15 (moment of inertia re-test; mobile table value column, shared-link banner sitewide)
+**Last Updated:** 2026-12-22
+**Template Version:** 3.16 (tolerance stack-up module)
 **Standard Format:** `Pages/KeyConnection.razor` + `Services/KeyConnectionEngine.cs`
 **Contact:** contact@mekanika.org
 **YouTube:** youtube@mekanika.org

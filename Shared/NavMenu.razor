@@ -7,7 +7,7 @@
     Joplin spec ("Kategorili, açılır kapanır navigasyon menüsü"), in that order:
     Shaft & Hub, Bearings, Gears, Springs, Fasteners, General, Libraries.
     Tolerances was added between Fasteners and General in Nov 2026 for limits-fits;
-    the tolerance stack-up is planned to join it.
+    the tolerance stack-up joined it in Dec 2026.
 
     Two rules the spec names explicitly and the code below implements:
       - the active module's category is open when the page loads, so the visitor
@@ -15,7 +15,7 @@
       - the mobile drawer behaviour is unchanged - MainLayout still owns `Open`.
 
     Only modules that actually exist are listed. Planned ones (Woodruff, Spline,
-    bevel/rack/worm gears, power transmission, tolerance analysis) are deliberately
+    bevel/rack/worm gears, power transmission) are deliberately
     NOT shown as greyed "coming soon" rows: a nav row that cannot be clicked is a
     dead end, and the roadmap belongs on the About page. Disc springs were on that
     list until Nov 2026 and are now a real row.
@@ -144,7 +144,8 @@
         }),
         new("Tolerances", "tolerance", new NavEntry[]
         {
-            new("limits-fits", "Limits & Fits", "limits-fits"),
+            new("limits-fits",        "Limits & Fits",      "limits-fits"),
+            new("tolerance-stack-up", "Tolerance Stack-Up", "tolerance-stack-up"),
         }),
         new("General", "geometry", new NavEntry[]
         {

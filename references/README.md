@@ -122,6 +122,13 @@ and the module is built from it. Two things it cannot settle:
   Table 2; −28 is used (see `Iso286.cs`). ISO 286-2's ef column, or a corrigendum to 286-1,
   would confirm it.
 
+### tolerance-stack-up — the new ISO 2768, a reference report
+- **The new edition of ISO 2768.** `Services/Iso2768.cs` carries Table 1 of ISO 2768-1:1989,
+  checked against the identical Indian adoption. A new edition is being published to replace
+  it; compare its linear dimension table and its rejection rule (clause 6 of the 1989 edition).
+- A worked stack-up from a commercial tool, with a mean shift and a temperature change.
+  `IsVerified = false` until one has been compared.
+
 ### Needs nothing
 
 **interference-fit**, **taper-fit** and **moment-of-inertia** have no open
