@@ -672,7 +672,7 @@ else
                 // navigation, so a link that fails validation while results are on screen would
                 // otherwise leave the PREVIOUS link's results standing under the new banner.
                 showResults = false;
-                await Analytics.TrackCalculationError("key-connection", "validation_failed", string.Join("; ", validationMessages));
+                await Analytics.TrackCalculationError("key-connection", "validation_failed");
                 return;
             }
 
@@ -684,17 +684,11 @@ else
             showResults = true;
 
             // Track successful calculation
-            await Analytics.TrackCalculationCompleted("key-connection", new Dictionary<string, object>
-            {
-                { "shaft_diameter", engine.ShaftDiameter },
-                { "key_width", engine.KeyWidth },
-                { "key_length", engine.KeyLength },
-                { "safety_factor_min", engine.SafetyFactorMin }
-            });
+            await Analytics.TrackCalculationCompleted("key-connection");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await Analytics.TrackCalculationError("key-connection", "calculation_failed", ex.Message);
+            await Analytics.TrackCalculationError("key-connection", "calculation_failed");
             throw;
         }
         finally
@@ -825,11 +819,11 @@ else
             await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", fileName);
 
             // Track PDF download
-            await Analytics.TrackPdfDownload("key-connection", fileName);
+            await Analytics.TrackPdfDownload("key-connection");
         }
         catch (Exception ex)
         {
-            await Analytics.TrackCalculationError("key-connection", "pdf_generation_failed", ex.Message);
+            await Analytics.TrackCalculationError("key-connection", "pdf_generation_failed");
             await JSRuntime.InvokeVoidAsync("console.error", $"PDF generation error: {ex.Message}");
         }
         finally

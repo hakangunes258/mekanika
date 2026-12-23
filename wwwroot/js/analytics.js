@@ -3,6 +3,10 @@
     Events go to a first-party Cloudflare Worker (analytics.mekanika.org) rather
     than straight to gtag, so ad blockers do not drop them.
 
+    That route is exactly why the consent check in sendGAEvent matters: nothing
+    in the browser would stop these events for a visitor who said no. Without an
+    "accepted" from js/consent.js no identifier is created and nothing is sent.
+
     THIS FILE MUST KEEP ITS LINE BREAKS. It shipped as a single minified line with
     a `//` comment 40 bytes in, which commented out the remaining 99% of the file:
     sendGAEvent and getSessionId were never defined, AnalyticsService caught the
@@ -65,25 +69,22 @@ function collectUserProperties() {
 
 const PROXY_URL = 'https://analytics.mekanika.org';
 
+function analyticsAllowed() {
+    return !!(window.mekanikaConsent && window.mekanikaConsent.get() === 'granted');
+}
+
 window.sendGAEvent = function (eventName, parameters) {
-    console.log("[GA4 Proxy] === Event Tracking Start ===");
-    console.log("[GA4 Proxy] Event:", eventName);
-    console.log("[GA4 Proxy] Parameters:", parameters);
+    if (!analyticsAllowed()) return false;
 
     let clientId = localStorage.getItem('ga_client_id');
     if (!clientId) {
         clientId = crypto.randomUUID();
         localStorage.setItem('ga_client_id', clientId);
-        console.log("[GA4 Proxy] Generated new client ID:", clientId);
     }
 
     const session = getOrCreateSessionId();
-    console.log("[GA4 Proxy] Session ID:", session.sessionId);
-    console.log("[GA4 Proxy] Session Number:", session.sessionNumber);
-    console.log("[GA4 Proxy] New Session:", session.isNewSession);
 
     const engagementTime = getEngagementTime(session.sessionStartTime);
-    console.log("[GA4 Proxy] Engagement Time:", engagementTime, "ms");
 
     const userProps = collectUserProperties();
 
@@ -103,7 +104,6 @@ window.sendGAEvent = function (eventName, parameters) {
     };
 
     if (session.isNewSession && eventName !== 'session_start') {
-        console.log("[GA4 Proxy] 🆕 Sending session_start event (new session detected)");
         const sessionStartPayload = {
             eventName: 'session_start',
             parameters: {
@@ -130,8 +130,6 @@ window.sendGAEvent = function (eventName, parameters) {
         sessionStorage.setItem('ga_session_data', JSON.stringify(storedSession));
     }
 
-    console.log("[GA4 Proxy] Sending to proxy:", PROXY_URL);
-    console.log("[GA4 Proxy] Full payload:", payload);
 
     fetch(PROXY_URL, {
         method: 'POST',
@@ -144,7 +142,6 @@ window.sendGAEvent = function (eventName, parameters) {
         }
         return response.json();
     }).then(data => {
-        console.log("[GA4 Proxy] ✅ Event sent successfully:", data);
         return true;
     }).catch(error => {
         console.error("[GA4 Proxy] ❌ Event failed:", error);
@@ -155,6 +152,7 @@ window.sendGAEvent = function (eventName, parameters) {
 };
 
 window.getSessionId = function () {
+    if (!analyticsAllowed()) return '';
     const session = getOrCreateSessionId();
     return session.sessionId;
 };

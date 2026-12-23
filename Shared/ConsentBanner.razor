@@ -1,0 +1,35 @@
+@implements IDisposable
+@inject ConsentService Consent
+
+@*
+    Asks once, for analytics only. Not a modal: the calculators work the same whatever the
+    answer, so nothing is blocked while it is open. The two buttons look the same on
+    purpose - declining must be as easy as accepting. Styles are in app.css.
+*@
+
+@if (Consent.IsReady && Consent.Granted == null)
+{
+    <section class="consent-banner" aria-label="Analytics choice">
+        <p>
+            May we use Google Analytics to see which calculators are used? Your inputs and
+            results are never part of it. <a href="/privacy">Privacy policy</a>
+        </p>
+        <div class="consent-actions">
+            <button class="btn btn-secondary" @onclick="() => Consent.SetAsync(false)">Decline</button>
+            <button class="btn btn-secondary" @onclick="() => Consent.SetAsync(true)">Accept</button>
+        </div>
+    </section>
+}
+
+@code {
+    protected override void OnInitialized() => Consent.Changed += OnChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await Consent.LoadAsync();
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Consent.Changed -= OnChanged;
+}

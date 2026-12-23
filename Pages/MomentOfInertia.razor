@@ -677,7 +677,7 @@ else
             // navigation, so a link that fails validation while results are on screen would
             // otherwise leave the PREVIOUS link's results standing under the new banner.
             showResults = false;
-            await Analytics.TrackCalculationError("moment-of-inertia", "validation_failed", string.Join("; ", validationMessages));
+            await Analytics.TrackCalculationError("moment-of-inertia", "validation_failed");
             isCalculating = false;
             return;
         }
@@ -688,13 +688,7 @@ else
         await ConvertSvgToBase64();
 
         // Track successful calculation
-        await Analytics.TrackCalculationCompleted("moment-of-inertia", new Dictionary<string, object>
-        {
-            { "shape_type", engine.SelectedShape.ToString() },
-            { "area", engine.Area },
-            { "moment_ix", engine.Ix },
-            { "moment_iy", engine.Iy }
-        });
+        await Analytics.TrackCalculationCompleted("moment-of-inertia");
 
         showResults = true;
         isCalculating = false;
@@ -853,7 +847,7 @@ else
         {
             var fileName = $"MomentOfInertia-Report-{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
             await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", fileName);
-            await Analytics.TrackPdfDownload("moment-of-inertia", fileName);
+            await Analytics.TrackPdfDownload("moment-of-inertia");
         }
         catch (Exception ex)
         {

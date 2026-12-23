@@ -4340,7 +4340,7 @@ else
             // navigation, so a link that fails validation while results are on screen would
             // otherwise leave the PREVIOUS link's results standing under the new banner.
             showResults = false;
-            await Analytics.TrackCalculationError(ModuleKey, "validation_failed", string.Join("; ", validationMessages));
+            await Analytics.TrackCalculationError(ModuleKey, "validation_failed");
             return;
         }
 

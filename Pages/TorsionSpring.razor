@@ -762,7 +762,7 @@ else
                 // navigation, so a link that fails validation while results are on screen would
                 // otherwise leave the PREVIOUS link's results standing under the new banner.
                 showResults = false;
-                await Analytics.TrackCalculationError("torsion-spring", "validation_failed", string.Join("; ", validationMessages));
+                await Analytics.TrackCalculationError("torsion-spring", "validation_failed");
                 return;
             }
 
@@ -781,17 +781,11 @@ else
             showResults = true;
 
             // Track successful calculation
-            await Analytics.TrackCalculationCompleted("torsion-spring", new Dictionary<string, object>
-            {
-                { "wire_diameter", engine.WireDiameter },
-                { "mean_coil_diameter", engine.MeanCoilDiameter },
-                { "active_coils", engine.ActiveCoils },
-                { "spring_rate", engine.SpringRate }
-            });
+            await Analytics.TrackCalculationCompleted("torsion-spring");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await Analytics.TrackCalculationError("torsion-spring", "calculation_failed", ex.Message);
+            await Analytics.TrackCalculationError("torsion-spring", "calculation_failed");
             throw;
         }
         finally
@@ -929,11 +923,11 @@ else
         {
             var fileName = $"TorsionSpring-Report-{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
             await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", fileName);
-            await Analytics.TrackPdfDownload("torsion-spring", fileName);
+            await Analytics.TrackPdfDownload("torsion-spring");
         }
         catch (Exception ex)
         {
-            await Analytics.TrackCalculationError("torsion-spring", "pdf_generation_failed", ex.Message);
+            await Analytics.TrackCalculationError("torsion-spring", "pdf_generation_failed");
             await JSRuntime.InvokeVoidAsync("console.error", $"PDF generation error: {ex.Message}");
         }
         finally

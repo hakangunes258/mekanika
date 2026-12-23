@@ -1111,7 +1111,7 @@ else
                 // navigation, so a link that fails validation while results are on screen would
                 // otherwise leave the PREVIOUS link's results standing under the new banner.
                 showResults = false;
-                await Analytics.TrackCalculationError("disc-spring", "validation_failed", string.Join("; ", validationMessages));
+                await Analytics.TrackCalculationError("disc-spring", "validation_failed");
                 return;
             }
 
@@ -1119,17 +1119,11 @@ else
             validationErrors = engine.Validate();
             showResults = true;
 
-            await Analytics.TrackCalculationCompleted("disc-spring", new Dictionary<string, object>
-            {
-                { "outer_diameter", engine.OuterDiameter },
-                { "thickness", engine.Thickness },
-                { "shape_number", engine.H0OverT },
-                { "stack_force", engine.Position2.StackForce }
-            });
+            await Analytics.TrackCalculationCompleted("disc-spring");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await Analytics.TrackCalculationError("disc-spring", "calculation_failed", ex.Message);
+            await Analytics.TrackCalculationError("disc-spring", "calculation_failed");
             throw;
         }
         finally
@@ -1291,11 +1285,11 @@ else
         {
             var fileName = $"DiscSpring-Report-{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
             await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", fileName);
-            await Analytics.TrackPdfDownload("disc-spring", fileName);
+            await Analytics.TrackPdfDownload("disc-spring");
         }
         catch (Exception ex)
         {
-            await Analytics.TrackCalculationError("disc-spring", "pdf_generation_failed", ex.Message);
+            await Analytics.TrackCalculationError("disc-spring", "pdf_generation_failed");
             await JSRuntime.InvokeVoidAsync("console.error", $"PDF generation error: {ex.Message}");
         }
         finally

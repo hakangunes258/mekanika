@@ -2668,7 +2668,7 @@ else
                 // navigation, so a link that fails validation while results are on screen would
                 // otherwise leave the PREVIOUS link's results standing under the new banner.
                 showResults = false;
-                await Analytics.TrackCalculationError("single-bolt", "validation_failed", string.Join("; ", validationMessages));
+                await Analytics.TrackCalculationError("single-bolt", "validation_failed");
                 return;
             }
 
@@ -2791,17 +2791,11 @@ else
             showResults = true;
 
             // Track successful calculation
-            await Analytics.TrackCalculationCompleted("single-bolt", new Dictionary<string, object>
-            {
-                { "bolt_size", input.BoltSize },
-                { "strength_class", input.StrengthClass },
-                { "axial_force_max", input.AxialForceMax },
-                { "load_case", input.LoadCase.ToString() }
-            });
+            await Analytics.TrackCalculationCompleted("single-bolt");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await Analytics.TrackCalculationError("single-bolt", "calculation_failed", ex.Message);
+            await Analytics.TrackCalculationError("single-bolt", "calculation_failed");
             throw;
         }
         finally
@@ -3078,15 +3072,15 @@ else
 
             await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", fileName);
 
-            await Analytics.TrackPdfDownload("single-bolt", fileName);
+            await Analytics.TrackPdfDownload("single-bolt");
 
         }
 
-        catch (Exception ex)
+        catch (Exception)
 
         {
 
-            await Analytics.TrackCalculationError("single-bolt", "pdf_generation_failed", ex.Message);
+            await Analytics.TrackCalculationError("single-bolt", "pdf_generation_failed");
 
         }
 

@@ -775,7 +775,7 @@ else
                 // navigation, so a link that fails validation while results are on screen would
                 // otherwise leave the PREVIOUS link's results standing under the new banner.
                 showResults = false;
-                await Analytics.TrackCalculationError("ball-bearing", "validation_failed", string.Join("; ", validationMessages));
+                await Analytics.TrackCalculationError("ball-bearing", "validation_failed");
                 return;
             }
 
@@ -801,7 +801,7 @@ else
                     // navigation, so a link that fails validation while results are on screen would
                     // otherwise leave the PREVIOUS link's results standing under the new banner.
                     showResults = false;
-                    await Analytics.TrackCalculationError("ball-bearing", "validation_failed", "f0 factor required for deep groove bearing");
+                    await Analytics.TrackCalculationError("ball-bearing", "validation_failed");
                     return;
                 }
                 var (X, Y, e, relAxialLoad) = BearingService.CalculateXYFactors(Fa_kN, Fr_kN, staticRating, f0Factor);
@@ -820,7 +820,7 @@ else
                     // navigation, so a link that fails validation while results are on screen would
                     // otherwise leave the PREVIOUS link's results standing under the new banner.
                     showResults = false;
-                    await Analytics.TrackCalculationError("ball-bearing", "validation_failed", "Angular contact bearing not selected");
+                    await Analytics.TrackCalculationError("ball-bearing", "validation_failed");
                     return;
                 }
                 eValue = selectedAngularBearing.e;
@@ -913,20 +913,11 @@ else
 
             showResults = true;
 
-            await Analytics.TrackCalculationCompleted("ball-bearing", new Dictionary<string, object>
-            {
-                { "bearing_type", selectedBearingType },
-                { "dynamic_rating", dynamicRating },
-                { "radial_load", radialLoad },
-                { "axial_load", axialLoad },
-                { "speed", speed },
-                { "basic_life_hours", basicLifeHours },
-                { "static_safety", staticSafety }
-            });
+            await Analytics.TrackCalculationCompleted("ball-bearing");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await Analytics.TrackCalculationError("ball-bearing", "calculation_failed", ex.Message);
+            await Analytics.TrackCalculationError("ball-bearing", "calculation_failed");
             throw;
         }
         finally
@@ -1074,11 +1065,11 @@ else
         {
             var fileName = $"BallBearing-Report-{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
             await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", fileName);
-            await Analytics.TrackPdfDownload("ball-bearing", fileName);
+            await Analytics.TrackPdfDownload("ball-bearing");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await Analytics.TrackCalculationError("ball-bearing", "pdf_generation_failed", ex.Message);
+            await Analytics.TrackCalculationError("ball-bearing", "pdf_generation_failed");
         }
         finally
         {

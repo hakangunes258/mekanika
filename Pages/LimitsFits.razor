@@ -481,22 +481,16 @@ else
                 // on screen would otherwise leave the PREVIOUS results showing under the new
                 // link's banner.
                 showResults = false;
-                await Analytics.TrackCalculationError("limits-fits", "validation_failed", string.Join("; ", validationMessages));
+                await Analytics.TrackCalculationError("limits-fits", "validation_failed");
                 return;
             }
 
             showResults = true;
-            await Analytics.TrackCalculationCompleted("limits-fits", new Dictionary<string, object>
-            {
-                { "nominal_size", engine.NominalSize },
-                { "hole", engine.HoleClass },
-                { "shaft", engine.ShaftClass },
-                { "fit_type", engine.HasFit ? engine.Type.ToString() : "none" }
-            });
+            await Analytics.TrackCalculationCompleted("limits-fits");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await Analytics.TrackCalculationError("limits-fits", "calculation_failed", ex.Message);
+            await Analytics.TrackCalculationError("limits-fits", "calculation_failed");
             throw;
         }
         finally
@@ -731,11 +725,11 @@ else
         {
             var fileName = $"LimitsFits-Report-{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
             await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", fileName);
-            await Analytics.TrackPdfDownload("limits-fits", fileName);
+            await Analytics.TrackPdfDownload("limits-fits");
         }
         catch (Exception ex)
         {
-            await Analytics.TrackCalculationError("limits-fits", "pdf_generation_failed", ex.Message);
+            await Analytics.TrackCalculationError("limits-fits", "pdf_generation_failed");
             await JSRuntime.InvokeVoidAsync("console.error", $"PDF generation error: {ex.Message}");
         }
         finally

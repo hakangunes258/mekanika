@@ -1298,7 +1298,7 @@ else
             // navigation, so a link that fails validation while results are on screen would
             // otherwise leave the PREVIOUS link's results standing under the new banner.
             showResults = false;
-            await Analytics.TrackCalculationError("compression-spring", "validation_failed", string.Join("; ", validationMessages));
+            await Analytics.TrackCalculationError("compression-spring", "validation_failed");
             return;
         }
 
@@ -1370,14 +1370,7 @@ else
         showResults = true;
 
         // Analytics tracking
-        await Analytics.TrackCalculationCompleted("compression-spring", new Dictionary<string, object>
-        {
-            { "wire_diameter", engine.WireDiameter },
-            { "mean_coil_diameter", engine.MeanCoilDiameter },
-            { "spring_rate", engine.SpringRateCalculated },
-            { "load_type", loadType },
-            { "shot_peened", engine.ShotPeened }
-        });
+        await Analytics.TrackCalculationCompleted("compression-spring");
     }
     
     private void CalculateFatigue()
@@ -1583,11 +1576,11 @@ else
         {
             var filename = $"CompressionSpring-Report-{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
             await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", filename);
-            await Analytics.TrackPdfDownload("compression-spring", filename);
+            await Analytics.TrackPdfDownload("compression-spring");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await Analytics.TrackCalculationError("compression-spring", "pdf_generation_failed", ex.Message);
+            await Analytics.TrackCalculationError("compression-spring", "pdf_generation_failed");
         }
         finally
         {

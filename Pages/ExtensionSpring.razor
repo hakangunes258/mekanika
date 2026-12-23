@@ -746,7 +746,7 @@ else
             // navigation, so a link that fails validation while results are on screen would
             // otherwise leave the PREVIOUS link's results standing under the new banner.
             showResults = false;
-            await Analytics.TrackCalculationError("extension-spring", "validation_failed", string.Join("; ", validationMessages));
+            await Analytics.TrackCalculationError("extension-spring", "validation_failed");
             isCalculating = false;
             return;
         }
@@ -759,21 +759,7 @@ else
         isCalculating = false;
 
         // Track calculation event
-        await Analytics.TrackCalculationCompleted("extension-spring", new Dictionary<string, object>
-        {
-            { "wire_diameter", engine.WireDiameter },
-            { "mean_coil_diameter", engine.MeanCoilDiameter },
-            { "active_coils", engine.ActiveCoils },
-            { "spring_index", engine.SpringIndex },
-            { "material_grade", engine.MaterialGrade },
-            { "hook_type", engine.HookType },
-            { "initial_tension", engine.InitialTension },
-            { "spring_rate", engine.SpringRateCalculated },
-            { "free_length", engine.FreeLength },
-            { "safety_factor_body", engine.SafetyFactorBody },
-            { "safety_factor_hook", engine.SafetyFactorHook },
-            { "critical_location", engine.CriticalLocation }
-        });
+        await Analytics.TrackCalculationCompleted("extension-spring");
     }
     
     private string GetFatigueLifeText()
@@ -899,7 +885,7 @@ else
             await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", filename);
 
             // Track PDF download
-            await Analytics.TrackPdfDownload("extension-spring", filename);
+            await Analytics.TrackPdfDownload("extension-spring");
         }
         catch (Exception ex)
         {

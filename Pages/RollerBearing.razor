@@ -648,7 +648,7 @@ else
                 // navigation, so a link that fails validation while results are on screen would
                 // otherwise leave the PREVIOUS link's results standing under the new banner.
                 showResults = false;
-                await Analytics.TrackCalculationError("roller-bearing", "validation_failed", string.Join("; ", validationMessages));
+                await Analytics.TrackCalculationError("roller-bearing", "validation_failed");
                 return;
             }
 
@@ -742,20 +742,11 @@ else
 
             showResults = true;
 
-            await Analytics.TrackCalculationCompleted("roller-bearing", new Dictionary<string, object>
-            {
-                { "bearing_type", selectedBearingType },
-                { "dynamic_rating", dynamicRating },
-                { "radial_load", radialLoad },
-                { "axial_load", axialLoad },
-                { "speed", speed },
-                { "basic_life_hours", basicLifeHours },
-                { "static_safety", staticSafety }
-            });
+            await Analytics.TrackCalculationCompleted("roller-bearing");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await Analytics.TrackCalculationError("roller-bearing", "calculation_failed", ex.Message);
+            await Analytics.TrackCalculationError("roller-bearing", "calculation_failed");
             throw;
         }
         finally
@@ -896,11 +887,11 @@ else
         {
             var fileName = $"RollerBearing-Report-{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
             await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", fileName);
-            await Analytics.TrackPdfDownload("roller-bearing", fileName);
+            await Analytics.TrackPdfDownload("roller-bearing");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await Analytics.TrackCalculationError("roller-bearing", "pdf_generation_failed", ex.Message);
+            await Analytics.TrackCalculationError("roller-bearing", "pdf_generation_failed");
         }
         finally
         {

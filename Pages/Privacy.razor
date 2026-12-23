@@ -1,8 +1,10 @@
 @page "/privacy"
+@implements IDisposable
+@inject ConsentService Consent
 
 @*
     Privacy policy. Filled with provisional values ("Mekanika" as operator, KVKK/GDPR
-    jurisdiction, 24 July 2026 effective date) at the owner's request — NOT reviewed by
+    jurisdiction, 23 December 2026 effective date) at the owner's request — NOT reviewed by
     a lawyer. Before this is relied on legally, have someone confirm the operator/legal
     entity, jurisdiction and coverage (KVKK in Türkiye + GDPR for EU users) are correct.
 *@
@@ -11,7 +13,7 @@
 
 <div class="page-header">
     <h1><ModuleIcon Type="safety" Size="large" Style="transparent" CustomStyle="margin-right: 12px;" /> Privacy Policy</h1>
-    <p>How Mekanika handles your data — last updated 24 July 2026</p>
+    <p>How Mekanika handles your data — last updated 23 December 2026</p>
 </div>
 
 <div class="card">
@@ -21,6 +23,7 @@
             Mekanika is a free engineering-calculation tool that runs in your browser.
             <strong>Your calculation inputs are processed entirely on your device</strong>
             and are never sent to a server unless you choose to save them to an account.
+            Visits are counted without cookies, and Google Analytics runs only if you accept it.
             We do not sell your data. This page explains what is collected, why, and the
             choices you have.
         </p>
@@ -56,10 +59,17 @@
         </p>
         <ul>
             <li><strong>Your email address</strong> — to identify your account and sign you in.</li>
-            <li><strong>An optional display name and company</strong> — only if you enter them.</li>
+            <li>
+                <strong>Your name and profile picture link</strong> — only if you sign in with
+                Google, which passes them on.
+            </li>
             <li>
                 <strong>Calculations you explicitly save</strong> — the input values and a
                 title you give them, so you can reopen them later.
+            </li>
+            <li>
+                <strong>Library entries you add</strong> — your own materials, gear materials
+                and bearings.
             </li>
         </ul>
         <p>
@@ -69,19 +79,60 @@
             (Frankfurt, Germany)</strong>.
         </p>
 
-        <div class="about-section-label" style="margin-top: 20px;">Analytics</div>
+        <div class="about-section-label" style="margin-top: 20px;">Counting visits</div>
         <p>
-            We use <strong>Google Analytics</strong> to understand which calculators are
-            used, in aggregate, so we can improve them. This sets cookies and collects usage
-            data such as pages visited and approximate location. The legal basis is your
-            consent and our legitimate interest in improving the service.
+            We use <strong>Cloudflare Web Analytics</strong> to count visits, for every visitor.
+            It sets no cookies and stores nothing in your browser. It receives the address of
+            the page you open, the site you came from, and how fast the page loaded; Cloudflare
+            also sees your browser type and country from the connection. The address is sent
+            without anything after a “?” or “#”, so a shared calculation's inputs are not
+            included. The legal basis is our legitimate interest in knowing how much the site
+            is used.
         </p>
+
+        <div class="about-section-label" style="margin-top: 20px;">Google Analytics</div>
+        <p>
+            If you accept, we use <strong>Google Analytics</strong> to understand which
+            calculators are used, so we can improve them. It sets cookies and collects usage
+            data: pages visited, approximate location, browser language and screen size. We
+            also record which calculator was run, and events such as saving a PDF, opening the
+            3D view, sharing a link or an entry that was refused. Those events pass through our
+            own address, analytics.mekanika.org. They name the calculator and <strong>never include your inputs or results</strong>.
+        </p>
+        <p>
+            The legal basis is your consent. Until you accept, nothing is loaded from Google
+            Analytics and none of these events are sent.
+        </p>
+        @if (Consent.IsReady)
+        {
+            <p>
+                Your current choice: <strong>@ChoiceText</strong>
+            </p>
+            <div class="button-group" style="margin-bottom: 12px;">
+                @if (Consent.Granted != false)
+                {
+                    <button class="btn btn-secondary" @onclick="() => Consent.SetAsync(false)">
+                        @(Consent.Granted == true ? "Withdraw consent" : "Decline Google Analytics")
+                    </button>
+                }
+                @if (Consent.Granted != true)
+                {
+                    <button class="btn btn-secondary" @onclick="() => Consent.SetAsync(true)">Accept Google Analytics</button>
+                }
+            </div>
+        }
 
         <div class="about-section-label" style="margin-top: 20px;">Advertising</div>
         <p>
-            This site may display ads through <strong>Google AdSense</strong>, which can use
-            cookies to serve and measure ads. You can manage ad personalisation via
-            <a href="https://adssettings.google.com" target="_blank" rel="noopener">Google Ad Settings</a>.
+            There is no advertising on this site and no advertising script is loaded.
+        </p>
+
+        <div class="about-section-label" style="margin-top: 20px;">Delivering the site</div>
+        <p>
+            As with any website, the services that deliver it see your IP address and browser
+            type: <strong>GitHub Pages</strong> hosts the site, <strong>Cloudflare</strong>
+            carries the traffic, <strong>Google Fonts</strong> supplies the typeface, and
+            Cloudflare's <strong>cdnjs</strong> supplies the PDF and 3D libraries.
         </p>
     </div>
 </div>
@@ -102,9 +153,9 @@
     <div class="policy-body">
         <p>
             Account data and saved calculations are kept until you delete them or close your
-            account. When you delete your account, your profile and all your saved
-            calculations are permanently removed. Analytics data is retained according to
-            Google's retention settings.
+            account. When you delete your account, your profile, your saved calculations and
+            your library entries are permanently removed. Analytics data is retained according to
+            Google's and Cloudflare's retention settings.
         </p>
     </div>
 </div>
@@ -118,7 +169,9 @@
         </p>
         <ul>
             <li><strong>Delete your account and all saved data</strong> yourself, from your account settings.</li>
-            <li>Edit or remove any individual saved calculation.</li>
+            <li>Open or delete any individual saved calculation.</li>
+            <li>Edit or delete the materials, gear materials and bearings you added.</li>
+            <li>Change your Google Analytics choice, above.</li>
         </ul>
         <p>
             For anything else, email <a href="mailto:contact@@mekanika.org">contact@@mekanika.org</a>
@@ -134,10 +187,10 @@
     <div class="card-header"><h2>Cookies</h2></div>
     <div class="policy-body">
         <p>
-            The calculators themselves do not require cookies. Cookies are used by the
-            analytics and advertising services above, and, if you sign in, a token is stored
-            in your browser to keep you logged in. You can clear these at any time through
-            your browser settings.
+            The calculators themselves do not require cookies. Google Analytics sets cookies
+            only if you accept it, and declining later removes them. Your browser also stores
+            your answer to that question and, if you sign in, a token that keeps you logged
+            in. You can clear these at any time through your browser settings.
         </p>
     </div>
 </div>
@@ -194,3 +247,18 @@
         margin-bottom: 8px;
     }
 </style>
+
+@code {
+    private string ChoiceText => Consent.Granted switch
+    {
+        true => "accepted",
+        false => "declined",
+        null => "not answered yet"
+    };
+
+    protected override void OnInitialized() => Consent.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Consent.Changed -= OnChanged;
+}

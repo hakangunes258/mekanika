@@ -798,7 +798,7 @@ else
                 // navigation, so a link that fails validation while results are on screen would
                 // otherwise leave the PREVIOUS link's results standing under the new banner.
                 showResults = false;
-                await Analytics.TrackCalculationError("taper-fit", "validation_failed", string.Join("; ", validationMessages));
+                await Analytics.TrackCalculationError("taper-fit", "validation_failed");
                 return;
             }
 
@@ -808,16 +808,11 @@ else
             engine.Calculate();
             showResults = true;
 
-            await Analytics.TrackCalculationCompleted("taper-fit", new Dictionary<string, object>
-            {
-                { "mean_diameter", engine.MeanDiameter },
-                { "fit_length", engine.FitLength },
-                { "taper_ratio", engine.TaperRatio }
-            });
+            await Analytics.TrackCalculationCompleted("taper-fit");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await Analytics.TrackCalculationError("taper-fit", "calculation_failed", ex.Message);
+            await Analytics.TrackCalculationError("taper-fit", "calculation_failed");
             throw;
         }
         finally
@@ -949,11 +944,11 @@ else
         {
             var fileName = $"TaperFit-Report-{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
             await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", fileName);
-            await Analytics.TrackPdfDownload("taper-fit", fileName);
+            await Analytics.TrackPdfDownload("taper-fit");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await Analytics.TrackCalculationError("taper-fit", "pdf_generation_failed", ex.Message);
+            await Analytics.TrackCalculationError("taper-fit", "pdf_generation_failed");
         }
         finally
         {

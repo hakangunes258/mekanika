@@ -716,23 +716,17 @@ else
                 // on screen would otherwise leave the PREVIOUS results showing under the new
                 // link's banner.
                 showResults = false;
-                await Analytics.TrackCalculationError("tolerance-stack-up", "validation_failed", string.Join("; ", validationMessages));
+                await Analytics.TrackCalculationError("tolerance-stack-up", "validation_failed");
                 return;
             }
 
             engine.Calculate();
             showResults = true;
-            await Analytics.TrackCalculationCompleted("tolerance-stack-up", new Dictionary<string, object>
-            {
-                { "contributors", engine.Contributors.Count },
-                { "temperature", engine.IncludeTemperature },
-                { "mean_shift", engine.MeanShiftPercent },
-                { "verdict", engine.Verdict.ToString() }
-            });
+            await Analytics.TrackCalculationCompleted("tolerance-stack-up");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await Analytics.TrackCalculationError("tolerance-stack-up", "calculation_failed", ex.Message);
+            await Analytics.TrackCalculationError("tolerance-stack-up", "calculation_failed");
             throw;
         }
         finally
@@ -1061,11 +1055,11 @@ else
         {
             var fileName = $"ToleranceStackUp-Report-{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
             await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", fileName);
-            await Analytics.TrackPdfDownload("tolerance-stack-up", fileName);
+            await Analytics.TrackPdfDownload("tolerance-stack-up");
         }
         catch (Exception ex)
         {
-            await Analytics.TrackCalculationError("tolerance-stack-up", "pdf_generation_failed", ex.Message);
+            await Analytics.TrackCalculationError("tolerance-stack-up", "pdf_generation_failed");
             await JSRuntime.InvokeVoidAsync("console.error", $"PDF generation error: {ex.Message}");
         }
         finally

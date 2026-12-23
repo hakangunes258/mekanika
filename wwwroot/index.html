@@ -105,21 +105,12 @@
          but kept ?v=5, so returning visitors got the old file and the modal rendered
          as unstyled markup dumped into the middle of the form. Same number on both
          means there is one thing to remember, not two. -->
-    <link href="css/modern-icons.css?v=27" rel="stylesheet" />
-    <link href="css/app.css?v=27" rel="stylesheet" />
+    <link href="css/modern-icons.css?v=28" rel="stylesheet" />
+    <link href="css/app.css?v=28" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
-    <!-- Google tag (gtag.js) -->
-    <script src="https://www.googletagmanager.com/gtag/js?id=G-ZKK6W37JVN"></script>
-    <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-        gtag('config', 'G-ZKK6W37JVN');
-    </script>
-
-    <!-- Google AdSense -->
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5282385534686397" crossorigin="anonymous"></script>
+    <!-- No analytics or advertising tag belongs here. js/consent.js loads Google Analytics
+         after the visitor accepts it, and AdSense was removed - see that file. -->
 </head>
 <body>
     <div id="app">
@@ -150,8 +141,12 @@
          startup, before the first render. -->
     <script src="js/shell.js?v=3"></script>
 
+    <!-- The visitor's analytics choice; loads Google Analytics only once accepted.
+         Before analytics.js, which asks it, and before Blazor, whose banner reads it. -->
+    <script src="js/consent.js?v=1"></script>
+
     <!-- Analytics Wrapper (BEFORE Blazor scripts) -->
-    <script src="js/analytics.js?v=2"></script>
+    <script src="js/analytics.js?v=3"></script>
 
     <!-- Auth storage helper. Must load BEFORE Blazor, because the persisted session is
          restored during host startup (Program.cs) before the app's first render. -->

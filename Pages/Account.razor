@@ -41,8 +41,9 @@ else
         <div class="card-header"><h2>Delete account</h2></div>
         <div style="padding: 8px 4px; line-height: 1.7; color: #495057;">
             <p>
-                Permanently deletes your account and <strong>every calculation you have
-                saved</strong>. This cannot be undone.
+                Permanently deletes your account, <strong>every calculation you have
+                saved</strong>, and the materials, gear materials and bearings you have added.
+                This cannot be undone.
             </p>
 
             @if (deleteError != null)
@@ -59,7 +60,7 @@ else
             else
             {
                 <div class="alert alert-warning" style="margin: 12px 0;">
-                    <div>Are you sure? This removes your account and all saved calculations for good.</div>
+                    <div>Are you sure? This removes your account, all saved calculations and your library entries for good.</div>
                 </div>
                 <div class="button-group">
                     <button class="btn btn-danger @(isDeleting ? "btn-calculating" : "")"

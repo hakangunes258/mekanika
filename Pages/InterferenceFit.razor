@@ -729,7 +729,7 @@ else
                 // navigation, so a link that fails validation while results are on screen would
                 // otherwise leave the PREVIOUS link's results standing under the new banner.
                 showResults = false;
-                await Analytics.TrackCalculationError("interference-fit", "validation_failed", string.Join("; ", validationMessages));
+                await Analytics.TrackCalculationError("interference-fit", "validation_failed");
                 return;
             }
 
@@ -741,17 +741,11 @@ else
             showResults = true;
 
             // Track successful calculation
-            await Analytics.TrackCalculationCompleted("interference-fit", new Dictionary<string, object>
-            {
-                { "nominal_diameter", engine.NominalDiameter },
-                { "fit_length", engine.FitLength },
-                { "max_contact_pressure", engine.MaxContactPressure },
-                { "safety_factor_sliding", engine.SafetyFactorSliding }
-            });
+            await Analytics.TrackCalculationCompleted("interference-fit");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await Analytics.TrackCalculationError("interference-fit", "calculation_failed", ex.Message);
+            await Analytics.TrackCalculationError("interference-fit", "calculation_failed");
             throw;
         }
         finally
@@ -898,11 +892,11 @@ else
             await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", fileName);
 
             // Track PDF download
-            await Analytics.TrackPdfDownload("interference-fit", fileName);
+            await Analytics.TrackPdfDownload("interference-fit");
         }
         catch (Exception ex)
         {
-            await Analytics.TrackCalculationError("interference-fit", "pdf_generation_failed", ex.Message);
+            await Analytics.TrackCalculationError("interference-fit", "pdf_generation_failed");
             await JSRuntime.InvokeVoidAsync("console.error", $"PDF generation error: {ex.Message}");
         }
         finally

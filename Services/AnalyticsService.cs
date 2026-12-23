@@ -5,6 +5,14 @@ namespace MechanicalCalculatorWeb.Services;
 /// <summary>
 /// Google Analytics 4 event tracking service for Mekanika
 /// Provides typed methods for tracking user interactions across calculator modules
+///
+/// NOTHING A VISITOR TYPES, AND NO RESULT, MAY BE SENT FROM HERE. The privacy page says so.
+/// Until Dec 2026 thirteen calculators passed diameters, loads and safety factors along with
+/// "calculation_completed", and the validation messages (which quote the inputs) along with
+/// "calculation_error". The methods therefore take a module name and a fixed event type and
+/// nothing else - do not add a parameters dictionary or a message back.
+///
+/// Events leave the browser only after the visitor accepted analytics (js/consent.js).
 /// </summary>
 public class AnalyticsService
 {
@@ -15,44 +23,22 @@ public class AnalyticsService
         _jsRuntime = jsRuntime;
     }
 
-    /// <summary>
-    /// Track successful calculation completion
-    /// </summary>
+    /// <summary>Track successful calculation completion. The module only, never its inputs.</summary>
     /// <param name="moduleName">Calculator module name (e.g., "key-connection")</param>
-    /// <param name="parameters">Optional calculation parameters to track</param>
-    public async Task TrackCalculationCompleted(string moduleName, Dictionary<string, object>? parameters = null)
-    {
-        var eventParams = new Dictionary<string, object>
+    public Task TrackCalculationCompleted(string moduleName)
+        => TrackEvent("calculation_completed", new Dictionary<string, object>
         {
-            { "module_name", moduleName },
-            { "timestamp", DateTime.UtcNow.ToString("o") }
-        };
+            { "module_name", moduleName }
+        });
 
-        if (parameters != null)
-        {
-            foreach (var param in parameters)
-            {
-                eventParams[param.Key] = param.Value;
-            }
-        }
-
-        await TrackEvent("calculation_completed", eventParams);
-    }
-
-    /// <summary>
-    /// Track PDF export/download
-    /// </summary>
+    /// <summary>Track PDF export/download</summary>
     /// <param name="moduleName">Calculator module name</param>
-    /// <param name="fileName">Generated PDF filename</param>
-    public async Task TrackPdfDownload(string moduleName, string fileName)
-    {
-        await TrackEvent("pdf_download", new Dictionary<string, object>
+    public Task TrackPdfDownload(string moduleName)
+        => TrackEvent("pdf_download", new Dictionary<string, object>
         {
             { "module_name", moduleName },
-            { "file_name", fileName },
             { "file_type", "pdf" }
         });
-    }
 
     /// <summary>
     /// Track opening the 3D geometry viewer from a results page
@@ -93,20 +79,17 @@ public class AnalyticsService
     }
 
     /// <summary>
-    /// Track calculation errors and validation failures
+    /// Track calculation errors and validation failures. The message itself stays in the
+    /// browser: validation messages quote the values that were entered.
     /// </summary>
     /// <param name="moduleName">Calculator module name</param>
-    /// <param name="errorType">Type of error (e.g., "validation_failed", "calculation_failed")</param>
-    /// <param name="errorMessage">Optional error message or details</param>
-    public async Task TrackCalculationError(string moduleName, string errorType, string? errorMessage = null)
-    {
-        await TrackEvent("calculation_error", new Dictionary<string, object>
+    /// <param name="errorType">Fixed error type (e.g., "validation_failed", "calculation_failed")</param>
+    public Task TrackCalculationError(string moduleName, string errorType)
+        => TrackEvent("calculation_error", new Dictionary<string, object>
         {
             { "module_name", moduleName },
-            { "error_type", errorType },
-            { "error_message", errorMessage ?? "unknown" }
+            { "error_type", errorType }
         });
-    }
 
     /// <summary>
     /// Track video tutorial clicks (for future YouTube integration)
@@ -201,73 +184,18 @@ public class AnalyticsService
     }
 
     /// <summary>
-    /// Check if gtag is fully loaded and ready to use
+    /// Hands one event to js/analytics.js, which drops it unless the visitor accepted
+    /// analytics. Fails silently: analytics must never disturb a calculation.
     /// </summary>
-    /// <returns>True if gtag function exists and is callable</returns>
-    private async Task<bool> IsGtagReady()
-    {
-        try
-        {
-            var result = await _jsRuntime.InvokeAsync<string>("eval", "typeof gtag");
-            return result == "function";
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    /// <summary>
-    /// Generic event tracking method (private)
-    /// Calls gtag JavaScript function via interop
-    /// Waits for gtag to be ready before sending events (handles Blazor WASM timing issues)
-    /// Fails silently to prevent disruption of user experience
-    /// </summary>
-    /// <param name="eventName">GA4 event name</param>
-    /// <param name="parameters">Event parameters</param>
     private async Task TrackEvent(string eventName, Dictionary<string, object> parameters)
     {
         try
         {
-            // Wait for gtag to be ready (max 5 seconds, 10 retries × 500ms)
-            bool isReady = false;
-            for (int i = 0; i < 10; i++)
-            {
-                if (await IsGtagReady())
-                {
-                    isReady = true;
-                    break;
-                }
-
-                Console.WriteLine($"[Analytics] Waiting for gtag... attempt {i + 1}/10");
-                await Task.Delay(500); // Wait 500ms between checks
-            }
-
-            if (!isReady)
-            {
-                Console.WriteLine($"[Analytics] ERROR: gtag not ready after 5 seconds for event '{eventName}'");
-                return;
-            }
-
-            // Use JavaScript wrapper for better error handling
-            Console.WriteLine($"[Analytics] Sending event via wrapper: {eventName}");
-            var success = await _jsRuntime.InvokeAsync<bool>("sendGAEvent", eventName, parameters);
-
-            if (success)
-            {
-                Console.WriteLine($"[Analytics] ✅ Event sent successfully: {eventName}");
-            }
-            else
-            {
-                Console.WriteLine($"[Analytics] ❌ Event failed: {eventName}");
-                Console.WriteLine($"[Analytics] Check browser console for [GA4 Wrapper] logs");
-            }
+            await _jsRuntime.InvokeAsync<bool>("sendGAEvent", eventName, parameters);
         }
-        catch (Exception ex)
+        catch
         {
-            // Fail silently - analytics failures should not break user experience
-            // Log to console for debugging
-            Console.WriteLine($"[Analytics] ERROR: Event '{eventName}' failed: {ex.Message}");
+            // storage blocked, script missing or offline: no event, no consequence
         }
     }
 }

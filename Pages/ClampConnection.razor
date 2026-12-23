@@ -765,7 +765,7 @@ else
                 // navigation, so a link that fails validation while results are on screen would
                 // otherwise leave the PREVIOUS link's results standing under the new banner.
                 showResults = false;
-                await Analytics.TrackCalculationError("clamp-connection", "validation_error", string.Join("; ", validationMessages));
+                await Analytics.TrackCalculationError("clamp-connection", "validation_error");
                 return;
             }
 
@@ -776,17 +776,11 @@ else
             showResults = true;
 
             // Track successful calculation
-            await Analytics.TrackCalculationCompleted("clamp-connection", new Dictionary<string, object>
-            {
-                { "shaft_diameter", engine.ShaftDiameter },
-                { "clamp_outer_diameter", engine.ClampOuterDiameter },
-                { "number_of_bolts", engine.NumberOfBolts },
-                { "safety_factor_min", engine.SafetyFactorMin }
-            });
+            await Analytics.TrackCalculationCompleted("clamp-connection");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await Analytics.TrackCalculationError("clamp-connection", "calculation_failed", ex.Message);
+            await Analytics.TrackCalculationError("clamp-connection", "calculation_failed");
             throw;
         }
         finally

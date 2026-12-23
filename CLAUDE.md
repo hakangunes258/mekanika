@@ -1174,67 +1174,29 @@ Thumbnail:
 
 ### **SEO & Analytics Implementation**
 
-**A. Google Analytics 4 Migration (URGENT)**
-```html
-<!-- Add to wwwroot/index.html <head> section -->
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', 'G-XXXXXXXXXX');
-</script>
-```
+**A–B. Analytics: only after consent, and never with inputs (Dec 2026)**
 
-**B. Enhanced Event Tracking**
-```csharp
-// Create: Services/AnalyticsService.cs
-public class AnalyticsService
-{
-    private readonly IJSRuntime _js;
+The privacy page said inputs never leave the device while thirteen calculators sent diameters,
+loads and safety factors to GA4 with `calculation_completed`, and validation messages (which quote
+the inputs) with `calculation_error`. It had been so since `analytics.js` was repaired in Aug 2026.
 
-    public async Task TrackCalculation(string moduleName, Dictionary<string, object> parameters)
-    {
-        await _js.InvokeVoidAsync("gtag", "event", "calculation_completed", new
-        {
-            module_name = moduleName,
-            timestamp = DateTime.UtcNow,
-            user_inputs = parameters.Count
-        });
-    }
-
-    public async Task TrackPdfDownload(string moduleName)
-    {
-        await _js.InvokeVoidAsync("gtag", "event", "pdf_download", new
-        {
-            module_name = moduleName,
-            file_type = "pdf"
-        });
-    }
-
-    public async Task TrackError(string moduleName, string errorType)
-    {
-        await _js.InvokeVoidAsync("gtag", "event", "calculation_error", new
-        {
-            module_name = moduleName,
-            error_type = errorType
-        });
-    }
-
-    public async Task TrackVideoClick(string videoUrl)
-    {
-        await _js.InvokeVoidAsync("gtag", "event", "video_click", new
-        {
-            video_url = videoUrl,
-            source = "module_page"
-        });
-    }
-}
-
-// Register in Program.cs:
-builder.Services.AddScoped<AnalyticsService>();
-```
+- **`AnalyticsService` methods take a module name and a fixed event type, nothing else.** Do not add
+  a parameters dictionary or a message back; the privacy page promises there is none.
+- **`js/consent.js` is the only place Google Analytics is loaded**, and only after the visitor
+  accepts. `sendGAEvent` asks the same answer, because the first-party Worker route would otherwise
+  carry events for someone who declined. `Shared/ConsentBanner.razor` asks; `/privacy` lets it be
+  changed; both go through `ConsentService`. Declining also removes the cookies and identifiers.
+- **Cloudflare Web Analytics counts every visitor, and it is not in this repo.** Cloudflare injects
+  its beacon into the HTML at the edge, and only for requests that look like a browser, so a plain
+  `curl` does not show it and neither does the local server. No cookies or storage; measured on the
+  live site, it sends the page address without `?` and `#`. It is outside the consent banner, and
+  `/privacy` says so. This is the visitor count to watch; GA4 now covers only those who accept.
+- **AdSense was removed and must not return as a bare script tag.** Measured: its request to
+  doubleclick.net carried the full `location.href` INCLUDING the fragment, i.e. the inputs of a
+  shared link (`#s=…`), and the sign-in callback has its tokens in the same place. GA4 strips the
+  fragment. Check any third-party script for this before adding it.
+- `Tests/PrivacyTests.cs` fails if a tracker tag returns to `index.html` or an event gains data.
+- When something new is collected or stored, `/privacy` changes in the same commit.
 
 **C. SEO Meta Tags (Per Page)**
 ```razor

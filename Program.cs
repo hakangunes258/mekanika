@@ -53,6 +53,7 @@ builder.Services.AddSingleton<MaterialService>();
 
 // Analytics & SEO Services
 builder.Services.AddScoped<AnalyticsService>();
+builder.Services.AddScoped<ConsentService>();
 builder.Services.AddScoped<SeoService>();
 builder.Services.AddSingleton<ModuleMetadataService>();
 
