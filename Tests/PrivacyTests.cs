@@ -27,10 +27,9 @@ public class PrivacyTests
     [Fact]
     public void An_event_can_carry_only_names()
     {
-        // Numbers and dictionaries are how inputs got out. The feedback rating (1-5) is the
-        // one number that is not an engineering value.
+        // Numbers and dictionaries are how inputs got out.
         var offenders = typeof(AnalyticsService).GetMethods()
-            .Where(m => m.Name.StartsWith("Track") && m.Name != nameof(AnalyticsService.TrackFeedbackSubmitted))
+            .Where(m => m.Name.StartsWith("Track"))
             .SelectMany(m => m.GetParameters().Select(p => (m.Name, p)))
             .Where(x => x.p.ParameterType != typeof(string) && x.p.ParameterType != typeof(bool)
                         || x.p.Name!.Contains("message", StringComparison.OrdinalIgnoreCase))

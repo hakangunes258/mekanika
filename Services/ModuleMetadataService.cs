@@ -43,6 +43,9 @@ public class ModuleMetadataService
             .ToList();
     }
 
+    /// <summary>How many calculators there are: every module but the databases and information pages.</summary>
+    public int CalculatorCount => GetAllModules().Count(m => m.Category != "Reference");
+
     /// <summary>
     /// Get all calculator modules (excludes utility pages)
     /// </summary>
@@ -600,8 +603,4 @@ public class ModuleInfo
     public bool HasVideo { get; set; }
     public string? VideoId { get; set; }
     public string? VideoTitle { get; set; }
-
-    // Feedback and rating properties
-    public double? AverageRating { get; set; }
-    public int? RatingCount { get; set; }
 }

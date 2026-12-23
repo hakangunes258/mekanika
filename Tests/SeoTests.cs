@@ -85,4 +85,12 @@ public class SeoTests
         Assert.All(pages, p => Assert.DoesNotMatch(new Regex("aggregateRating|ratingValue|SeoService"), File.ReadAllText(p)));
         Assert.DoesNotMatch(new Regex("aggregateRating|ratingValue"), Read("tools", "generate-static-pages.mjs"));
     }
+
+    [Fact]
+    public void The_about_page_lists_every_calculator()
+    {
+        var about = File.ReadAllText(Path.Combine(Root(), "Pages", "About.razor"));
+
+        Assert.Equal(new ModuleMetadataService().CalculatorCount, Regex.Matches(about, "class=\"module-row\"").Count);
+    }
 }

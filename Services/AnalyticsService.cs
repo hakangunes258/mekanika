@@ -138,52 +138,6 @@ public class AnalyticsService
     }
 
     /// <summary>
-    /// Track user feedback submission
-    /// </summary>
-    /// <param name="moduleName">Calculator module name</param>
-    /// <param name="rating">Star rating (1-5)</param>
-    /// <param name="hasComment">Whether user provided a comment</param>
-    public async Task TrackFeedbackSubmitted(string moduleName, int rating, bool hasComment)
-    {
-        await TrackEvent("feedback_submitted", new Dictionary<string, object>
-        {
-            { "module_name", moduleName },
-            { "rating", rating },
-            { "has_comment", hasComment },
-            { "feedback_type", "star_rating" }
-        });
-    }
-
-    /// <summary>
-    /// Track when user skips feedback widget
-    /// </summary>
-    /// <param name="moduleName">Calculator module name</param>
-    public async Task TrackFeedbackSkipped(string moduleName)
-    {
-        await TrackEvent("feedback_skipped", new Dictionary<string, object>
-        {
-            { "module_name", moduleName },
-            { "action", "dismissed" }
-        });
-    }
-
-    /// <summary>
-    /// Get current session ID for tracking
-    /// </summary>
-    /// <returns>Session ID string or empty if not available</returns>
-    public async Task<string> GetSessionId()
-    {
-        try
-        {
-            return await _jsRuntime.InvokeAsync<string>("getSessionId");
-        }
-        catch
-        {
-            return string.Empty;
-        }
-    }
-
-    /// <summary>
     /// Hands one event to js/analytics.js, which drops it unless the visitor accepted
     /// analytics. Fails silently: analytics must never disturb a calculation.
     /// </summary>

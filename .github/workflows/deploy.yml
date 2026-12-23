@@ -40,7 +40,7 @@ jobs:
         # 45/15/25/15, which only shows when two pages are put side by side.
         run: node tools/check-table-css.mjs
 
-      - name: Set up .NET 8
+      - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x

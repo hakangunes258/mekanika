@@ -63,9 +63,6 @@ builder.Services.AddScoped<ConsentService>();
 builder.Services.AddScoped<SeoService>();
 builder.Services.AddSingleton<ModuleMetadataService>();
 
-// Feedback Service
-builder.Services.AddScoped<FeedbackService>();
-
 // Shareable calculation links (state layer reused by cloud save later)
 builder.Services.AddScoped<CalculationShareService>();
 

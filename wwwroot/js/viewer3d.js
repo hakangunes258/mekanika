@@ -26,6 +26,8 @@ window.mekanika3d = (function () {
     'use strict';
 
     const THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+    // Pins the exact file. A new version needs a new hash, or the viewer will not open.
+    const THREE_INTEGRITY = 'sha512-dLxUelApnYxpLt6K2iomGngnHO83iUvZytA3YjDUCjT0HDOHKXnVYdf3hU4JjM8uEhxf9nD1/ey98U3t2vZ0qQ==';
 
     let threeLoading = null;
     let session = null;   // live viewer state, null when closed
@@ -39,6 +41,8 @@ window.mekanika3d = (function () {
         threeLoading = new Promise((resolve, reject) => {
             const s = document.createElement('script');
             s.src = THREE_URL;
+            s.integrity = THREE_INTEGRITY;
+            s.crossOrigin = 'anonymous';
             s.async = true;
             s.onload = () => window.THREE ? resolve(window.THREE)
                                           : reject(new Error('three.js loaded but THREE is undefined'));

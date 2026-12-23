@@ -5,7 +5,6 @@
 @inject MaterialService MaterialService
 @inject AnalyticsService Analytics
 @inject ModuleMetadataService Metadata
-@inject FeedbackService Feedback
 @inject IJSRuntime JSRuntime
 
 @* Note: BoltService is used via static using directive above *@
@@ -90,7 +89,7 @@
                 <div class="input-group">
                     <input id="bolt-length" type="number" step="1" min="10" @bind="boltLength" />
                     <span class="unit">mm</span>
-                    <button class="btn btn-sm btn-secondary" @onclick="AutoSizeBoltLength" style="margin-left: 8px;">
+                    <button class="btn btn-sm btn-secondary" @onclick="AutoSizeBoltLength" style="margin-left: 8px;" aria-label="Set the bolt length automatically" title="Set the bolt length automatically">
                         <ModuleIcon Type="gear" Size="small" Style="default" />
                     </button>
                 </div>

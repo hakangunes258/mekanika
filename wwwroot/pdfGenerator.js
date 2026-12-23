@@ -173,7 +173,6 @@ function rowFill(row) {
 //   generatePdf(elementId, fileName)
 // ============================================================
 window.generatePdf = async function (elementId, fileName) {
-    console.log(`[PDF v7] Starting for #${elementId}`);
 
     const element = document.getElementById(elementId);
     if (!element) { alert('Error: Could not find content element.'); return; }
@@ -213,7 +212,7 @@ window.generatePdf = async function (elementId, fileName) {
 
             function fallbackHeader() {
                 doc.setFontSize(15);
-                doc.setTextColor(102, 126, 234);
+                doc.setTextColor(0, 119, 190);
                 doc.setFont('helvetica', 'bold');
                 doc.text('MEKANIKA', margin, 15);
             }
@@ -437,7 +436,7 @@ window.generatePdf = async function (elementId, fileName) {
                 var iX = (pageW - iW) / 2;
                 doc.addImage(img.src, 'PNG', iX, curY, iW, 0);
                 curY += 58;
-            } catch (e) { console.warn('[PDF v7] Image error:', e); }
+            } catch (e) { console.warn('[PDF] Image error:', e); }
         }
 
         function drawTable(table) {
@@ -557,7 +556,6 @@ window.generatePdf = async function (elementId, fileName) {
         const sections = Array.from(element.querySelectorAll('.card, .alert')).filter(function (el) {
             return el.classList.contains('card') || !el.parentElement.closest('.card, .alert');
         });
-        console.log(`[PDF v8] Found ${cards.length} cards, ${sections.length - cards.length} top-level alerts`);
 
         let ci = -1;
         sections.forEach((card) => {
@@ -570,7 +568,7 @@ window.generatePdf = async function (elementId, fileName) {
             // The header plus something under it. 18 reserved the bar alone, which is
             // how disc spring's last page came out as a title and nothing else.
             checkBreak(34);
-            doc.setFillColor(102, 126, 234);
+            doc.setFillColor(0, 119, 190);
             doc.roundedRect(margin, curY, cW, 9, 1.5, 1.5, 'F');
             doc.setFontSize(11);
             doc.setTextColor(255, 255, 255);
@@ -613,10 +611,9 @@ window.generatePdf = async function (elementId, fileName) {
         }
 
         doc.save(fileName);
-        console.log('[PDF v7] Done.');
 
     } catch (err) {
-        console.error('[PDF v7] Error:', err);
+        console.error('[PDF] Error:', err);
         alert('PDF generation error: ' + err.message);
     } finally {
         const ld = document.getElementById('pdf-loading');

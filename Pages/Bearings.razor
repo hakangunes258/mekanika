@@ -39,7 +39,9 @@
         
         <div class="form-group">
             <label for="search-designation">Search Designation</label>
-            <input id="search-designation" type="text" @bind="searchText" placeholder="e.g. 6205" />
+            <div class="input-group">
+                <input id="search-designation" type="text" @bind="searchText" @bind:event="oninput" placeholder="e.g. 6205" />
+            </div>
         </div>
     </div>
 </div>
@@ -48,7 +50,7 @@
 <div class="card">
     <div class="card-header">
         <ModuleIcon Type="bearing-database" Size="medium" Style="solid" />
-        <h2>Bearing Catalog (@FilteredBearingsWithDetails.Count() bearings)</h2>
+        <h2>Bearing Catalog (@BearingCount)</h2>
         <div class="header-actions">
             <AuthorizeView>
                 <Authorized>
@@ -445,6 +447,15 @@
 
         /// <summary>Non-null for a bearing the signed-in user added; drives the badge and row actions.</summary>
         public string? CustomId { get; set; }
+    }
+
+    private string BearingCount
+    {
+        get
+        {
+            var count = FilteredBearingsWithDetails.Count();
+            return count == 1 ? "1 bearing" : $"{count} bearings";
+        }
     }
 
     private IEnumerable<BearingDisplayItem> FilteredBearingsWithDetails

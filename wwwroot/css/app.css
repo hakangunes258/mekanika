@@ -591,3 +591,23 @@ html, body {
 @media print {
     .consent-banner { display: none; }
 }
+
+/* The page for an address that does not exist (App.razor). */
+.not-found {
+    text-align: center;
+    padding: 72px 20px;
+}
+
+.not-found h1 {
+    font-size: 72px;
+    line-height: 1;
+    color: var(--primary);
+    outline: none;
+}
+
+.not-found p {
+    font-size: 18px;
+    margin: 16px 0 24px;
+}
+
+.not-found .btn { text-decoration: none; }

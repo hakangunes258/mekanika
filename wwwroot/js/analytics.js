@@ -9,7 +9,7 @@
 
     THIS FILE MUST KEEP ITS LINE BREAKS. It shipped as a single minified line with
     a `//` comment 40 bytes in, which commented out the remaining 99% of the file:
-    sendGAEvent and getSessionId were never defined, AnalyticsService caught the
+    sendGAEvent was never defined, AnalyticsService caught the
     interop error and "failed silently", and not one custom event was ever sent.
     (Plain GA4 page views kept working - those come from the gtag snippet in
     index.html, which is a separate thing.) Never minify this file, and use block
@@ -151,12 +151,6 @@ window.sendGAEvent = function (eventName, parameters) {
     return true;
 };
 
-window.getSessionId = function () {
-    if (!analyticsAllowed()) return '';
-    const session = getOrCreateSessionId();
-    return session.sessionId;
-};
-
 /*
     Developer aid: call window.checkProxyStatus() from the browser console to see
     whether the Worker is reachable and what the current session looks like.
@@ -189,5 +183,3 @@ window.checkProxyStatus = function () {
         return false;
     });
 };
-
-console.log('Mekanika analytics helpers loaded');
