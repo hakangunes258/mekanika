@@ -2,10 +2,7 @@
 @using MechanicalCalculatorWeb.Services
 @using static MechanicalCalculatorWeb.Services.BoltService
 @inject AnalyticsService Analytics
-@inject SeoService Seo
 @inject ModuleMetadataService Metadata
-
-<PageTitle>Bolt Database - Mekanika</PageTitle>
 
 <div class="page-header">
     <h1>
@@ -340,64 +337,8 @@
         // Load module metadata
         moduleInfo = Metadata.GetModule("boltdatabase");
 
-        // Set SEO metadata
-        await SetSeoMetadata();
-
-        // Set structured data
-        await SetStructuredData();
-
         // Track page view
         await Analytics.TrackPageView("/boltdatabase", moduleInfo.Name);
-    }
-
-    private async Task SetSeoMetadata()
-    {
-        var baseUrl = "https://mekanika.org";
-        var seo = new SeoMetadata
-        {
-            Title = $"{moduleInfo.Name} - Free Engineering Reference | Mekanika",
-            Description = moduleInfo.Description,
-            Keywords = moduleInfo.Keywords,
-            CanonicalUrl = $"{baseUrl}{moduleInfo.Route}",
-            OgTitle = moduleInfo.Name,
-            OgDescription = moduleInfo.Description,
-            OgImage = $"{baseUrl}/brand/og.png",
-            OgUrl = $"{baseUrl}{moduleInfo.Route}",
-            TwitterCard = "summary",
-            TwitterTitle = moduleInfo.Name,
-            TwitterDescription = moduleInfo.Description,
-            TwitterImage = $"{baseUrl}/brand/og.png"
-        };
-
-        await Seo.SetMetaTags(seo);
-    }
-
-    private async Task SetStructuredData()
-    {
-        var structuredData = new
-        {
-            context = "https://schema.org",
-            type = "Dataset",
-            name = moduleInfo.Name,
-            description = moduleInfo.Description,
-            keywords = moduleInfo.Keywords.Split(", "),
-            license = "https://creativecommons.org/licenses/by/4.0/",
-            creator = new
-            {
-                type = "Organization",
-                name = "Mekanika",
-                url = "https://mekanika.org"
-            },
-            spatialCoverage = "Worldwide",
-            temporalCoverage = "2024/..",
-            includedInDataCatalog = new
-            {
-                type = "DataCatalog",
-                name = "Mekanika Engineering Reference Database"
-            }
-        };
-
-        await Seo.SetStructuredData(structuredData);
     }
 
     private List<string> GetAvailableSizes()

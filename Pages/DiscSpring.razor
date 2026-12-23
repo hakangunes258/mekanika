@@ -1,11 +1,8 @@
 @page "/disc-spring"
 @using MechanicalCalculatorWeb.Services
 @inject AnalyticsService Analytics
-@inject SeoService Seo
 @inject ModuleMetadataService Metadata
 @inject IJSRuntime JSRuntime
-
-<PageTitle>Disc Spring Calculator - Mekanika</PageTitle>
 
 <div class="page-header">
     <h1><ModuleIcon Type="disc-spring" Size="large" Style="transparent" CustomStyle="margin-right: 12px;" /> Disc Spring Calculator</h1>
@@ -981,49 +978,7 @@ else
         ApplyMaterial("51CrV4");
 
         moduleInfo = Metadata.GetModule("disc-spring");
-        await SetSeoMetadata();
-        await SetStructuredData();
         await Analytics.TrackPageView("/disc-spring", moduleInfo.Name);
-    }
-
-    private async Task SetSeoMetadata()
-    {
-        var baseUrl = "https://mekanika.org";
-        var seo = new SeoMetadata
-        {
-            Title = $"{moduleInfo.Name} - Free Online Tool | Mekanika",
-            Description = moduleInfo.Description,
-            Keywords = moduleInfo.Keywords,
-            CanonicalUrl = $"{baseUrl}{moduleInfo.Route}",
-            OgTitle = moduleInfo.Name,
-            OgDescription = moduleInfo.Description,
-            OgImage = $"{baseUrl}/brand/og.png",
-            OgUrl = $"{baseUrl}{moduleInfo.Route}",
-            TwitterCard = "summary",
-            TwitterTitle = moduleInfo.Name,
-            TwitterDescription = moduleInfo.Description,
-            TwitterImage = $"{baseUrl}/brand/og.png"
-        };
-
-        await Seo.SetMetaTags(seo);
-    }
-
-    private async Task SetStructuredData()
-    {
-        var structuredData = new
-        {
-            context = "https://schema.org",
-            type = "SoftwareApplication",
-            name = moduleInfo.Name,
-            description = moduleInfo.Description,
-            applicationCategory = "EngineeringApplication",
-            operatingSystem = "Web Browser",
-            browserRequirements = "Requires JavaScript, WebAssembly support",
-            offers = new { type = "Offer", price = "0", priceCurrency = "USD" },
-            aggregateRating = new { type = "AggregateRating", ratingValue = "4.8", ratingCount = "150" }
-        };
-
-        await Seo.SetStructuredData(structuredData);
     }
 
     private void ApplyMaterial(string key)

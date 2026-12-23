@@ -1,14 +1,10 @@
 @page "/moment-of-inertia"
 @inject IJSRuntime JSRuntime
 @inject MaterialService MaterialService
-@inject ModuleMetadataService MetadataService
 @inject AnalyticsService Analytics
-@inject SeoService Seo
 @using MechanicalCalculatorWeb.Services
 @using MechanicalCalculatorWeb.Models
 @using System.Globalization
-
-<PageTitle>Moment of Inertia Calculator - Mekanika</PageTitle>
 
 <div class="page-header">
     <h1><ModuleIcon Type="moment-inertia" Size="large" Style="transparent" CustomStyle="margin-right: 12px;" /> Moment of Inertia Calculator</h1>
@@ -558,7 +554,6 @@ else
     private List<string> validationMessages = new();
     private bool openedFromSharedLink = false;
     private string svgBase64Image = "";
-    private ModuleInfo moduleInfo = new();
 
     // Shape index mapping
     private static readonly ShapeType[] ShapeIndexMap = new[]
@@ -573,15 +568,13 @@ else
         ShapeType.LSection         // 7
     };
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         materials = MaterialService.GetMaterials();
         SetDefaultValues();
         // The density comes from the selected material, never from the engine's own
         // default - the two used to agree only because C45 happens to be 7850.
         OnMaterialChanged();
-        moduleInfo = MetadataService.GetModule("moment-of-inertia");
-        await SetSeoMetadata();
     }
 
     private void OnShapeChanged()
@@ -1507,77 +1500,5 @@ else
 
             _ => "<p>Select a shape to see formulas</p>"
         };
-    }
-
-    // ============ SEO & ANALYTICS ============
-
-    private async Task SetSeoMetadata()
-    {
-        try
-        {
-            // Was InvokeVoidAsync("setMetaTags", ...) against a JS function that does
-            // not exist anywhere in the codebase - the call threw on every page load
-            // and the catch below hid it. Every other module goes through SeoService,
-            // so this one does too.
-            var baseUrl = "https://mekanika.org";
-            var seo = new SeoMetadata
-            {
-                Title = $"{moduleInfo.Name} - Free Online Tool | Mekanika",
-                Description = moduleInfo.Description,
-                Keywords = moduleInfo.Keywords,
-                CanonicalUrl = $"{baseUrl}{moduleInfo.Route}",
-                OgTitle = moduleInfo.Name,
-                OgDescription = moduleInfo.Description,
-                OgImage = $"{baseUrl}/brand/og.png",
-                OgUrl = $"{baseUrl}{moduleInfo.Route}",
-                TwitterCard = "summary",
-                TwitterTitle = moduleInfo.Name,
-                TwitterDescription = moduleInfo.Description,
-                TwitterImage = $"{baseUrl}/brand/og.png"
-            };
-
-            await Seo.SetMetaTags(seo);
-            await SetStructuredData();
-        }
-        catch
-        {
-            // Fail silently - SEO metadata is not critical
-        }
-    }
-
-    private async Task SetStructuredData()
-    {
-        try
-        {
-            var structuredData = new
-            {
-                context = "https://schema.org",
-                type = "SoftwareApplication",
-                name = moduleInfo.Name,
-                applicationCategory = "EngineeringApplication",
-                operatingSystem = "Web Browser",
-                browserRequirements = "Requires JavaScript, WebAssembly support",
-                offers = new
-                {
-                    type = "Offer",
-                    price = "0",
-                    priceCurrency = "USD"
-                },
-                featureList = new[]
-                {
-                    "Standards-based calculations",
-                    "PDF export",
-                    "No registration required",
-                    "Privacy-focused (client-side)"
-                },
-                screenshot = $"https://mekanika.org/screenshots/{moduleInfo.Key}.png"
-            };
-
-            await JSRuntime.InvokeVoidAsync("setStructuredData", structuredData);
-        }
-        catch
-        {
-            // Fail silently - structured data is not critical
-        }
     }
 }

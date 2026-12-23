@@ -23,6 +23,10 @@ public class ModuleMetadataService
         return _modules.GetValueOrDefault(moduleKey) ?? new ModuleInfo();
     }
 
+    /// <summary>The page at a route such as "/key-connection", or null when there is none.</summary>
+    public ModuleInfo? FindByRoute(string route)
+        => _modules.Values.FirstOrDefault(m => m.Route == route);
+
     /// <summary>
     /// Get related calculators for a given module
     /// </summary>

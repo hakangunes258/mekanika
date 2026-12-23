@@ -1,11 +1,8 @@
 @page "/limits-fits"
 @inject AnalyticsService Analytics
-@inject SeoService Seo
 @inject ModuleMetadataService Metadata
 @inject IJSRuntime JSRuntime
 @using System.Globalization
-
-<PageTitle>Limits and Fits Calculator - Mekanika</PageTitle>
 
 <div class="page-header">
     <h1>
@@ -373,54 +370,7 @@ else
     {
         SyncClasses();
         moduleInfo = Metadata.GetModule("limits-fits");
-        await SetSeoMetadata();
-        await SetStructuredData();
         await Analytics.TrackPageView("/limits-fits", moduleInfo.Name);
-    }
-
-    private async Task SetSeoMetadata()
-    {
-        var baseUrl = "https://mekanika.org";
-        await Seo.SetMetaTags(new SeoMetadata
-        {
-            Title = $"{moduleInfo.Name} - ISO 286 Free Online Tool | Mekanika",
-            Description = moduleInfo.Description,
-            Keywords = moduleInfo.Keywords,
-            CanonicalUrl = $"{baseUrl}{moduleInfo.Route}",
-            OgTitle = moduleInfo.Name,
-            OgDescription = moduleInfo.Description,
-            OgImage = $"{baseUrl}/brand/og.png",
-            OgUrl = $"{baseUrl}{moduleInfo.Route}",
-            TwitterCard = "summary",
-            TwitterTitle = moduleInfo.Name,
-            TwitterDescription = moduleInfo.Description,
-            TwitterImage = $"{baseUrl}/brand/og.png"
-        });
-    }
-
-    private async Task SetStructuredData()
-    {
-        await Seo.SetStructuredData(new
-        {
-            context = "https://schema.org",
-            type = "SoftwareApplication",
-            name = moduleInfo.Name,
-            description = moduleInfo.Description,
-            applicationCategory = "EngineeringApplication",
-            operatingSystem = "Web Browser",
-            browserRequirements = "Requires JavaScript, WebAssembly support",
-            offers = new { type = "Offer", price = "0", priceCurrency = "USD" },
-            author = new { type = "Organization", name = "Mekanika", url = "https://mekanika.org" },
-            featureList = new[]
-            {
-                "Every ISO 286 tolerance class, A to ZC and a to zc, IT01 to IT18, up to 3150 mm",
-                "Clearance, transition and interference fits with the span of the fit",
-                "Preferable fits of ISO 286-1 Figures 12 and 13",
-                "PDF export",
-                "No registration required",
-                "Privacy-focused (client-side calculation)"
-            }
-        });
     }
 
     /// <summary>Pushes the four selects into the engine's two class codes.</summary>

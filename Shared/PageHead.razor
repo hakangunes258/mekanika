@@ -1,0 +1,35 @@
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject SeoService Seo
+
+@* A page that search engines skip (sign-in, account) sets its own PageTitle, which wins over
+   this one because it is rendered later. *@
+<PageTitle>@head.Title</PageTitle>
+
+@code {
+    private SeoHead head = SeoService.Home;
+    private SeoHead? applied;
+
+    protected override void OnInitialized()
+    {
+        head = Current();
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (head == applied) return;
+        applied = head;
+        await Seo.ApplyAsync(head);
+    }
+
+    private SeoHead Current() => Seo.For(new Uri(Navigation.Uri).AbsolutePath);
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        head = Current();
+        StateHasChanged();
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

@@ -1,11 +1,8 @@
 @page "/torsion-spring"
 @using MechanicalCalculatorWeb.Services
 @inject AnalyticsService Analytics
-@inject SeoService Seo
 @inject ModuleMetadataService Metadata
 @inject IJSRuntime JSRuntime
-
-<PageTitle>Torsion Spring Calculator - Mekanika</PageTitle>
 
 <div class="page-header">
     <h1><ModuleIcon Type="torsion-spring" Size="large" Style="transparent" CustomStyle="margin-right: 12px;" /> Helical Torsion Spring Calculator</h1>
@@ -669,64 +666,8 @@ else
         // Load module metadata
         moduleInfo = Metadata.GetModule("torsion-spring");
 
-        // Set SEO metadata
-        await SetSeoMetadata();
-
-        // Set structured data
-        await SetStructuredData();
-
         // Track page view
         await Analytics.TrackPageView("/torsion-spring", moduleInfo.Name);
-    }
-
-    private async Task SetSeoMetadata()
-    {
-        var baseUrl = "https://mekanika.org";
-        var seo = new SeoMetadata
-        {
-            Title = $"{moduleInfo.Name} - Free Online Tool | Mekanika",
-            Description = moduleInfo.Description,
-            Keywords = moduleInfo.Keywords,
-            CanonicalUrl = $"{baseUrl}{moduleInfo.Route}",
-            OgTitle = moduleInfo.Name,
-            OgDescription = moduleInfo.Description,
-            OgImage = $"{baseUrl}/brand/og.png",
-            OgUrl = $"{baseUrl}{moduleInfo.Route}",
-            TwitterCard = "summary",
-            TwitterTitle = moduleInfo.Name,
-            TwitterDescription = moduleInfo.Description,
-            TwitterImage = $"{baseUrl}/brand/og.png"
-        };
-
-        await Seo.SetMetaTags(seo);
-    }
-
-    private async Task SetStructuredData()
-    {
-        var structuredData = new
-        {
-            context = "https://schema.org",
-            type = "SoftwareApplication",
-            name = moduleInfo.Name,
-            description = moduleInfo.Description,
-            applicationCategory = "EngineeringApplication",
-            operatingSystem = "Web Browser",
-            browserRequirements = "Requires JavaScript, WebAssembly support",
-            offers = new
-            {
-                type = "Offer",
-                price = "0",
-                priceCurrency = "USD"
-            },
-            aggregateRating = new
-            {
-                type = "AggregateRating",
-                ratingValue = "4.8",
-                ratingCount = "150"
-            }
-        };
-
-        await Seo.SetStructuredData(structuredData);
     }
 
     private void OnMaterialChanged()

@@ -106,7 +106,7 @@ function parseModules(csharpPath) {
 
 /*
     Routes come from the sitemap. "/" is skipped - the real index.html already
-    serves it, and rewriting it would strip the home page's own metadata.
+    serves it with its own metadata, and only gets the page list (homeList).
 */
 function parseRoutes(sitemapPath) {
     const xml = readFileSync(sitemapPath, 'utf8');
@@ -207,22 +207,54 @@ function staticBody(mod, content) {
         </div>${content ? `\n\n${content}` : ''}`;
 }
 
+/* Same endings as SeoService.TitleOf, which sets the title once the app has started. */
+const TITLE_ENDINGS = {
+    'Information': ' | Mekanika',
+    'Reference': ' - Free Engineering Reference | Mekanika'
+};
+const titleOf = (mod) => mod.name + (TITLE_ENDINGS[mod.category] || ' - Free Online Tool | Mekanika');
+
 function pageJsonLd(mod, url) {
+    /* The databases and the information pages are not applications. */
+    const isTool = !(mod.category in TITLE_ENDINGS);
     const data = {
         '@context': 'https://schema.org',
-        '@type': 'SoftwareApplication',
+        '@type': isTool ? 'SoftwareApplication' : 'WebPage',
         name: mod.name,
         url,
         description: mod.description,
-        applicationCategory: 'EngineeringApplication',
-        operatingSystem: 'Web Browser',
-        browserRequirements: 'Requires JavaScript, WebAssembly support',
-        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-        isPartOf: { '@type': 'WebApplication', name: 'Mekanika', url: ORIGIN + '/' }
+        ...(isTool && {
+            applicationCategory: 'EngineeringApplication',
+            operatingSystem: 'Web Browser',
+            browserRequirements: 'Requires JavaScript, WebAssembly support',
+            offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }
+        }),
+        isPartOf: { '@type': isTool ? 'WebApplication' : 'WebSite', name: 'Mekanika', url: ORIGIN + '/' }
     };
-    if (mod.standards.length) data.featureList = mod.standards.map(s => `Calculations to ${s}`);
-    return `    <script type="application/ld+json">\n${JSON.stringify(data, null, 4).replace(/^/gm, '    ')}\n    </script>\n`;
+    if (isTool && mod.standards.length) data.featureList = mod.standards.map(s => `Calculations to ${s}`);
+    /* data-page: seo.js removes the block when the visitor moves on to another page. */
+    return `    <script type="application/ld+json" data-page="${url}">\n${JSON.stringify(data, null, 4).replace(/^/gm, '    ')}\n    </script>\n`;
 }
+
+/*
+    A list of every page, below the loading screen of the home page. robots.txt keeps
+    crawlers out of /_framework, so the app never starts for them and without this the
+    home page was a logo and "Loading application...", with no link to any calculator.
+*/
+function homeList(pages) {
+    const groups = new Map();
+    for (const mod of pages) groups.set(mod.category, [...(groups.get(mod.category) || []), mod]);
+    const lists = [...groups].map(([category, mods]) => `            <h3>${esc(category)}</h3>
+            <ul>
+${mods.map(m => `                <li><a href="${m.route}/">${esc(m.name)}</a>: ${esc(m.description)}</li>`).join('\n')}
+            </ul>`);
+    return `        <section class="module-content">
+            <h2>Calculators and reference data</h2>
+${lists.join('\n')}
+        </section>`;
+}
+
+const LOADING_SCREEN = /        <div class="loading-screen">[\s\S]*?\n        <\/div>/;
 
 /* ------------------------------------------------------------------- build */
 
@@ -246,7 +278,7 @@ for (const route of routes) {
         the page it came from is the canonical one - a mixed signal for no gain.
     */
     const url = `${ORIGIN}${route}/`;
-    const title = `${mod.name} - Free Online Tool | Mekanika`;
+    const title = titleOf(mod);
     /*
         A dedicated 1200x630 card, not the logo file. Until Nov 2026 this pointed at
         logo.png, which every social preview then letterboxed and cropped to its own
@@ -278,7 +310,7 @@ for (const route of routes) {
     /* Crawlable content in place of the bare loading screen. */
     const content = moduleContent(PUBLISH, mod.key);
     if (content) withContent++;
-    html = replaceOnce(html, /        <div class="loading-screen">[\s\S]*?\n        <\/div>/,
+    html = replaceOnce(html, LOADING_SCREEN,
         staticBody(mod, content), 'loading screen block', route);
 
     /* Must run before the router does. The tag is carried over as the build
@@ -295,6 +327,11 @@ for (const route of routes) {
     written++;
     console.log(`  ${route}/  ->  ${mod.name}`);
 }
+
+/* The home page keeps its own head; only the list is added. */
+const loadingScreen = (shell.match(LOADING_SCREEN) || [''])[0];
+writeFileSync(shellPath, replaceOnce(shell, LOADING_SCREEN,
+    `${loadingScreen}\n\n${homeList(routes.map(r => modules.get(r)))}`, 'loading screen block', '/'), 'utf8');
 
 /* Metadata that no sitemap entry covers. Not fatal - /bolt is a known orphan and
    the decision on it belongs to a human - but it must not pass unmentioned. */

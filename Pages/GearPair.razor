@@ -1,7 +1,6 @@
 ﻿@page "/gear-pair"
 @using MechanicalCalculatorWeb.Services
 @inject AnalyticsService Analytics
-@inject SeoService Seo
 @inject ModuleMetadataService Metadata
 @inject IJSRuntime JSRuntime
 
@@ -9,7 +8,6 @@
    Internal = true). One page, one engine: the internal pair is a branch of the same
    standards chain, and a copied page would drift from this one the first time either
    changed. Everything that differs is keyed off Internal. *@
-<PageTitle>@(Internal ? "Internal Gear Pair Calculator - Mekanika" : "Cylindrical Gear Pair Calculator - Mekanika")</PageTitle>
 
 <div class="page-header">
     <h1><ModuleIcon Type="@ModuleKey" Size="large" Style="transparent" CustomStyle="margin-right: 12px;" /> @(Internal ? "Internal Gear Pair Calculator" : "Cylindrical Gear Pair Calculator")</h1>

@@ -1,11 +1,8 @@
 @page "/ball-bearing"
 @inject IJSRuntime JSRuntime
 @inject AnalyticsService Analytics
-@inject SeoService Seo
 @inject ModuleMetadataService Metadata
 @inject FeedbackService Feedback
-
-<PageTitle>Ball Bearing Life Calculator - Mekanika</PageTitle>
 
 <div class="page-header">
     <h1>
@@ -670,8 +667,6 @@ else
         RefreshFilteredBearings();
 
         moduleInfo = Metadata.GetModule("ball-bearing");
-        await SetSeoMetadata();
-        await SetStructuredData();
         await Analytics.TrackPageView("/ball-bearing", moduleInfo.Name);
     }
 
@@ -1077,40 +1072,5 @@ else
             // first report, so a second one needed a reload (Dec 2026; six pages had it).
             isSavingPdf = false;
         }
-    }
-
-    private async Task SetSeoMetadata()
-    {
-        var baseUrl = "https://mekanika.org";
-        var seo = new SeoMetadata
-        {
-            Title = $"{moduleInfo.Name} - Free Online Tool | Mekanika",
-            Description = moduleInfo.Description,
-            Keywords = moduleInfo.Keywords,
-            CanonicalUrl = $"{baseUrl}{moduleInfo.Route}",
-            OgTitle = moduleInfo.Name,
-            OgDescription = moduleInfo.Description,
-            OgImage = $"{baseUrl}/images/og-image.png",
-            OgUrl = $"{baseUrl}{moduleInfo.Route}",
-            TwitterTitle = moduleInfo.Name,
-            TwitterDescription = moduleInfo.Description,
-            TwitterImage = $"{baseUrl}/images/og-image.png"
-        };
-        await Seo.SetMetaTags(seo);
-    }
-
-    private async Task SetStructuredData()
-    {
-        var structuredData = new
-        {
-            context = "https://schema.org",
-            type = "SoftwareApplication",
-            name = moduleInfo.Name,
-            description = moduleInfo.Description,
-            applicationCategory = "EngineeringApplication",
-            operatingSystem = "Web Browser",
-            offers = new { type = "Offer", price = "0", priceCurrency = "USD" }
-        };
-        await Seo.SetStructuredData(structuredData);
     }
 }

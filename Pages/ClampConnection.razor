@@ -1,11 +1,8 @@
 @page "/clamp-connection"
 @inject MaterialService MaterialService
 @inject AnalyticsService Analytics
-@inject SeoService Seo
 @inject ModuleMetadataService Metadata
 @inject IJSRuntime JSRuntime
-
-<PageTitle>Clamp Connection Calculator - Mekanika</PageTitle>
 
 <div class="page-header">
     <h1><ModuleIcon Type="clamp-connection" Size="large" Style="transparent" CustomStyle="margin-right: 12px;" /> Clamp Connection Calculator</h1>
@@ -587,73 +584,8 @@ else
         // Load module metadata
         moduleInfo = Metadata.GetModule("clamp-connection");
 
-        // Set SEO metadata
-        await SetSeoMetadata();
-
-        // Set structured data
-        await SetStructuredData();
-
         // Track page view
         await Analytics.TrackPageView("/clamp-connection", moduleInfo.Name);
-    }
-
-    private async Task SetSeoMetadata()
-    {
-        var baseUrl = "https://mekanika.org";
-        var seo = new SeoMetadata
-        {
-            Title = $"{moduleInfo.Name} - Free Online Tool | Mekanika",
-            Description = moduleInfo.Description,
-            Keywords = moduleInfo.Keywords,
-            CanonicalUrl = $"{baseUrl}{moduleInfo.Route}",
-            OgTitle = moduleInfo.Name,
-            OgDescription = moduleInfo.Description,
-            OgImage = $"{baseUrl}/brand/og.png",
-            OgUrl = $"{baseUrl}{moduleInfo.Route}",
-            TwitterCard = "summary",
-            TwitterTitle = moduleInfo.Name,
-            TwitterDescription = moduleInfo.Description,
-            TwitterImage = $"{baseUrl}/brand/og.png"
-        };
-
-        await Seo.SetMetaTags(seo);
-    }
-
-    private async Task SetStructuredData()
-    {
-        try
-        {
-            var structuredData = new
-            {
-                context = "https://schema.org",
-                type = "SoftwareApplication",
-                name = moduleInfo.Name,
-                description = moduleInfo.Description,
-                applicationCategory = "EngineeringApplication",
-                operatingSystem = "Web Browser",
-                browserRequirements = "Requires JavaScript, WebAssembly support",
-                offers = new
-                {
-                    type = "Offer",
-                    price = "0",
-                    priceCurrency = "USD"
-                },
-                featureList = new[]
-                {
-                    "Standards-based calculations",
-                    "PDF export",
-                    "No registration required",
-                    "Privacy-focused (client-side)"
-                },
-                screenshot = $"https://mekanika.org/screenshots/{moduleInfo.Key}.png"
-            };
-
-            await JSRuntime.InvokeVoidAsync("setStructuredData", structuredData);
-        }
-        catch
-        {
-            // Fail silently - structured data is not critical
-        }
     }
 
     private void OnShaftDiameterChanged()

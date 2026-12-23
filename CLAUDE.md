@@ -1198,81 +1198,21 @@ the inputs) with `calculation_error`. It had been so since `analytics.js` was re
 - `Tests/PrivacyTests.cs` fails if a tracker tag returns to `index.html` or an event gains data.
 - When something new is collected or stored, `/privacy` changes in the same commit.
 
-**C. SEO Meta Tags (Per Page)**
-```razor
-<!-- Add to each module page -->
-<HeadContent>
-    <!-- Primary Meta Tags -->
-    <meta name="title" content="@Title" />
-    <meta name="description" content="@Description" />
-    <meta name="keywords" content="@Keywords" />
+**C–D. Head tags and structured data (Dec 2026): one place, and no page sets its own**
 
-    <!-- Open Graph / Facebook -->
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="@CurrentUrl" />
-    <meta property="og:title" content="@Title" />
-    <meta property="og:description" content="@Description" />
-    <meta property="og:image" content="@ImageUrl" />
-
-    <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content="@CurrentUrl" />
-    <meta property="twitter:title" content="@Title" />
-    <meta property="twitter:description" content="@Description" />
-    <meta property="twitter:image" content="@ImageUrl" />
-
-    <!-- Canonical URL -->
-    <link rel="canonical" href="@CurrentUrl" />
-</HeadContent>
-
-@code {
-    private string Title => "Interference Fit Calculator - DIN 7190 | Mekanika";
-    private string Description => "Free online interference fit calculator based on DIN 7190. Calculate contact pressure, assembly forces, and safety factors for press-fit and shrink-fit connections.";
-    private string Keywords => "interference fit, press fit, shrink fit, DIN 7190, shaft hub connection, contact pressure calculator";
-    private string CurrentUrl => "https://mekanika.org/interference-fit";
-    private string ImageUrl => "https://mekanika.org/images/og-interference-fit.png";
-}
-```
-
-**D. Structured Data (Schema.org)**
-```html
-<!-- Add to each calculator page -->
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "name": "@ModuleName Calculator",
-  "applicationCategory": "EngineeringApplication",
-  "operatingSystem": "Web Browser",
-  "browserRequirements": "Requires JavaScript, WebAssembly support",
-  "offers": {
-    "@type": "Offer",
-    "price": "0",
-    "priceCurrency": "USD"
-  },
-  "aggregateRating": {
-    "@type": "AggregateRating",
-    "ratingValue": "4.8",
-    "ratingCount": "@UserCount"
-  },
-  "featureList": [
-    "Standards-based calculations",
-    "PDF export",
-    "No registration required",
-    "Privacy-focused (client-side)"
-  ],
-  "screenshot": "https://mekanika.org/screenshots/@module-name.png",
-  "video": {
-    "@type": "VideoObject",
-    "name": "@ModuleName Tutorial",
-    "description": "Complete tutorial for using the @ModuleName calculator",
-    "thumbnailUrl": "https://img.youtube.com/vi/@videoId/maxresdefault.jpg",
-    "uploadDate": "@UploadDate",
-    "contentUrl": "https://www.youtube.com/watch?v=@videoId"
-  }
-}
-</script>
-```
+- **`SeoService.For(path)` works the tags out from the address**, and `Shared/PageHead.razor` in the
+  layout applies them. Every page used to carry its own copy: eight had none and kept the previous
+  page's canonical, the rest pointed it at the address without the slash, which only redirects. A
+  new module needs its `ModuleMetadataService` entry and its sitemap line, nothing in the page.
+- **An address with no entry is `noindex` and has no canonical** (sign-in, account, unknown).
+- **Structured data is written only by `tools/generate-static-pages.mjs`.** Calculators are
+  `SoftwareApplication`; databases and information pages are `WebPage`.
+- **Never state a rating, a review count or a licence that does not exist.** The torsion and disc
+  spring pages told search engines "4.8 from 150 ratings" with no ratings at all, copied from a
+  template that stood in this section, and the databases declared a CC BY licence nobody had chosen.
+- **`robots.txt` blocks `/_framework`, so the app does not start for a crawler that obeys it.** What
+  it reads is the static HTML: the generated page, and on the home page the list `homeList` adds.
+- `Tests/SeoTests.cs` compares the app with `index.html`, the sitemap and the generator.
 
 ### **Monetization Strategy**
 

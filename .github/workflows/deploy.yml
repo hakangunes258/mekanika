@@ -95,7 +95,7 @@ jobs:
               || { echo "::error file=$f::canonical is not self-referential - the page would be indexed as a copy of the home page"; status=1; }
             grep -q "og:url\" content=\"https://mekanika.org/$route/\"" "$f" \
               || { echo "::error file=$f::og:url still points somewhere else - link previews will be wrong"; status=1; }
-            grep -q "SoftwareApplication" "$f" \
+            grep -q "data-page=\"https://mekanika.org/$route/\"" "$f" \
               || { echo "::error file=$f::page-level JSON-LD missing"; status=1; }
             grep -q "history.replaceState" "$f" \
               || { echo "::error file=$f::trailing-slash normaliser missing - Pages 301s to the slash form and Blazor's router will not match it, so the app boots blank"; status=1; }
@@ -106,6 +106,8 @@ jobs:
           # The home page must NOT have been rewritten with a module's metadata.
           grep -q "rel=\"canonical\" href=\"https://mekanika.org/\"" index.html \
             || { echo "::error::index.html lost its own canonical"; status=1; }
+          grep -q "<a href=\"/gear-pair/\">" index.html \
+            || { echo "::error::index.html has no list of pages - a crawler finds no link on it"; status=1; }
 
           exit $status
 

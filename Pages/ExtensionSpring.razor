@@ -2,11 +2,8 @@
 @using MechanicalCalculatorWeb.Services
 @using MechanicalCalculatorWeb.Models
 @inject AnalyticsService Analytics
-@inject SeoService Seo
 @inject ModuleMetadataService Metadata
 @inject IJSRuntime JSRuntime
-
-<PageTitle>Extension Spring Calculator - Mekanika</PageTitle>
 
 <div class="page-header">
     <h1>
@@ -687,12 +684,6 @@ else
         // Initialize module metadata
         moduleInfo = Metadata.GetModule("extension-spring");
 
-        // Set SEO metadata
-        await SetSeoMetadata();
-
-        // Set structured data
-        await SetStructuredData();
-
         // Track page view
         await Analytics.TrackPageView("/extension-spring", moduleInfo.Name);
     }
@@ -900,45 +891,6 @@ else
     }
 
     // SEO Helper Methods
-    private async Task SetSeoMetadata()
-    {
-        var baseUrl = "https://mekanika.org";
-        var seo = new SeoMetadata
-        {
-            Title = $"{moduleInfo.Name} - Free Online Tool | Mekanika",
-            Description = moduleInfo.Description,
-            Keywords = moduleInfo.Keywords,
-            CanonicalUrl = $"{baseUrl}{moduleInfo.Route}",
-            OgTitle = moduleInfo.Name,
-            OgDescription = moduleInfo.Description,
-            OgImage = $"{baseUrl}/images/og-image.png",
-            OgUrl = $"{baseUrl}{moduleInfo.Route}",
-            TwitterTitle = moduleInfo.Name,
-            TwitterDescription = moduleInfo.Description,
-            TwitterImage = $"{baseUrl}/images/og-image.png"
-        };
-        await Seo.SetMetaTags(seo);
-    }
-
-    private async Task SetStructuredData()
-    {
-        var structuredData = new
-        {
-            context = "https://schema.org",
-            type = "SoftwareApplication",
-            name = moduleInfo.Name,
-            description = moduleInfo.Description,
-            applicationCategory = "EngineeringApplication",
-            offers = new
-            {
-                type = "Offer",
-                price = "0",
-                priceCurrency = "USD"
-            },
-            operatingSystem = "Web Browser"
-        };
-        await Seo.SetStructuredData(structuredData);
-    }
 }
 
 <style>

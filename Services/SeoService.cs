@@ -2,111 +2,69 @@ using Microsoft.JSInterop;
 
 namespace MechanicalCalculatorWeb.Services;
 
+/// <summary>What the document head says about one page. A null Url marks a page that search engines should skip.</summary>
+public sealed record SeoHead(string Title, string Heading, string Description, string Keywords, string? Url);
+
 /// <summary>
-/// SEO metadata management service for Blazor WebAssembly
-/// Dynamically updates meta tags and structured data via JavaScript interop
+/// The head tags of every page, worked out from its address alone. Shared/PageHead.razor in the
+/// layout applies them, so no page sets its own: when each page did, the pages that forgot kept the
+/// previous page's canonical, and the ones that remembered pointed it at an address that redirects.
+///
+/// tools/generate-static-pages.mjs writes the same tags into the HTML files. Tests/SeoTests.cs
+/// keeps the two in step.
 /// </summary>
 public class SeoService
 {
-    private readonly IJSRuntime _jsRuntime;
+    public const string Origin = "https://mekanika.org";
 
-    public SeoService(IJSRuntime jsRuntime)
+    /// <summary>The same words as wwwroot/index.html.</summary>
+    public static readonly SeoHead Home = new(
+        "Mekanika - Free Engineering Calculations | DIN & ISO Standards",
+        "Mekanika - Free Engineering Calculations | DIN & ISO Standards",
+        "Professional mechanical engineering calculations online. Interference fit (DIN 7190), taper fit, parallel key (DIN 6885), bearing life (ISO 281), compression spring (EN 13906) calculators. Free, accurate, and easy to use.",
+        "engineering calculator, mechanical engineering, interference fit, press fit, shrink fit, DIN 7190, taper fit, parallel key, DIN 6885, bearing life, ISO 281, compression spring, EN 13906, online calculator, free engineering tools",
+        Origin + "/");
+
+    private readonly IJSRuntime _js;
+    private readonly ModuleMetadataService _modules;
+
+    public SeoService(IJSRuntime js, ModuleMetadataService modules)
     {
-        _jsRuntime = jsRuntime;
+        _js = js;
+        _modules = modules;
     }
 
-    /// <summary>
-    /// Set meta tags for current page
-    /// Updates title, description, Open Graph, Twitter Card, and canonical URL
-    /// </summary>
-    /// <param name="metadata">SEO metadata object</param>
-    public async Task SetMetaTags(SeoMetadata metadata)
+    public static string TitleOf(ModuleInfo module) => module.Name + module.Category switch
     {
-        try
-        {
-            await _jsRuntime.InvokeVoidAsync("setSeoMetaTags", metadata);
-        }
-        catch (Exception ex)
-        {
-            // Fail silently - SEO failures should not break user experience
-            Console.WriteLine($"SEO metadata update failed: {ex.Message}");
-        }
+        "Information" => " | Mekanika",
+        "Reference" => " - Free Engineering Reference | Mekanika",
+        _ => " - Free Online Tool | Mekanika"
+    };
+
+    /// <param name="path">The path of the address, with or without a trailing slash.</param>
+    public SeoHead For(string path)
+    {
+        path = path.TrimEnd('/').ToLowerInvariant();
+        if (path == "") return Home;
+        if (path == "/spring") path = "/compression-spring"; // the old address of the same page
+
+        // Sign-in, account and unknown addresses have no entry; the first two set their own title.
+        var module = _modules.FindByRoute(path);
+        return module == null
+            ? Home with { Title = "Page Not Found - Mekanika", Heading = "Mekanika", Url = null }
+            // The slash is part of the address: GitHub Pages redirects the form without it.
+            : new SeoHead(TitleOf(module), module.Name, module.Description, module.Keywords, $"{Origin}{module.Route}/");
     }
 
-    /// <summary>
-    /// Set structured data (Schema.org JSON-LD) for current page
-    /// Improves search engine understanding and enables rich snippets
-    /// </summary>
-    /// <param name="structuredData">Structured data object (will be serialized to JSON-LD)</param>
-    public async Task SetStructuredData(object structuredData)
-    {
-        try
-        {
-            await _jsRuntime.InvokeVoidAsync("setStructuredData", structuredData);
-        }
-        catch (Exception ex)
-        {
-            // Fail silently - structured data failures should not break user experience
-            Console.WriteLine($"Structured data update failed: {ex.Message}");
-        }
-    }
-
-    /// <summary>
-    /// Set structured data with aggregate rating (for SEO rich snippets)
-    /// Adds aggregateRating field to structured data if rating data is available
-    /// </summary>
-    /// <param name="structuredData">Base structured data object</param>
-    /// <param name="averageRating">Average rating (1.0-5.0)</param>
-    /// <param name="ratingCount">Total number of ratings</param>
-    public async Task SetStructuredDataWithRating(object structuredData, double? averageRating = null, int? ratingCount = null)
+    public async Task ApplyAsync(SeoHead head)
     {
         try
         {
-            // If no rating data, use standard method
-            if (!averageRating.HasValue || !ratingCount.HasValue || ratingCount.Value == 0)
-            {
-                await SetStructuredData(structuredData);
-                return;
-            }
-
-            // Create structured data with aggregateRating
-            // Note: We need to use dynamic object manipulation or reflection
-            // For simplicity, we'll use JavaScript to merge the rating data
-            await _jsRuntime.InvokeVoidAsync("setStructuredDataWithRating",
-                structuredData,
-                averageRating.Value,
-                ratingCount.Value);
+            await _js.InvokeVoidAsync("mekanikaSetPageHead", head);
         }
-        catch (Exception ex)
+        catch
         {
-            // Fail silently and fallback to standard structured data
-            Console.WriteLine($"Structured data with rating update failed: {ex.Message}");
-            await SetStructuredData(structuredData);
+            // An old cached seo.js must not break the page.
         }
     }
-}
-
-/// <summary>
-/// SEO metadata model containing all meta tag information
-/// </summary>
-public class SeoMetadata
-{
-    // Primary meta tags
-    public string Title { get; set; } = "";
-    public string Description { get; set; } = "";
-    public string Keywords { get; set; } = "";
-    public string CanonicalUrl { get; set; } = "";
-
-    // Open Graph (Facebook, LinkedIn)
-    public string OgTitle { get; set; } = "";
-    public string OgDescription { get; set; } = "";
-    public string OgImage { get; set; } = "";
-    public string OgUrl { get; set; } = "";
-    public string OgType { get; set; } = "website";
-
-    // Twitter Card
-    public string TwitterCard { get; set; } = "summary";
-    public string TwitterTitle { get; set; } = "";
-    public string TwitterDescription { get; set; } = "";
-    public string TwitterImage { get; set; } = "";
 }
