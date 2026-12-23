@@ -27,13 +27,13 @@ public class CalculationStorageService
     }
 
     /// <summary>
-    /// The current user's saved calculations, newest first. Empty list if signed out
-    /// or on error — the caller shows an empty state either way.
+    /// The current user's saved calculations, newest first. Null if they could not be read,
+    /// which the caller must not show as "nothing saved yet".
     /// </summary>
-    public async Task<List<SavedCalculation>> ListAsync(string? moduleKey = null)
+    public async Task<List<SavedCalculation>?> ListAsync(string? moduleKey = null)
     {
         var token = await _auth.GetValidAccessTokenAsync();
-        if (token == null) return new();
+        if (token == null) return null;
 
         var url = $"{_config.RestUrl}/calculations" +
                   "?select=id,module_key,title,inputs,created_at,updated_at" +
@@ -47,14 +47,13 @@ public class CalculationStorageService
         try
         {
             var response = await _http.SendAsync(request);
-            if (!response.IsSuccessStatusCode) return new();
+            if (!response.IsSuccessStatusCode) return null;
 
-            var list = await response.Content.ReadFromJsonAsync<List<SavedCalculation>>();
-            return list ?? new();
+            return await response.Content.ReadFromJsonAsync<List<SavedCalculation>>();
         }
         catch
         {
-            return new();
+            return null;
         }
     }
 
@@ -68,7 +67,7 @@ public class CalculationStorageService
         var token = await _auth.GetValidAccessTokenAsync();
         var userId = _auth.CurrentSession?.UserId;
         if (token == null || string.IsNullOrEmpty(userId))
-            return (false, "You are not signed in.");
+            return (false, _auth.NoTokenMessage);
 
         var request = new HttpRequestMessage(HttpMethod.Post, $"{_config.RestUrl}/calculations");
         AddAuth(request, token);
@@ -89,9 +88,9 @@ public class CalculationStorageService
             var body = await response.Content.ReadAsStringAsync();
             return (false, ExtractError(body) ?? $"Save failed ({(int)response.StatusCode}).");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return (false, ex.Message);
+            return (false, SupabaseAuthService.UnreachableMessage);
         }
     }
 

@@ -1933,6 +1933,21 @@ its own model with its own merged provider. Three things are specific to it:
   at 0 — and the engine divides by them, so every safety factor for that grade comes out 0.
   The built-ins get the same treatment in the static constructor.
 
+**Sessions and the paused project (Dec 2026).** The Supabase project is on the free plan, which
+pauses it after about a week with too few queries; the hostname then stops resolving. Three rules
+follow:
+
+- **Only a refusal by the server ends a session** (400/401/403 on the token refresh). No answer
+  keeps it. Clearing on any failure signed out every returning user while the project was paused.
+- **"Could not read" is never shown as "empty".** `ListAsync` returns null on failure, and the
+  library keeps the entries already loaded for the same user, because pages bind materials by index.
+- **`supabase-keepalive.yml` queries the database every six hours.** It cannot wake a paused
+  project; a failed run (GitHub e-mails it) means someone has to press Resume in the dashboard.
+
+`AuthStateChanged` fires when the user changes or the service comes back, not on a token refresh.
+`Tests/SessionTests.cs` covers these. `profiles.plan` is not writable by users
+(`supabase/profiles_lockdown.sql`); a new column there is read-only to them until it is granted.
+
 **To add bolts:** the table already allows the kind. `BoltService` still exposes
 `public static List<…>` properties read directly by the pages — those need to become
 merged accessors over private built-in fields first, exactly as `BearingService` now

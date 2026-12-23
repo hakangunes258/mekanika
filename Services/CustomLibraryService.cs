@@ -34,6 +34,9 @@ public class CustomLibraryService
     private readonly SupabaseConfig _config;
     private readonly SupabaseAuthService _auth;
 
+    /// <summary>Whose entries the static providers hold now. Null when they hold none.</summary>
+    private string? _loadedFor;
+
     public CustomLibraryService(HttpClient http, SupabaseConfig config, SupabaseAuthService auth)
     {
         _http = http;
@@ -46,16 +49,24 @@ public class CustomLibraryService
 
     /// <summary>
     /// Reloads every library from the server and republishes it. Safe to call at any
-    /// time; signed out it just clears. Failures leave the libraries empty rather
-    /// than stale — a calculator showing a material the user no longer owns would be
-    /// worse than one showing only the built-ins.
+    /// time; signed out it just clears. If the entries cannot be read, the ones already
+    /// loaded for this same user stay: pages hold a material by its position in the list,
+    /// so emptying it under an open form would change the calculation. Another user's
+    /// entries are always cleared.
     /// </summary>
     public async Task RefreshAsync()
     {
-        var materials = await ListAsync(LibraryItem.KindMaterial);
+        var items = await ListAsync();
+        var userId = _auth.CurrentSession?.UserId;
+        if (items == null && userId != null && userId == _loadedFor) return;
+
+        _loadedFor = items == null ? null : userId;
+        items ??= new();
+
+        var materials = items.Where(i => i.Kind == LibraryItem.KindMaterial);
         MaterialService.SetCustomMaterials(materials.Select(ToMaterial).Where(m => m != null)!);
 
-        var bearings = await ListAsync(LibraryItem.KindBearing);
+        var bearings = items.Where(i => i.Kind == LibraryItem.KindBearing).ToList();
         BearingService.SetCustomBearings(
             bearings.Where(i => TypeOf(i) is BearingService.TypeDeepGroove or BearingService.TypeCylindrical)
                     .Select(i => To<Bearing>(i, (b, id) => { b.CustomId = id; b.Designation = i.Name; }))
@@ -67,7 +78,7 @@ public class CustomLibraryService
                     .Select(i => To<AngularContactBearing>(i, (b, id) => { b.CustomId = id; b.Designation = i.Name; }))
                     .Where(b => b != null)!);
 
-        var gearMaterials = await ListAsync(LibraryItem.KindGearMaterial);
+        var gearMaterials = items.Where(i => i.Kind == LibraryItem.KindGearMaterial);
         GearMaterial.SetCustomGearMaterials(
             gearMaterials.Select(ToGearMaterial).Where(m => m != null)!);
 
@@ -251,14 +262,14 @@ public class CustomLibraryService
 
     // ============ GENERIC CRUD (one table, kind-tagged) ============
 
-    private async Task<List<LibraryItem>> ListAsync(string kind)
+    /// <summary>Every entry the user has, of all kinds, in one request. Null if it failed.</summary>
+    private async Task<List<LibraryItem>?> ListAsync()
     {
         var token = await _auth.GetValidAccessTokenAsync();
-        if (token == null) return new();
+        if (token == null) return null;
 
         var url = $"{_config.RestUrl}/library_items" +
                   "?select=id,kind,name,data,created_at,updated_at" +
-                  $"&kind=eq.{Uri.EscapeDataString(kind)}" +
                   "&order=name.asc";
 
         var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -267,13 +278,13 @@ public class CustomLibraryService
         try
         {
             var response = await _http.SendAsync(request);
-            if (!response.IsSuccessStatusCode) return new();
+            if (!response.IsSuccessStatusCode) return null;
 
-            return await response.Content.ReadFromJsonAsync<List<LibraryItem>>(LibraryJson) ?? new();
+            return await response.Content.ReadFromJsonAsync<List<LibraryItem>>(LibraryJson);
         }
         catch
         {
-            return new();
+            return null;
         }
     }
 
@@ -286,7 +297,7 @@ public class CustomLibraryService
         var token = await _auth.GetValidAccessTokenAsync();
         var userId = _auth.CurrentSession?.UserId;
         if (token == null || string.IsNullOrEmpty(userId))
-            return (false, "You are not signed in.");
+            return (false, _auth.NoTokenMessage);
 
         var request = new HttpRequestMessage(HttpMethod.Post, $"{_config.RestUrl}/library_items");
         AddAuth(request, token);
@@ -305,7 +316,7 @@ public class CustomLibraryService
     private async Task<(bool ok, string? error)> UpdateAsync(string id, string name, object data)
     {
         var token = await _auth.GetValidAccessTokenAsync();
-        if (token == null) return (false, "You are not signed in.");
+        if (token == null) return (false, _auth.NoTokenMessage);
 
         var request = new HttpRequestMessage(HttpMethod.Patch,
             $"{_config.RestUrl}/library_items?id=eq.{Uri.EscapeDataString(id)}");
@@ -319,7 +330,7 @@ public class CustomLibraryService
     private async Task<(bool ok, string? error)> DeleteAsync(string id)
     {
         var token = await _auth.GetValidAccessTokenAsync();
-        if (token == null) return (false, "You are not signed in.");
+        if (token == null) return (false, _auth.NoTokenMessage);
 
         var request = new HttpRequestMessage(HttpMethod.Delete,
             $"{_config.RestUrl}/library_items?id=eq.{Uri.EscapeDataString(id)}");
@@ -349,9 +360,9 @@ public class CustomLibraryService
 
             return (false, ExtractError(body) ?? $"{failureVerb} ({(int)response.StatusCode}).");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return (false, ex.Message);
+            return (false, SupabaseAuthService.UnreachableMessage);
         }
     }
 

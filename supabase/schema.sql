@@ -131,7 +131,7 @@ begin
 end;
 $$;
 
-revoke all on function public.delete_current_user() from public;
+revoke all on function public.delete_current_user() from public, anon;
 grant execute on function public.delete_current_user() to authenticated;
 
 -- ============================================================================
@@ -147,13 +147,19 @@ drop policy if exists profiles_select_own on public.profiles;
 create policy profiles_select_own on public.profiles
     for select using (auth.uid() = id);
 
+-- No INSERT policy: handle_new_user() creates the row.
 drop policy if exists profiles_insert_own on public.profiles;
-create policy profiles_insert_own on public.profiles
-    for insert with check (auth.uid() = id);
 
 drop policy if exists profiles_update_own on public.profiles;
 create policy profiles_update_own on public.profiles
     for update using (auth.uid() = id) with check (auth.uid() = id);
+
+-- A policy decides which row, not which columns, and Supabase grants every column by
+-- default. `plan` must not be the user's to change (see profiles_lockdown.sql, which does
+-- the same for a project created before Dec 2026).
+revoke all on public.profiles from anon, authenticated;
+grant select on public.profiles to authenticated;
+grant update (display_name, company, preferred_language) on public.profiles to authenticated;
 
 -- calculations: full CRUD, every operation scoped to the owner. The WITH CHECK on
 -- insert/update stops a user from writing rows owned by someone else.
@@ -175,7 +181,7 @@ create policy calculations_delete_own on public.calculations
 
 -- ============================================================================
 -- Sanity checks you can run after applying (should each return the expected):
---   select count(*) from pg_policies where schemaname = 'public';        -- 7
+--   select count(*) from pg_policies where schemaname = 'public';        -- 6
 --   select relrowsecurity from pg_class where relname = 'calculations';  -- t
 --   select relrowsecurity from pg_class where relname = 'profiles';      -- t
 -- ============================================================================

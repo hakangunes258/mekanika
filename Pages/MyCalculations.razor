@@ -25,6 +25,15 @@ else if (!signedIn)
         </div>
     </div>
 }
+else if (loadFailed)
+{
+    <div class="card">
+        <div style="padding: 12px 4px;">
+            <p>@SupabaseAuthService.UnreachableMessage Your saved calculations are not lost.</p>
+            <button class="btn btn-primary" style="margin-top: 8px;" @onclick="Load" disabled="@isBusy">Try again</button>
+        </div>
+    </div>
+}
 else if (items.Count == 0)
 {
     <div class="card">
@@ -37,6 +46,10 @@ else if (items.Count == 0)
 }
 else
 {
+    @if (deleteFailed)
+    {
+        <div class="alert alert-danger"><div>That calculation could not be deleted. Please try again later.</div></div>
+    }
     <div class="card">
         <table class="results-table saved-table">
             <thead>
@@ -98,17 +111,27 @@ else
     private bool ready = false;
     private bool signedIn = false;
     private bool isBusy = false;
+    private bool loadFailed = false;
+    private bool deleteFailed = false;
     private string? confirmDeleteId = null;
 
     protected override async Task OnInitializedAsync()
     {
-        var session = await Auth.InitializeAsync();
-        signedIn = session != null && !session.IsExpired;
-
-        if (signedIn)
-            items = await Storage.ListAsync();
-
+        signedIn = await Auth.InitializeAsync() != null;
+        if (signedIn) await Load();
         ready = true;
+    }
+
+    private async Task Load()
+    {
+        isBusy = true;
+        var list = await Storage.ListAsync();
+        loadFailed = list == null;
+        items = list ?? new();
+
+        // The server may have ended the session while answering.
+        signedIn = Auth.CurrentSession != null;
+        isBusy = false;
     }
 
     private string ModuleName(string key)
@@ -127,6 +150,7 @@ else
     {
         isBusy = true;
         var ok = await Storage.DeleteAsync(item.Id);
+        deleteFailed = !ok;
         if (ok) items.RemoveAll(i => i.Id == item.Id);
         confirmDeleteId = null;
         isBusy = false;

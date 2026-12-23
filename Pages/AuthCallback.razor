@@ -83,10 +83,9 @@
 
         if (string.IsNullOrEmpty(raw)) return;
 
-        // Consume it unconditionally, so a malformed or un-saveable stash cannot
-        // reappear on every future sign-in.
-        try { await JSRuntime.InvokeVoidAsync("mekanikaAuth.remove", PendingSaveKey); } catch { }
-
+        // Kept only if the save itself failed, so the next sign-in tries again. A malformed
+        // stash is dropped, or it would reappear every time.
+        var keep = false;
         try
         {
             var pending = JsonSerializer.Deserialize<PendingSave>(raw);
@@ -95,11 +94,19 @@
             var state = CalculationState.Deserialize(pending.Payload);
             if (state == null) return;
 
-            await Storage.SaveAsync(pending.Module, pending.Title, state);
+            var (saved, _) = await Storage.SaveAsync(pending.Module, pending.Title, state);
+            keep = !saved;
         }
         catch
         {
             // Best-effort: a failed migration should never block the sign-in landing.
+        }
+        finally
+        {
+            if (!keep)
+            {
+                try { await JSRuntime.InvokeVoidAsync("mekanikaAuth.remove", PendingSaveKey); } catch { }
+            }
         }
     }
 

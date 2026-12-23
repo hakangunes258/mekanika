@@ -42,7 +42,13 @@ var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
+// The session is restored before the first render, so a server that never answers would hold
+// the whole site on its loading screen for HttpClient's default 100 seconds.
+builder.Services.AddScoped(sp => new HttpClient
+{
+    BaseAddress = new Uri(builder.HostEnvironment.BaseAddress),
+    Timeout = TimeSpan.FromSeconds(15)
+});
 
 // Supabase configuration (bound from wwwroot/appsettings.json — publishable key only)
 var supabaseConfig = builder.Configuration.GetSection("Supabase").Get<SupabaseConfig>() ?? new SupabaseConfig();
@@ -86,7 +92,8 @@ await auth.InitializeAsync();
 // can stay synchronous. Signing in or out re-runs this; signed out it clears, which
 // is what stops one user's materials outliving their session in a shared browser.
 var library = host.Services.GetRequiredService<CustomLibraryService>();
-await library.RefreshAsync();
+if (auth.CurrentSession is { IsExpired: false })
+    await library.RefreshAsync();
 auth.AuthStateChanged += () => _ = library.RefreshAsync();
 
 // Hand the build stamp to the page before the first render, so the PDF generator can

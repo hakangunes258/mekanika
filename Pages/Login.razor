@@ -19,7 +19,12 @@
     }
     else
     {
-        <button class="btn btn-google" @onclick="SignInWithGoogle">
+        @if (error != null)
+        {
+            <div class="alert alert-danger"><div>@error</div></div>
+        }
+
+        <button class="btn btn-google" @onclick="SignInWithGoogle" disabled="@isRedirecting">
             <span class="g-mark">G</span>
             <span>Continue with Google</span>
         </button>
@@ -42,11 +47,6 @@
                 <input id="email-address" type="email" class="auth-input" @bind="email" @bind:event="oninput"
                        placeholder="you@@company.com" @onkeydown="OnKeyDown" />
             </div>
-
-            @if (error != null)
-            {
-                <div class="alert alert-danger"><div>@error</div></div>
-            }
 
             <button class="btn btn-success btn-block @(isSending ? "btn-calculating" : "")"
                     @onclick="SendMagicLink" disabled="@(isSending || !IsEmailValid)">
@@ -148,7 +148,14 @@
             Navigation.NavigateTo("/my-calculations");
     }
 
-    private void SignInWithGoogle() => Auth.SignInWithGoogle();
+    private bool isRedirecting = false;
+
+    private async Task SignInWithGoogle()
+    {
+        isRedirecting = true;
+        error = await Auth.SignInWithGoogleAsync();
+        isRedirecting = error == null;
+    }
 
     private async Task OnKeyDown(KeyboardEventArgs e)
     {

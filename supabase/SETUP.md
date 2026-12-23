@@ -10,18 +10,22 @@ in order. Nothing here touches the live site — the app is not wired to Supabas
 2. **Region: Frankfurt (eu-central-1)** — matters for KVKK/GDPR, since EU users' data
    should stay in the EU. Do not pick a US region.
 3. Set a strong database password (store it in your password manager, not here).
-4. Free tier is fine for now. Note: a free project is **paused after ~1 week of no
-   activity** — harmless at current traffic, but know it happens.
+4. Free tier is fine for now, but a free project is **paused after about a week with too
+   few queries**, and accounts stop working until it is resumed in the dashboard.
+   `.github/workflows/supabase-keepalive.yml` queries it every six hours to prevent that.
+   A paused project can be resumed for one year. The free tier has **no backups**.
 
 ## 2. Apply the schema
 
 1. Dashboard → **SQL Editor** → **New query**.
 2. Paste the entire contents of [`schema.sql`](schema.sql) and run it.
 3. Run the three sanity checks at the bottom of that file. You should get:
-   - `7` policies, and RLS = `t` (true) on both tables.
+   - `6` policies, and RLS = `t` (true) on both tables.
 4. **Verify RLS is really on** (Dashboard → Table Editor → each table shows an
    "RLS enabled" badge). This is the entire security boundary — if it is off, every
    user's data is world-readable through the public anon key.
+5. A project created before December 2026 also needs
+   [`profiles_lockdown.sql`](profiles_lockdown.sql), once.
 
 ## 3. Enable authentication
 

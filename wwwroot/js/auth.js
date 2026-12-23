@@ -18,6 +18,17 @@ window.mekanikaAuth = {
         try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
     },
 
+    // Whether anything answers at this address. no-cors, because only a failed connection
+    // matters here: a paused Supabase project loses its DNS name.
+    isReachable: async function (url) {
+        try {
+            await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(8000) });
+            return true;
+        } catch (e) {
+            return false;
+        }
+    },
+
     // After a Google / magic-link redirect, Supabase returns the session in the URL
     // fragment: #access_token=...&refresh_token=...&expires_in=...&token_type=bearer
     // (or #error=...&error_description=...). Returns it as a flat object, or {} if

@@ -1,0 +1,40 @@
+name: Keep Supabase awake
+
+# Supabase pauses a free project after about a week with too few database queries.
+# Sign-in and saved calculations then stop working until someone resumes it by hand.
+# Their documentation puts the threshold at "a few user requests to the database each
+# day", so this makes one small query every six hours.
+#
+# It cannot wake a project that is already paused: that takes "Resume project" in the
+# Supabase dashboard. A run that fails is the warning, and GitHub e-mails it.
+#
+# GitHub switches scheduled workflows off after 60 days without activity in a public
+# repository. It can be switched on again in the Actions tab.
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  query:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # The publishable key is public by design. Row Level Security returns an empty
+      # list to a visitor who is not signed in, so no user data is read here.
+      - name: Query the database
+        run: |
+          url=$(jq -r .Supabase.Url wwwroot/appsettings.json)
+          key=$(jq -r .Supabase.PublishableKey wwwroot/appsettings.json)
+          body=$(curl --fail-with-body -sS --max-time 30 --retry 4 --retry-delay 20 --retry-all-errors \
+            -H "apikey: $key" "$url/rest/v1/calculations?select=id&limit=1") \
+            || { echo "::error::Supabase did not answer: $body. If the project is paused, resume it in the dashboard."; exit 1; }
+          [ "$body" = "[]" ] \
+            || { echo "::error::A visitor who is not signed in got rows back. Check Row Level Security on calculations now."; exit 1; }
+          echo "Supabase answered."

@@ -26,7 +26,9 @@ public class SupabaseAuthStateProvider : AuthenticationStateProvider
     private AuthenticationState BuildState()
     {
         var session = _auth.CurrentSession;
-        if (session == null || session.IsExpired)
+        // An expired session is still a signed-in user: its token is renewed on the next
+        // request, or it is waiting for the account service to answer again.
+        if (session == null)
             return new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity()));
 
         var identity = new ClaimsIdentity(new[]
