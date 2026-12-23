@@ -17,6 +17,7 @@
 @if (!showResults)
 {
     <!-- INPUT FORM -->
+    <BearingHandoffNote Handoff="handoff" Kind="@selectedBearingType" SelectedBore="@(selectedDGBBearing?.Bore ?? selectedAngularBearing?.Bore)" />
     <div class="form-grid">
         <!-- Bearing Selection -->
         <div class="card">
@@ -594,6 +595,7 @@ else
     private string selectedMachineFactor = "1.0";
     private int selectedReliability = 90;
     private bool openedFromSharedLink = false;
+    private BearingHandoff? handoff;
 
     // Calculated
     private double f0FaC0 = 0;           // Deep groove only
@@ -953,6 +955,7 @@ else
         showResults = false;
         showInfoModal = false;
         openedFromSharedLink = false;
+        handoff = null;
         FilterBearings();
     }
 
@@ -1034,6 +1037,15 @@ else
         // Validated against its option set, or the select renders blank.
         var arr = state.GetString("arr", selectedArrangement);
         if (arr == "single" || arr == "paired") selectedArrangement = arr;
+
+        // Loads from the shaft page have no bearing yet: wait on the form for one.
+        handoff = BearingHandoff.Read(state);
+        if (handoff != null)
+        {
+            showResults = false;
+            validationMessages.Clear();
+            return;
+        }
 
         openedFromSharedLink = true;
 

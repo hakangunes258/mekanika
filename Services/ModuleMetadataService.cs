@@ -476,6 +476,30 @@ public class ModuleMetadataService
 
             // ========== SECTION PROPERTIES ==========
 
+            ["shaft"] = new ModuleInfo
+            {
+                Key = "shaft",
+                Name = "Stepped Shaft Calculator",
+                Route = "/shaft",
+                Category = "Shafts",
+                Icon = "📏",
+                Description = "Free stepped shaft calculator for a shaft on two or three bearings with spur, helical and bevel gears, belt pulleys and couplings. Bearing reactions, bending moment and torque diagrams, deflection, slope at the bearings, critical speed, and the static and fatigue safety factor of every shoulder, keyway and groove, based on Shigley's method.",
+                Keywords = "shaft calculator, shaft design, stepped shaft, gear forces on shaft, bevel gear forces, belt pulley shaft load, shaft deflection, critical speed, fatigue strength, stress concentration, shoulder fillet, keyway, bearing reaction, three bearing shaft, bending moment diagram, Goodman, Shigley",
+                RelatedModules = new[] { "key-connection", "ball-bearing", "gear-pair" },
+                // Not verified against an outside report. Tests/ShaftTests.cs reproduces the
+                // worked examples of Shigley's Chapter 7 that a drawing allows to rebuild:
+                // reactions and moments of 7-2, deflections and slopes of 7-3 (within 1 %), the
+                // criteria of 7-1 and the bracket Dunkerley-Rayleigh of 7-5. What stays a model:
+                // the endurance limit from tensile strength, the fillet factors as fits to
+                // Peterson's charts (torsion carried on past h/r = 4), and point bearings, rigid or
+                // with one linear stiffness.
+                // Shear deflection is in, checked against closed forms and a direct integration. It is deliberately not DIN 743: Parts 2 and 3, with the
+                // notch factors and the material data, were not to hand.
+                IsVerified = false,
+                VerificationStandards = new[] { "Shigley's Mechanical Engineering Design" },
+                HasVideo = false
+            },
+
             ["moment-of-inertia"] = new ModuleInfo
             {
                 Key = "moment-of-inertia",

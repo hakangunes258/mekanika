@@ -830,6 +830,7 @@ Standard emoji icons for consistency:
 | **Moment of Inertia** | MomentOfInertia.razor | ✅ | ✅ | ✅ | n/a | ✅ a section-property calculator: no safety factor exists |
 | **Limits and Fits** | LimitsFits.razor | ✅ | ✅ | ✅ | n/a | ✅ **Full Standard** (no safety factor exists: a lookup, see below) |
 | **Tolerance Stack-Up** | ToleranceStackUp.razor | ✅ | ✅ | ✅ | n/a | ✅ **Full Standard** (a verdict on the requirement, not a safety factor; see below) |
+| **Stepped Shaft** | Shaft.razor | ✅ | ✅ | ✅ | `SafetyClass` | ✅ **Full Standard** (upper band is the user's target, default 1.5; see below) |
 
 ### Info / Database Pages (Standard format not required)
 
@@ -844,7 +845,7 @@ Standard emoji icons for consistency:
 
 ### Summary
 
-- ✅ **Full Standard (11/15 calc modules):** KeyConnection, InterferenceFit, TaperFit, SingleBolt, ClampConnection, ExtensionSpring, TorsionSpring, DiscSpring, GearPair, LimitsFits, ToleranceStackUp
+- ✅ **Full Standard (12/16 calc modules):** Shaft, KeyConnection, InterferenceFit, TaperFit, SingleBolt, ClampConnection, ExtensionSpring, TorsionSpring, DiscSpring, GearPair, LimitsFits, ToleranceStackUp
 - **The other four (Dec 2026, re-read rather than carried forward):** BallBearing, RollerBearing and CompressionSpring colour their safety rows inline, each with thresholds chosen for that check (a roller bearing's S₀ wants 2,0, a spring's static check 1,2) — so a shared 1,0/1,5 helper would be a regression, not a tidy-up; if one is ever extracted it must take the thresholds explicitly, like DiscSpring's `GetBandClass`. MomentOfInertia computes section properties and has no safety factor at all, like LimitsFits. This list called all four "missing GetSafetyRowClass" for over a year.
 
 **DiscSpring names its helpers `GetBandClass` / `GetBandStatus`, and that is deliberate.** They
@@ -901,7 +902,7 @@ When updating other modules to match the keyway format:
 - Always provide units in the UI
 - Material properties are injected via `MaterialService`
 - PDF generation uses JavaScript interop with jsPDF library (`Pages/pdfGenerator.js`)
-- **Every calculator shows why Calculate refused.** All fifteen (sixteen routes — internal-gear
+- **Every calculator shows why Calculate refused.** All sixteen (seventeen routes — internal-gear
   shares gear-pair's component) fill a `List<string>` and
   render `Shared/ValidationAlert.razor` above the button (moment-of-inertia uses its own
   `validationError` string). A bare `return` in a Calculate guard is a bug: the button
@@ -918,7 +919,7 @@ When updating other modules to match the keyway format:
   *inside* the results branch on every page, so resetting `showResults` takes it off screen
   too and no separate flag is needed; adding a new calculator means adding the line.
 
-### **Result-table column rules are duplicated in fourteen pages — keep them identical**
+### **Result-table column rules are duplicated in fifteen pages — keep them identical**
 
 Every single-shape calculator declares the same `.results-table` column widths and
 alignments in its own Razor `<style>` block. `tools/check-table-css.mjs` (run by the deploy
@@ -1569,7 +1570,7 @@ discs, every part through `lathe`, every sector `[0, 1.5π]`. Four things decide
 ### **Shareable Calculation Links**
 
 Every calculation module can produce a link that reopens it with the same inputs.
-Live on **fourteen of the fifteen calculators** — `single-bolt` has no
+Live on **fifteen of the sixteen calculators** — `single-bolt` has no
 `SharedCalculationLoader`, no `ShareCalculation` and no `ApplyShareState`, which is
 worth knowing before adding one: its `OnInitializedAsync` assigns a page's worth of
 defaults *after* three awaits (see the restore race below), and that is harmless only
@@ -1626,7 +1627,7 @@ the original path and fragment.
 ### **Module Reference Content (the SEO sections)**
 
 The section under a calculator — what it computes, where the inputs come from, a worked
-example, an FAQ. Live on **all fifteen calculators** (Aug 2026; disc-spring and limits-fits Nov 2026, tolerance-stack-up Dec 2026); the mechanism is per-module and
+example, an FAQ. Live on **all sixteen calculators** (Aug 2026; disc-spring and limits-fits Nov 2026, tolerance-stack-up and shaft Dec 2026); the mechanism is per-module and
 optional, so a module with no content file simply gets no section.
 
 **Every number in every worked example was read off the running page, not out of a textbook.**
@@ -2540,6 +2541,117 @@ inline SVG, so a caption written as `<p>` lands in the report describing a chart
 
 **Not modelled, and said on the page:** 2D/3D chains, form and tilt unless entered as rows,
 correlated parts, forces once the gap closes, and temperature gradients.
+
+### **Stepped Shaft — `/shaft` (Dec 2026)**
+
+A shaft of 1–12 cylindrical segments on two or three bearings, loads in two planes: reactions, moment and
+torque diagrams, deflection, slope, twist, first critical speed, and the static and fatigue safety
+of every shoulder, keyway and groove. `Services/ShaftEngine.cs` (statics, beam, sections, verdict
+findings), `Services/ShaftFatigue.cs` (every Shigley factor), `Services/ShaftShare.cs`,
+`Pages/Shaft.razor`, `Tests/ShaftTests.cs`, `wwwroot/content/shaft.html`. First row of Shaft & Hub.
+
+**Shigley, and only Shigley.** The user chose it over DIN 743 because Parts 2 and 3 of DIN 743 were
+not to hand. The two split the same influences differently (DIN puts surface and size into K_σ,
+Shigley into S_e), so **never bring a single factor across**. The page says it is not DIN 743.
+
+**`IsVerified = false`**: no reference report. What it rests on instead, all in `ShaftTests`:
+
+- Shigley Ex. 7-2/7-3, rebuilt from Figure 7-10: reactions and moments to 0,2 %, slopes and
+  deflections of Table 7-3 within 1 %. The table is bending alone, so the test takes the shear part
+  off first; the page's larger deflection is not an error. **D2 ends at the ring groove E
+  (1.75 in), not at F (2.0)**; reading it as F put the slope at A 1,3 % out and looked like an engine error.
+- Ex. 7-1's four criteria, and Ex. 7-5's critical speed between Dunkerley and Rayleigh.
+- Closed forms (central load, overhang, end couple, own weight, first critical speed), each with its
+  shear term, and M = EI·θ′ at every element. A short stepped hollow shaft is also integrated
+  directly from its moment line and compared at every node.
+
+**The beam is Timoshenko: bending and shear.** Shear is 2,2·(d/L)² of the bending for a central load,
+so 9 % at L = 5 d and 24 % at L = 3 d. The coefficient is Cowper's for a round section with a bore;
+the hollow form was re-derived from the annulus flexure function, because no source for it was to
+hand. **The slope reported is the turn of the section, θ, not v′**: a bearing ring follows θ. The mass
+matrix is translation only on purpose, since the gyroscopic effect of a turning shaft outweighs the
+rotary inertia and leaving out both is the safe side; adding rotary inertia alone would be wrong.
+
+**Constants that differ between editions of the book.** The surface factor is the 11th edition's
+fit; the 8th to 10th carry an older one (machined 4,51 / −0,265 against 3,04 / −0,217), and the
+book's worked examples use the old one, so our S_e is a few per cent below theirs. The Neuber
+constant is printed in kpsi and √in and converted in one place. Every constant was read from a
+published source; add none from memory.
+
+**Fillet factors are Pilkey's equations for Peterson's charts**, in three ranges of h/r. Two limits
+are handled in code: h/r is capped at 20 (then the finding "outside the range" goes amber), and the
+torsion equation, stated to h/r = 4, is used on to 20. Against Shigley's Table 7-1 that gives 2,4
+for 2,2, so it errs safe, and the page says so per shoulder.
+
+**Gears, pulleys and couplings are rows of the same `Loads` list**, told apart by `ShaftLoad.Kind`.
+`ShaftEngine.Resolve` turns each into a plain Force row, `Calculate` works on those (`acting`), and
+nothing after that knows the kinds. A new element is a case in `Resolve`, `ElementForces`,
+`ElementProblems` and the page; the numeric fields go into `ShaftShare` once.
+
+- **One view for every angle and rotation: from the LEFT end, like a clock** (0° up, 90° towards the
+  viewer of the drawing). Clockwise is +x, so x right, y up, z towards you is right-handed. The end
+  view beside each row draws exactly what `Resolve` returns.
+- **Sizes are never signed.** Whether power enters or leaves (`Delivers`) and the rotation give the
+  sign. A driven gear is pushed the way the shaft turns, a driving one is held back.
+- **Axial force: a right-hand tooth gives F_x = −tan β × the tangential part.** Anchored by walking
+  a screw line numerically and by two mating gears pushing each other equally and oppositely, not
+  by the hand rule from memory.
+- **Belt pull is 1,5 / 2 / 1 × F_t** (V-belt, flat belt, chain), from the tension ratios 5 and 3 that
+  Mott uses, read from published lecture notes on that book. `Known` takes the belt maker's figure.
+- **A bevel gear is the cylindrical gear with its pitch surface tilted by the cone angle**, straight or
+  spiral. `TipRight` says where the small end is, `HelixAngle` holds the spiral angle, `Diameter` the
+  MEAN pitch diameter. The hand is the same screw as on a cylindrical gear whichever way the cone
+  points, which is the gear makers' definition too. `ElementForces` is signed for it: away from the mate
+  and away from the tip, because a spiral can turn either round. Anchored by a tooth walked on the cone, by a
+  mating pair, and by Machinery's Handbook's rule for the thrust of a left-hand pinion.
+- Ring gears and worms are entered by hand; a ring gear would need the radial sign turned.
+- A reversing torque turns the tooth forces round too, and only one rotation is calculated.
+  `Remarks()` asks for the second run.
+- In tests, `ExampleAsForces()` is the example with its rows resolved, for changing one force at a time.
+
+**Everything that can fail reaches the verdict through `Findings()`**, not only a table row: both
+safety factors, tilt at each bearing, deflection, resonance band (1/1,25 to 1,25), and range. A new
+check has to be added there, and `Every_failed_check_reaches_the_findings` is the test for it.
+
+**Bearing stiffness is optional, one radial value per bearing** (`BearingStiffnessA/B`, N/µm, null =
+rigid). With two bearings it changes no force and no safety factor; it adds the straight line between
+the two bearing displacements. `Growth…` takes that line out before advising a larger diameter, since
+a thicker shaft does not stiffen a bearing. No typical values are offered: the number is the maker's.
+
+**Bearing C is optional (`BearingC` null = none), and only its force comes from the beam.** `CalculateBeam`
+solves the shaft on A and B, pushes with a unit force at C and scales it until the shaft stands where C
+stands; `Reactions` then does the statics with that force as one more load. So a shaft on two bearings
+runs exactly as before, and moment line and equilibrium cannot disagree with the forces.
+
+- Every place that needs "the bearings" loops over `Supports` (inputs) or `Bearings` (results). Never
+  write A and B out by hand again. `AxialBearing` is a name, "A", "B" or "C".
+- `BearingOffsetCY/CZ` is the misalignment from the line through A and B. `MisalignmentForce` is what
+  0,01 mm at the worst bearing does; it is the same whichever bearing is called C (tested). Above 25 % of
+  the largest bearing force it is a finding, so most short shafts come out amber. That is meant.
+- With springs or an offset the forces move with the diameter, so `ForcesFollowTheDiameter` replaces the
+  "x % larger" advice with a sentence.
+- A new bearing C has position NaN and an empty field, and Validate asks for it. It started at 0 first,
+  which is a real place on the shaft: the page calculated a bearing nobody had put anywhere.
+- Anchors: two equal spans against the closed form with shear (11/8 P, 5/4 wL when slender), offset
+  alone, rigid body on three springs, critical speed of two spans = one span. No play, no bearing D.
+
+**The bearing loads go to the bearing pages as a `BearingHandoff`**, in the same URL fragment as a
+shared link but with the key `shaft`. The page then fills in the loads and waits on the form, since no
+bearing is chosen yet, and `BearingHandoffNote` says what to watch (bore, axial force on an NU bearing,
+the pair's own axial force). It opens in a new tab because the shaft page keeps no state when left.
+`OnBearingTypeChanged` on the roller page restores the handoff's axial force instead of zeroing it.
+
+**Deliberate simplifications, all on the page:** a bearing without a stiffness is a rigid point (below
+L = 10 d a remark says that its give can equal the shaft's own bending); no gyroscopic effect; no press-fit factor; infinite life only; compression is taken as if it were tension.
+Bending is always fully reversed and an axial force always steady, because the shaft turns under a
+load that stands still. A load rotating with the shaft (unbalance) is therefore not covered.
+
+**A material the recipient does not have stays EMPTY** when a link is opened, and Validate asks for
+a steel. The other pages fall back to their current selection; here that would be a strength
+nobody chose. The select lists steels only (E 185–220 GPa), since 0,5·S_ut is a steel rule.
+
+**Sentences in a list inside an alert need a trailing space**: the PDF takes `textContent`, which
+runs `<li>` items together ("…178 mm).The safety factor…").
 
 ### **Parallel Key — the Nov 2026 review**
 
@@ -3832,8 +3944,8 @@ Aggressive:
 
 ---
 
-**Last Updated:** 2026-12-22
-**Template Version:** 3.16 (tolerance stack-up module)
+**Last Updated:** 2026-12-23
+**Template Version:** 3.23 (stepped shaft: shear deflection, bearing stiffness, loads to the bearing pages, bevel gears, third bearing)
 **Standard Format:** `Pages/KeyConnection.razor` + `Services/KeyConnectionEngine.cs`
 **Contact:** contact@mekanika.org
 **YouTube:** youtube@mekanika.org

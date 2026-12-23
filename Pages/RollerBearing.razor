@@ -16,6 +16,7 @@
 @if (!showResults)
 {
     <!-- INPUT FORM -->
+    <BearingHandoffNote Handoff="handoff" Kind="@selectedBearingType" SelectedBore="@(selectedCylindricalBearing?.Bore ?? selectedTaperedBearing?.Bore)" />
     <div class="form-grid">
         <!-- Bearing Selection -->
         <div class="card">
@@ -480,6 +481,7 @@ else
     private string selectedMachineFactor = "1.0";
     private int selectedReliability = 90;
     private bool openedFromSharedLink = false;
+    private BearingHandoff? handoff;
 
     // Tapered-specific catalog values
     private double eFactor = 0;
@@ -547,7 +549,9 @@ else
         yFactor = 0;
         y0Factor = 0;
         rangeWarnings.Clear();
-        axialLoad = 0;
+        // Loads from the shaft page keep their axial force when the type is changed to one that
+        // carries it. Dropping it here would rate the bearing without it, and nothing would show.
+        axialLoad = selectedBearingType == "Tapered" ? handoff?.Axial ?? 0 : 0;
         validationMessages.Clear();
     }
 
@@ -780,6 +784,7 @@ else
         selectedReliability = 90;
         showResults = false;
         openedFromSharedLink = false;
+        handoff = null;
     }
 
     /// <summary>
@@ -856,6 +861,16 @@ else
 
         var rel = state.GetInt("rel", selectedReliability);
         if (BearingService.ReliabilityFactors.ContainsKey(rel)) selectedReliability = rel;
+
+        // Loads from the shaft page have no bearing yet: wait on the form for one.
+        handoff = BearingHandoff.Read(state);
+        if (handoff != null)
+        {
+            if (selectedBearingType == "Cylindrical") axialLoad = 0;
+            showResults = false;
+            validationMessages.Clear();
+            return;
+        }
 
         openedFromSharedLink = true;
 

@@ -1,0 +1,24 @@
+@* Says on a bearing page that its loads came from the shaft calculator, and what to watch. *@
+@if (Handoff != null)
+{
+    <div class="alert alert-info" style="margin-bottom: 24px;">
+        <ModuleIcon Type="info" Size="small" Style="default" />
+        <div>
+            <strong>Loads of bearing @Handoff.Name from the shaft calculator.</strong>
+            Select a bearing below and press Calculate.
+            <ul style="margin: 6px 0 0 18px; padding: 0;">
+                @foreach (var note in Handoff.Notes(Kind, SelectedBore))
+                {
+                    <li>@note</li>
+                }
+            </ul>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public BearingHandoff? Handoff { get; set; }
+    /// <summary>The bearing type now selected on the page, in the page's own words.</summary>
+    [Parameter] public string Kind { get; set; } = "";
+    [Parameter] public double? SelectedBore { get; set; }
+}

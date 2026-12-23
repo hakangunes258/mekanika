@@ -129,6 +129,16 @@ and the module is built from it. Two things it cannot settle:
 - A worked stack-up from a commercial tool, with a mean shift and a temperature change.
   `IsVerified = false` until one has been compared.
 
+### shaft — a reference report; DIN 743 only if it is ever wanted
+The module follows Shigley (Dec 2026) and needs no further standard. `IsVerified = false` until a
+report from a commercial tool has been compared: a stepped shaft with two gears and a keyway,
+with deflections, slopes, critical speed and, if the tool offers it, a Shigley or FKM fatigue check.
+
+DIN 743-1:2000-10 is in `references/shaft/`. It gives the method and no values: the notch, size
+and roughness factors are in **Part 2**, the material strengths in **Part 3**, the worked examples
+in **Beiblatt 1**. DIN 743-1:2012-12 replaced this edition. A DIN 743 check would be a second
+method beside the present one, not a set of factors to mix into it.
+
 ### Needs nothing
 
 **interference-fit**, **taper-fit** and **moment-of-inertia** have no open

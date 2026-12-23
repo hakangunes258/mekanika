@@ -1,0 +1,277 @@
+<!--
+    The reference section shown under the stepped shaft calculator.
+
+    ONE COPY, TWO READERS. tools/generate-static-pages.mjs inlines this file into
+    the pre-boot HTML, which is what a crawler that does not run JavaScript sees;
+    Shared/ModuleContent.razor fetches the same file and renders it once Blazor
+    has taken over #app. Editing the text here changes both.
+
+    Every number was read off the running page. The worked example is the page's own
+    "Load example" (ShaftEngine.Example with C45):
+        segments 25x25 r1 | 50x32 r1.6 | 80x40 r1.6 | 45x32 r1 | 20x25, solid
+        bearings at 10 and 210 mm, deep groove ball, axial at A
+        gear 2 at 50 mm:    d 150, 150 Nm entering, mating gear at 0 deg, 3.2 kg
+        pinion 3 at 178 mm: d 70,  150 Nm leaving,  mating gear at 0 deg, 0.7 kg
+        both spur, 20 deg; clockwise from the left end
+        keyways at 50 and 178 mm; 750 rpm, steady torque, weight on
+        machined, 99 %, target 1.5
+    The variants change one input each and are named where they are quoted. Re-run them
+    if Services/ShaftEngine.cs or ShaftFatigue.cs changes; Tests/ShaftTests.cs fails then.
+
+    The book's tables are not reproduced here, on purpose - see the note on quoting
+    standards in CLAUDE.md.
+
+    SUBSCRIPTS: <pre> blocks use plain ASCII (K_f, S_e). Prose uses <sub>.
+-->
+<section class="module-content">
+
+    <h2>How a stepped shaft is calculated</h2>
+
+    <p>A shaft that carries gears or pulleys has to pass three separate tests. It must be
+    <strong>strong enough</strong>: a turning shaft bends one way and then the other in every
+    revolution, so it normally breaks by fatigue, starting at a step, a keyway or a groove. It must
+    be <strong>stiff enough</strong>: if it bends too much, gears mesh badly and bearings run
+    tilted. And it must stay away from its <strong>critical speed</strong>, at which it starts to
+    vibrate by itself.</p>
+
+    <p>This calculator does all three for a shaft of up to twelve diameters on two or three bearings, with
+    forces in two planes. Gears, belt pulleys, sprockets and couplings are entered as such, and
+    their forces are worked out from the torque or power. It finds the bearing forces, draws the bending moment, torque and
+    deflection, and checks every shoulder, keyway and groove for fatigue and for yielding. The
+    strength part follows the method of <em>Shigley's Mechanical Engineering Design</em>.</p>
+
+    <details>
+        <summary>The equations</summary>
+        <div class="mc-body">
+<pre>Nominal stresses        sigma_b = M / W          W = pi (d^4 - d_i^4) / (32 d)
+                        tau     = T / (2 W)
+
+Fatigue notch factor    K_f  = 1 + q   (K_t  - 1)
+                        K_fs = 1 + q_s (K_ts - 1)
+                        q    = 1 / (1 + sqrt(a) / sqrt(r))
+
+Endurance limit         S_e  = k_a k_b k_e S_e'
+                        S_e' = 0.5 S_ut, at most 700 MPa
+
+Equivalent stresses     sigma_a' = sqrt( (K_f sigma_b)^2 + 3 (K_fs tau_a)^2 )
+                        sigma_m' = sqrt( (K_f sigma_ax)^2 + 3 (K_fs tau_m)^2 )
+
+Fatigue (Goodman)       1 / n_f  = sigma_a' / S_e + sigma_m' / S_ut
+Yielding                n_y      = S_y / sigma_max'
+
+Bending                 theta'   = M / (E I)
+Deflection              y'       = theta - V / (k G A)     k = 0.886 for a solid steel shaft</pre>
+            <p>The forces of the parts on the shaft, from the torque T at a pitch diameter d:</p>
+<pre>Gear                    F_t = 2 T / d
+                        F_r = F_t tan(alpha_n) / cos(beta)
+                        F_a = F_t tan(beta)
+Straight bevel gear     F_t = 2 T / d_m
+                        F_r = F_t tan(alpha_n) cos(delta)
+                        F_a = F_t tan(alpha_n) sin(delta)
+Belt or chain           F   = k F_t     k = 1.5 V-belt, 2 flat belt, 1 chain</pre>
+            <p>d<sub>m</sub> is the pitch diameter in the middle of the face width and delta the pitch
+            cone angle. A spiral adds a part to both F<sub>r</sub> and F<sub>a</sub> that changes
+            sign with the hand and the rotation; the calculator includes it.</p>
+            <p>The second part of the deflection is shear. It hardly counts in a long shaft. With a
+            load in the middle and a bearing distance of three diameters it is a fifth of the total.</p>
+            <p>Bending is fully reversed because the shaft turns under a load that stands still.
+            A steady torque only adds to the midrange stress; a pulsating or reversing torque adds
+            to the alternating stress as well.</p>
+            <table class="mc-sym">
+                <thead><tr><th>Symbol</th><th>Meaning</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr><td>M, T</td><td>Bending moment of both planes together, and torque</td><td>Nm</td></tr>
+                    <tr><td>V</td><td>Shear force</td><td>N</td></tr>
+                    <tr><td>&theta;</td><td>Slope: how far the section has turned</td><td>rad</td></tr>
+                    <tr><td>d, d<sub>i</sub></td><td>Diameter at the section, and bore</td><td>mm</td></tr>
+                    <tr><td>K<sub>t</sub>, K<sub>ts</sub></td><td>Stress concentration in bending and torsion, from the shape alone</td><td>&ndash;</td></tr>
+                    <tr><td>q, q<sub>s</sub></td><td>Notch sensitivity: how much of it the material feels in fatigue</td><td>&ndash;</td></tr>
+                    <tr><td>&radic;a</td><td>Neuber constant, falls with rising tensile strength</td><td>&radic;mm</td></tr>
+                    <tr><td>S<sub>ut</sub>, S<sub>y</sub></td><td>Tensile and yield strength</td><td>MPa</td></tr>
+                    <tr><td>k<sub>a</sub></td><td>Surface factor</td><td>&ndash;</td></tr>
+                    <tr><td>k<sub>b</sub></td><td>Size factor</td><td>&ndash;</td></tr>
+                    <tr><td>k<sub>e</sub></td><td>Reliability factor</td><td>&ndash;</td></tr>
+                    <tr><td>S<sub>e</sub></td><td>Endurance limit of the real shaft at this section</td><td>MPa</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </details>
+
+    <details>
+        <summary>Worked example: intermediate shaft with two gears</summary>
+        <div class="mc-body">
+            <p>An intermediate shaft of a gearbox carries 150 Nm at 750 rpm, about 11.8 kW, from
+            gear 2 to pinion 3. Both are spur gears on parallel keys, with pitch diameters of 150 and
+            70 mm, and both mating gears lie above the shaft. The material is C45, machined.
+            The <em>Load example</em> button fills in these inputs.</p>
+<pre>Shaft            25 | 32 | 40 | 32 | 25 mm diameter, 220 mm long
+Bearings         A at 10 mm, B at 210 mm
+Gear 2           at  50 mm   F_y =  -728 N   F_z =  2000 N   T =  150 Nm
+Pinion 3         at 178 mm   F_y = -1560 N   F_z = -4286 N   T = -150 Nm
+
+Bearing forces   A = 1259 N     B = 3524 N
+Highest moment   112.7 Nm at pinion 3
+
+Keyway of pinion 3, d = 32 mm
+  sigma_b  = 35.0 MPa           tau      = 23.3 MPa
+  K_f      = 1.80               K_fs     = 2.51
+  S_e      = 0.746 * 0.856 * 0.814 * 325 = 168.8 MPa
+  sigma_a' = 63.1 MPa           sigma_m' = 101.5 MPa
+  n_f      = 1 / (63.1 / 168.8 + 101.5 / 650) = 1.89
+  n_y      = 430 / 119.5 = 3.60
+
+Largest deflection   0.0163 mm
+Slope at bearing B   0.432 mrad
+Critical speed       59077 rpm</pre>
+            <p><strong>What governs.</strong> The keyway of the pinion, not a shoulder. The bending
+            moment is highest there and the keyway has the highest notch factor. The next one is the
+            shoulder beside it, with 2.57.</p>
+            <p><strong>What the fillet does.</strong> That shoulder has a radius of 1.6 mm. With
+            0.2 mm, a sharp turned corner, its safety factor falls from 2.57 to 1.71 and it becomes
+            the weakest point of the shaft.</p>
+            <p><strong>What a better steel does.</strong> 42CrMo4 has 54&nbsp;% more tensile strength
+            than C45, but the safety factor rises by only 34&nbsp;%, from 1.89 to 2.53. The deflection
+            stays exactly the same.</p>
+            <p><strong>What the torque does.</strong> If the drive reverses all the time, the factor
+            falls to 1.41 and misses the target of 1.5.</p>
+            <p><strong>What softer bearings do.</strong> With an assumed stiffness of 200 N/&micro;m at both
+            bearings, the largest deflection grows from 0.0163 to 0.0289 mm and the critical speed falls
+            to 47433 rpm. The safety factors stay the same.</p>
+            <p><strong>What a third bearing does.</strong> With a rigid bearing C at 110 mm, exactly in
+            line, the forces become 1371, 2883 and 1559 N at A, B and C. The largest deflection falls to
+            0.0073 mm and the safety factor rises to 2.16. If C stands only 0.02 mm too low, the forces
+            are 1869, 3351 and 1219 N and the safety factor is 1.95. On a shaft this short, the
+            alignment decides as much as the load does.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Entering the loads</summary>
+        <div class="mc-body">
+            <p><strong>Gears.</strong> Enter the torque or power, the pitch diameter, the helix angle
+            and where the mating gear lies. The calculator works out the tangential, radial and axial
+            force, their directions, and the extra bending from an axial force that acts at the
+            pitch circle instead of on the axis.</p>
+            <p><strong>Bevel gears</strong> also need the pitch cone angle and the side the small end
+            faces. For shafts at right angles the cone angles follow from the tooth numbers:
+            tan &delta;<sub>1</sub> = z<sub>1</sub>/z<sub>2</sub>, and
+            &delta;<sub>2</sub> = 90&deg; &minus; &delta;<sub>1</sub>. Position and pitch diameter are
+            those of the middle of the face width: take the outer pitch diameter less face width
+            &times; sin &delta;.</p>
+            <p><strong>Directions work like a clock.</strong> Look at the shaft from its left end:
+            0&deg; is up, 90&deg; is towards you in the drawing, 180&deg; is down. The rotation is
+            given in the same view. The small picture beside each part shows the mating gear, the
+            rotation and the force. Check it once; a gear on the wrong side changes the bending
+            moment and gives no error message.</p>
+            <p><strong>Power in, power out.</strong> A driven gear or a motor coupling brings power
+            in. A driving pinion or the output takes it out. Both sides must be equal, and the line
+            under the list shows the difference.</p>
+            <p><strong>Belts and chains</strong> pull the shaft towards the other pulley. A belt pulls
+            harder than its tangential force, because the slack side is tight as well. The factors
+            1.5 and 2 are usual estimates. If the belt maker gives a shaft force, choose
+            <em>Known force</em> and enter that.</p>
+            <p><strong>Couplings</strong> pass on torque. If the shafts are not in line they also push
+            sideways; the catalogue gives this force. Its direction is seldom known, so try the one
+            that adds to the other loads.</p>
+            <p><strong>Everything else</strong>, such as a worm, a ring gear or a fan
+            with axial thrust, goes in as <em>Forces entered by hand</em>.</p>
+            <p><strong>Position</strong> means the middle of the gear or bearing width. For a tapered
+            roller or angular contact bearing use its pressure centre from the catalogue.</p>
+            <p><strong>Bearing stiffness</strong> is optional. Without it the bearings are rigid. In a
+            short, thick shaft they can give way as much as the shaft bends, and then the deflection
+            comes out too small and the critical speed too high. The bearing maker gives the
+            stiffness for a certain load. On two bearings it does not change the bearing forces or
+            the strength; on three it does.</p>
+            <p><strong>A third bearing</strong> can sit anywhere on the shaft. Three bearings are never
+            perfectly in line, so enter how far bearing C may stand off the line through A and B, once
+            in each direction, and take the worse result. The table of bearing forces shows how much
+            0.01 mm changes them.</p>
+            <p>The teeth themselves are checked in the <a href="gear-pair">gear pair calculator</a>.
+            For the bearing life, the buttons under the bearing forces open the
+            <a href="ball-bearing">ball bearing</a> or <a href="roller-bearing">roller bearing</a>
+            calculator with the forces and the speed filled in. You only select the bearing.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Judging the results</summary>
+        <div class="mc-body">
+            <p><strong>Safety factor.</strong> 1.5 is a common target when the loads are known well.
+            Use more when they are estimated or when a failure is dangerous. Shocks belong in the
+            overload factor, and in the loads themselves if they happen often.</p>
+            <p><strong>Slope at the bearings.</strong> Roller bearings take much less tilt than ball
+            bearings. The limits shown are usual values; the bearing catalogue has the last word.</p>
+            <p><strong>Slope at a gear.</strong> Below about 0.5 mrad is the usual aim for teeth
+            without crowning. More than that moves the load to one end of the tooth.</p>
+            <p><strong>Critical speed.</strong> At least twice the running speed is the usual advice.
+            Short gearbox shafts are far above that. Long slender shafts are the ones to watch.</p>
+            <p><strong>If it is not enough:</strong> for strength, enlarge the fillet radius, move the
+            notch away from the highest moment, then enlarge the diameter, and change the steel last.
+            For stiffness, only diameter and bearing distance help.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>What is not included</summary>
+        <div class="mc-body">
+            <p><strong>It is not DIN 743.</strong> The German standard answers the same question with
+            other notch factors, material data and safety rules. The two results differ somewhat, and
+            if your customer asks for DIN 743 this page does not replace it.</p>
+            <p><strong>Press fits.</strong> A hub pressed onto the shaft weakens it in fatigue at the
+            edge of the hub. The calculator has no value for that. Take one from the literature and
+            enter it as your own stress concentration.</p>
+            <p><strong>Play and rising stiffness in the bearings.</strong> A bearing is rigid here, or a
+            spring with the one stiffness you enter. A real rolling bearing gets stiffer as the load
+            grows, and one with clearance moves freely at first. On three bearings, play also shifts load
+            to the other two.</p>
+            <p><strong>Limited life</strong> is not calculated. The fatigue check is for unlimited
+            life, which for steel begins at about a million load cycles. A shaft at 750 rpm gets there
+            in one day.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Frequently asked questions</summary>
+        <div class="mc-body">
+            <p class="mc-q">Why is the fatigue safety so much lower than the yield safety?</p>
+            <p>Because a turning shaft sees full bending in both directions in every revolution, and
+            the endurance limit of a real, machined shaft with a keyway is only a fraction of the
+            tensile strength. In the example S<sub>e</sub> is 168.8 MPa and S<sub>ut</sub> is
+            650 MPa.</p>
+
+            <p class="mc-q">Which fillet radius should I choose?</p>
+            <p>The largest that the mating part allows. A rolling bearing has a chamfer of about 1 mm
+            on small shafts and the fillet must stay smaller than it. If you need more, use a spacer
+            ring with a large chamfer, or an undercut entered as your own notch.</p>
+
+            <p class="mc-q">Which way does a helical gear push?</p>
+            <p>It depends on three things: the hand of the helix, the rotation, and whether the gear
+            drives or is driven. Change one of them and the push turns round. On a shaft with two
+            helical gears, one driven and one driving, the same hand on both makes the two axial
+            forces work against each other and relieves the bearing.</p>
+
+            <p class="mc-q">Which way does a bevel gear push?</p>
+            <p>A straight bevel gear always pushes its shaft away from the small end. With a spiral
+            the hand and the rotation count too, and the push can turn round and pull the gear into
+            mesh. Designers usually choose the hand so that the pinion is pushed out of mesh, because
+            being pulled in can jam the teeth. If the drive runs both ways, calculate both.</p>
+
+            <p class="mc-q">Why does a stronger steel not make the shaft stiffer?</p>
+            <p>Deflection depends on the elastic modulus, and that is about 206 000 MPa for all
+            steels.</p>
+
+            <p class="mc-q">Where do I put the position of a keyway?</p>
+            <p>At the end where the bending moment is larger, since the end of the keyway is where the
+            stress peaks. The bending moment diagram shows which end that is.</p>
+
+            <p class="mc-q">Which criterion is used for the verdict?</p>
+            <p>Goodman, which is on the safe side and simple. Gerber, ASME elliptic and Soderberg are
+            listed for comparison. In the example they give 2.32, 2.26 and 1.64 against 1.89.</p>
+
+            <p class="mc-q">Does the calculator check the key itself?</p>
+            <p>No, only the shaft under the keyway. Use the
+            <a href="key-connection">parallel key calculator</a> for the key.</p>
+        </div>
+    </details>
+
+</section>
