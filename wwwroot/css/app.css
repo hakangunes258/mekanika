@@ -43,6 +43,14 @@
     padding: 0;
 }
 
+/* FocusOnNavigate (App.razor) moves focus to the page's h1 after every navigation, so
+   that a screen reader announces the new page. The browser then drew its focus ring
+   around the title, on first load too. A heading with tabindex="-1" cannot be reached
+   with Tab or operated, so the ring marks nothing: keep the focus, drop the ring. */
+h1[tabindex="-1"]:focus {
+    outline: none;
+}
+
 /* No image may push the page wider than the viewport. */
 img {
     max-width: 100%;
