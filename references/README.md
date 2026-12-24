@@ -121,11 +121,18 @@ and the module is built from it. Two things it cannot settle:
 - A worked stack-up from a commercial tool, with a mean shift and a temperature change.
   `IsVerified = false` until one has been compared.
 
-### o-ring — ISO 3601-2
-- **ISO 3601-2** (housing dimensions): the permissible squeeze, stretch and gland fill, which it
-  splits by cross-section and diameter. The page uses the ranges manufacturers publish for it.
-- **ISO 3601-1** in full, for its own class A and B tables. Class B was checked on the pages that
-  can be read freely.
+### o-ring — ISO 3601
+- ISO 3601-2 is here as DIN ISO 3601-2:2010-08 (the 2008 edition), added in December 2026. Its two
+  worked examples (Annex B) and the 784 glands of its Tables 2 and 4 were run through the engine, and
+  the module takes its limits, groove widths and corner radii from it.
+  The 2016 edition replaced this one, and search results point to a third of November 2025. What
+  changed could not be read.
+- ISO 3601-3 is here as DIN ISO 3601-3:2010-08 (the 2005 edition): surface defects and the quality
+  grades N, S and CS. It has nothing to calculate.
+- **ISO 3601-4** (back-up rings) is not here. Part 2 gives the groove widths with one or two of them.
+- ISO 3601-1 is here as DIN ISO 3601-1:2013-11 (the 2012 edition). All 346 sizes of the module were
+  compared with its Tables 2 to 6 in December 2026. It is older than Amendment 1 of 2019, from which
+  the tolerances of cross-sections above 8,4 mm come.
 
 ### shaft — a reference report; DIN 743 only if it is ever wanted
 The module follows Shigley (Dec 2026) and needs no further standard. `IsVerified = false` until a

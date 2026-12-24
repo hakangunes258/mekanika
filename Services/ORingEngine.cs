@@ -92,9 +92,10 @@ public sealed class ORingState
 /// O-ring gland: squeeze, stretch, gland fill and extrusion, from the smallest and largest sizes the
 /// tolerances allow, with the parts concentric and pushed to one side, cold and hot.
 ///
-/// The geometry is plain arithmetic. The recommended ranges are the ones seal manufacturers publish
-/// with reference to ISO 3601-2, the thinning by stretch and the extrusion limits come from a seal
-/// manufacturer's handbook, and the squeeze force is Lindley's equation with Gent's modulus.
+/// Limits, thinning by stretch and groove proportions follow DIN ISO 3601-2:2010 (ISO 3601-2:2008).
+/// The ranges for FFKM and for the fit of a face seal are the ones manufacturers publish, the
+/// extrusion limits come from a seal manufacturer's handbook, and the squeeze force is Lindley's
+/// equation with Gent's modulus.
 /// </summary>
 public sealed class ORingEngine
 {
@@ -110,6 +111,8 @@ public sealed class ORingEngine
 
     public ORingArrangement Arrangement { get; set; } = ORingArrangement.Piston;
     public bool Dynamic { get; set; }
+    /// <summary>Gas instead of liquid. Only a dynamic seal is judged differently for it.</summary>
+    public bool Pneumatic { get; set; }
 
     /// <summary>Piston: the cylinder bore. Rod: the bore of the housing around the rod.</summary>
     public ORingDimension Bore { get; set; } = new() { IsoClass = "H8" };
@@ -118,8 +121,8 @@ public sealed class ORingEngine
     /// <summary>Diameter at the groove bottom.</summary>
     public ORingDimension Groove { get; set; } = new() { IsoClass = "h9" };
     public ORingDimension Width { get; set; } = new() { Upper = 0.25 };
-    public ORingDimension FaceOuter { get; set; } = new() { IsoClass = "H11" };
-    public ORingDimension FaceInner { get; set; } = new() { IsoClass = "h11" };
+    public ORingDimension FaceOuter { get; set; } = new() { IsoClass = "H9" };
+    public ORingDimension FaceInner { get; set; } = new() { IsoClass = "h9" };
     public ORingDimension FaceDepth { get; set; } = new() { Upper = 0.05, Lower = -0.05 };
     /// <summary>Gap between the faces in service, mm.</summary>
     public double JointGap { get; set; }
@@ -196,13 +199,44 @@ public sealed class ORingEngine
 
     private bool Perfluoro => MaterialCode == "FFKM";
 
-    public (double Min, double Max) SqueezeRange =>
-        Perfluoro ? (0.12, 0.18) : IsFace ? (0.13, 0.36) : IsDynamic ? (0.06, 0.27) : (0.10, 0.35);
+    // ISO 3601-2 Figure 8, in per cent, at the five standard cross-sections. The figure joins the
+    // points by curves; here they are joined by straight lines and held level beyond the ends.
+    private static readonly double[] FigureSections = { 1.78, 2.62, 3.53, 5.33, 6.99 };
+    private static readonly (double[] Min, double[] Max) FigureStatic = (new double[] { 14, 13, 13, 12, 10 }, new double[] { 35, 30, 30, 28, 25 });
+    private static readonly (double[] Min, double[] Max) FigureHydraulic = (new double[] { 13, 12, 11, 11, 9 }, new double[] { 27, 24, 22, 20, 19 });
+    private static readonly (double[] Min, double[] Max) FigurePneumatic = (new double[] { 10, 8, 7, 7, 6 }, new double[] { 24, 22, 20, 18, 17 });
+    private static readonly (double[] Min, double[] Max) FigureFace = (new double[] { 21, 19, 17, 15, 13 }, new double[] { 36, 30, 26, 23, 20 });
+
+    private static double AtSection(double[] values, double section)
+    {
+        int last = FigureSections.Length - 1;
+        if (section <= FigureSections[0]) return values[0];
+        if (section >= FigureSections[last]) return values[last];
+        int i = Array.FindLastIndex(FigureSections, s => s <= section);
+        return values[i] + (section - FigureSections[i]) / (FigureSections[i + 1] - FigureSections[i]) * (values[i + 1] - values[i]);
+    }
+
+    /// <summary>
+    /// The permissible squeeze with the parts centred, which is how the standard's Eq. (9) and (10)
+    /// calculate it. Its own glands keep these limits centred and would break them off-centre.
+    /// </summary>
+    public (double Min, double Max) SqueezeRange
+    {
+        get
+        {
+            if (Perfluoro) return (0.12, 0.18);
+            var (min, max) = IsFace ? FigureFace : !IsDynamic ? FigureStatic : Pneumatic ? FigurePneumatic : FigureHydraulic;
+            return (AtSection(min, RingSection) / 100, AtSection(max, RingSection) / 100);
+        }
+    }
 
     /// <summary>Only a piston seal needs a least stretch, to hold the ring in its groove.</summary>
-    public double? StretchLow => Arrangement == ORingArrangement.Piston ? 0.005 : null;
+    public double? StretchLow => Arrangement == ORingArrangement.Piston ? 0.02 : null;
 
-    public double StretchHigh => Perfluoro || IsFace ? 0.03 : IsDynamic ? 0.06 : 0.09;
+    public double StretchHigh => Perfluoro || IsFace ? 0.03 : IsDynamic ? 0.05 : 0.08;
+
+    /// <summary>Below this the tolerances alone can take the stretch out of its range, which the standard accepts.</summary>
+    public const double SmallRing = 20;
 
     public double OutsideHigh => IsFace ? 0.02 : RingInside > 250 ? 0.03 : 0.05;
 
@@ -226,21 +260,39 @@ public sealed class ORingEngine
         _ => null
     };
 
+    // ISO 3601-1 Table A.2: the largest inside diameter of each step in mm, and its class A tolerance.
+    private static readonly (double UpTo, double Tolerance)[] ClassASteps =
+    {
+        (1.53, 0.10), (11.69, 0.13), (13.46, 0.15), (17.53, 0.18), (20.57, 0.20), (23.88, 0.23), (28.70, 0.25), (35.56, 0.30),
+        (43.18, 0.36), (50.80, 0.41), (58.42, 0.46), (66.55, 0.51), (74.93, 0.56), (83.57, 0.61), (92.20, 0.66), (101.60, 0.71),
+        (117.35, 0.76), (141.22, 0.89), (166.37, 1.02), (192.02, 1.14), (218.69, 1.27), (253.37, 1.40), (289.56, 1.52), (347.98, 1.78),
+        (408.94, 2.03), (472.44, 2.29), (571.50, 2.54), (711.20, 3.05), (855.98, 3.56), (1005.84, 4.06), (1163.32, 4.57), (1320.80, 5.08)
+    };
+
+    /// <summary>Class A tolerance of an inside diameter that is not in the size list, or null outside 0.68 to 1320.8 mm.</summary>
+    public static double? ClassAInside(double inside)
+    {
+        double d = Math.Round(inside, 2, MidpointRounding.AwayFromZero);
+        return d < 0.68 || d > ClassASteps[^1].UpTo ? null : ClassASteps.First(s => d <= s.UpTo).Tolerance;
+    }
+
+    /// <summary>Class A tolerance of any other cross-section (Table A.1), or null outside 0.8 to 8.4 mm.</summary>
+    public static double? ClassASection(double section) => section is > 2.25 and <= 3.15 ? 0.08 : section > 8.4 ? null : ClassBSection(section);
+
     /// <summary>
-    /// Thinning of the cross-section by stretch, both as fractions. Two published fits to measured
-    /// values, below and above 3 %, larger at small stretch than constant volume gives. The upper one
-    /// starts 0.2 points lower than the lower one ends; the higher value is held until it catches
-    /// up, so that more stretch never means a thicker ring.
+    /// Thinning of the cross-section by stretch, both as fractions: ISO 3601-2 Eq. (5) up to 3 % and
+    /// Eq. (6) above. They meet to within 0.002 points; the higher value is held over that step, so
+    /// that more stretch never means a thicker ring.
     /// </summary>
     public static double Reduction(double stretch)
     {
         double x = stretch * 100;
         if (x <= 0) return 0;
         double low = Math.Min(x, 3);
-        double y = -0.005 + 1.19 * low - 0.19 * low * low - 0.001 * low * low * low + 0.008 * low * low * low * low;
+        double y = 0.01 + 1.06 * low - 0.1 * low * low;
         if (x > 3)
         {
-            double high = Math.Min(x, 25);   // the end of the measured range
+            double high = Math.Min(x, 25);   // the equation ends there
             y = Math.Max(y, 0.56 + 0.59 * high - 0.0046 * high * high);
         }
         return Math.Max(y, 0) / 100;
@@ -337,7 +389,8 @@ public sealed class ORingEngine
         {
             if (Dash == "" && (Bad(RingInside) || RingInside <= 0 || RingInside > 3000)) m.Add("Enter the O-ring inside diameter: above 0 and at most 3000 mm.");
             if (Dash == "" && (Bad(RingSection) || RingSection < 0.8 || RingSection > 14)) m.Add("Enter the O-ring cross-section: 0.8 to 14 mm.");
-            if (Dash == "" && RingTolerance == ORingTolerance.ClassA) m.Add("Class A only exists for the listed sizes. Choose class B or enter your own tolerances.");
+            if (Dash == "" && RingTolerance == ORingTolerance.ClassA && RingInside > 0 && RingSection >= 0.8 && (ClassAInside(RingInside) is null || ClassASection(RingSection) is null))
+                m.Add("Class A covers inside diameters of 0.68 to 1320.8 mm and cross-sections up to 8.4 mm. Choose class B or enter your own tolerances.");
             if (RingTolerance == ORingTolerance.Own && (Bad(OwnInsideTolerance) || Bad(OwnSectionTolerance) || OwnInsideTolerance < 0 || OwnSectionTolerance < 0))
                 m.Add("The O-ring tolerances must not be negative.");
             else if (RingTolerance == ORingTolerance.Own && (OwnInsideTolerance >= RingInside || OwnSectionTolerance >= RingSection) && RingInside > 0 && RingSection > 0)
@@ -373,6 +426,7 @@ public sealed class ORingEngine
         {
             ORingTolerance.Own => (OwnInsideTolerance, OwnSectionTolerance),
             ORingTolerance.ClassA when ORingSizes.Find(Dash) is { } listed => (listed.InsideTolerance, listed.SectionTolerance),
+            ORingTolerance.ClassA => (ClassAInside(RingInside) ?? 0, ClassASection(RingSection) ?? 0),
             _ => (ClassBInside(RingInside), ClassBSection(RingSection) ?? 0)
         };
 
@@ -496,8 +550,12 @@ public sealed class ORingEngine
         PermissibleClearance = Pressure > 0 ? ExtrusionGap(Hardness, Pressure) * strength : 0;
     }
 
-    /// <summary>Two values that print the same on the page count as the same.</summary>
-    private static bool Below(double value, double limit) => value < limit - 5e-5;
+    /// <summary>
+    /// Two values that print the same on the page count as the same. A ratio is printed as a per cent
+    /// with one decimal, so three digits; a length in mm or a safety factor with two.
+    /// </summary>
+    private static bool Below(double value, double limit, int digits = 3)
+        => Math.Round(value, digits, MidpointRounding.AwayFromZero) < Math.Round(limit, digits, MidpointRounding.AwayFromZero);
 
     private void CollectFindings()
     {
@@ -526,18 +584,23 @@ public sealed class ORingEngine
             ORingArrangement.Rod => "a smaller groove diameter",
             _ => "a shallower groove"
         };
-        string aside = IsFace ? "" : ", parts off-centre";
+        string centred = IsFace ? "" : ", parts centred", aside = IsFace ? "" : ", parts off-centre";
 
-        var loose = States.MinBy(s => s.SqueezeEccentricMin)!;
-        bool lost = loose.SqueezeEccentricMin <= 0, little = Below(loose.SqueezeEccentricMin, lo), thin = Below(loose.SqueezeEccentricMinMm, SmallestSqueeze);
-        Check($"Smallest squeeze{aside}{At(loose)}: at least {P(lo, "0")}", "C_min", P(loose.SqueezeEccentricMin), Level(lost, little || thin),
+        var least = States.MinBy(s => s.SqueezeMin)!;
+        Check($"Smallest squeeze{centred}{At(least)}: at least {P(lo, "0.#")}", "C_min", P(least.SqueezeMin), Level(false, Below(least.SqueezeMin, lo)),
+            $"The squeeze can fall to {P(least.SqueezeMin)}{At(least)}, below the recommended {P(lo, "0.#")}. Use {shallower} or tighter tolerances.");
+
+        var pressed = States.MaxBy(s => s.SqueezeMax)!;
+        Check($"Largest squeeze{centred}{At(pressed)}: at most {P(hi, "0.#")}", "C_max", P(pressed.SqueezeMax), Level(false, Below(hi, pressed.SqueezeMax)),
+            $"The squeeze can reach {P(pressed.SqueezeMax)}{At(pressed)}, above the recommended {P(hi, "0.#")}. The ring is overstressed and hard to fit; use {deeper}.");
+
+        // The standard asks for the off-centre position to be considered but gives no limit for it.
+        // What must be left there is contact, and enough of it to outlast the permanent set.
+        var loose = States.MinBy(s => s.SqueezeEccentricMinMm)!;
+        bool lost = loose.SqueezeEccentricMinMm <= 0;
+        Check($"Squeeze left{aside}{At(loose)}: at least {F(SmallestSqueeze, "0.0")} mm", IsFace ? "ΔC_min" : "ΔC_e,min", F(loose.SqueezeEccentricMinMm, "0.00") + " mm", Level(lost, Below(loose.SqueezeEccentricMinMm, SmallestSqueeze, 2)),
             lost ? $"The ring can lose contact{At(loose)}: with the smallest ring in the deepest gland there is no squeeze left. Use {shallower}, a thicker ring or tighter tolerances."
-            : little ? $"The squeeze can fall to {P(loose.SqueezeEccentricMin)}{At(loose)}, below the recommended {P(lo, "0")}. Use {shallower} or tighter tolerances."
-            : $"The squeeze can fall to {F(loose.SqueezeEccentricMinMm, "0.00")} mm{At(loose)}. Below about {F(SmallestSqueeze, "0.0")} mm the ring's own permanent set can use it up; a thicker cross-section is safer.");
-
-        var pressed = States.MaxBy(s => s.SqueezeEccentricMax)!;
-        Check($"Largest squeeze{aside}{At(pressed)}: at most {P(hi, "0")}", "C_max", P(pressed.SqueezeEccentricMax), Level(false, Below(hi, pressed.SqueezeEccentricMax)),
-            $"The squeeze can reach {P(pressed.SqueezeEccentricMax)}{At(pressed)}, above the recommended {P(hi, "0")}. The ring is overstressed and hard to fit; use {deeper}.");
+            : $"The squeeze can fall to {F(loose.SqueezeEccentricMinMm, "0.00")} mm{aside}{At(loose)}. Below about {F(SmallestSqueeze, "0.0")} mm the ring's own permanent set can use it up; a thicker cross-section or a closer fit is safer.");
 
         var full = States.MaxBy(s => s.FillMax)!;
         string more = IsFace ? "a wider or deeper groove" : "a wider groove";
@@ -546,21 +609,25 @@ public sealed class ORingEngine
                 ? $"The ring can be larger than the space it has: {P(full.FillMax)} fill{At(full)}. Rubber cannot be compressed, so it is forced into the gap or pushes the parts apart. Use {more}."
                 : $"The gland can be filled to {P(full.FillMax)}{At(full)}, above the recommended {P(MaxFill, "0")}. Use {more}.");
 
+        string small = RingInside < SmallRing ? $" ISO 3601-2 accepts a wider range below {F(SmallRing, "0")} mm inside diameter, where the tolerances leave no other choice." : "";
         if (ChecksStretch)
         {
             var stretched = States.MaxBy(s => s.StretchMax)!;
             Check($"Largest stretch of the inside diameter{At(stretched)}: at most {P(StretchHigh, "0")}", "S_max", P(stretched.StretchMax), Level(false, Below(StretchHigh, stretched.StretchMax)),
-                $"The ring can be stretched by {P(stretched.StretchMax)}{At(stretched)}, above the recommended {P(StretchHigh, "0")}. Stretch thins the ring and shortens its life; use a ring with a larger inside diameter.");
+                $"The ring can be stretched by {P(stretched.StretchMax)}{At(stretched)}, above the recommended {P(StretchHigh, "0")}. Stretch thins the ring and shortens its life; use a ring with a larger inside diameter.{small}");
             // Assembly only: heat grows rubber faster than metal, and by then the bore holds the ring.
-            if (StretchLow is { } least)
-                Check($"Smallest stretch when fitted: at least {P(least)}", "S_min", P(States[0].StretchMin), Level(false, Below(States[0].StretchMin, least)),
-                    $"The ring can be fitted with only {P(States[0].StretchMin)} stretch, below the recommended {P(least)}. It may then hang loose and be caught when the piston goes in; a ring with a smaller inside diameter sits tighter.");
+            if (StretchLow is { } hold)
+                Check($"Smallest stretch when fitted: at least {P(hold, "0")}", "S_min", P(States[0].StretchMin), Level(false, Below(States[0].StretchMin, hold)),
+                    $"The ring can be fitted with only {P(States[0].StretchMin)} stretch, below the recommended {P(hold, "0")}. It may then hang loose and be caught when the piston goes in; a ring with a smaller inside diameter sits tighter.{small}");
         }
         if (ChecksOutside)
         {
             var pushed = States.MaxBy(s => s.OutsideMax)!;
             Check($"Outside diameter pushed in{At(pushed)}: at most {P(OutsideHigh, "0")}", "U_max", pushed.OutsideMax < 0 ? "none" : P(pushed.OutsideMax), Level(false, Below(OutsideHigh, pushed.OutsideMax)),
-                $"The ring's outside diameter can be pushed in by {P(pushed.OutsideMax)}{At(pushed)}, above the recommended {P(OutsideHigh, "0")}. It may buckle instead of lying round; use a ring with a smaller inside diameter.");
+                $"The ring's outside diameter can be pushed in by {P(pushed.OutsideMax)}{At(pushed)}, above the recommended {P(OutsideHigh, "0")}. It may buckle instead of lying round; use a ring with a smaller inside diameter.{small}");
+            if (Arrangement == ORingArrangement.Rod)
+                Check("Outside diameter pushed in when fitted: at least 0 %", "U_min", P(States[0].OutsideMin), Level(false, Below(States[0].OutsideMin, 0)),
+                    $"The ring's outside diameter can be {P(-States[0].OutsideMin)} smaller than the groove. It then does not lie against the groove's outer wall; use a ring with a larger inside diameter.");
         }
 
         if (!IsFace)
@@ -575,7 +642,7 @@ public sealed class ORingEngine
             string gap = IsFace ? "joint gap" : "diametral clearance";
             string cure = "Use a back-up ring" + (Hardness < 90 ? ", a harder compound" : "") + (IsFace ? " or a joint that stays closed." : " or a closer fit.");
             Check($"Safety against extrusion: at least 1.0, {F(RequiredExtrusionSafety, "0.0")} preferred", "p_perm / p", F(ExtrusionSafety, "0.00"),
-                Level(ExtrusionSafety < 1, ExtrusionSafety < RequiredExtrusionSafety),
+                Level(ExtrusionSafety < 1, Below(ExtrusionSafety, RequiredExtrusionSafety, 2)),
                 ExtrusionSafety < 1
                     ? $"The pressure of {F(Pressure, "0.###")} MPa can push the ring into the gap: at {F(ExtrusionClearance, "0.000")} mm {gap} " +
                       (PermissiblePressure > 0 ? $"{Hardness} Shore A stands {F(PermissiblePressure, "0.0")} MPa. " : $"{Hardness} Shore A is outside the published limits altogether. ") + cure
@@ -624,89 +691,107 @@ public sealed class ORingEngine
         _ => "groove inside diameter"
     };
 
+    // Groove widths of ISO 3601-2 by cross-section: radial seals without and with one back-up ring
+    // (b1, b2 in Tables 2 to 5), and face seals for liquids (b4 in Table 6).
+    private static readonly Dictionary<double, (double Radial, double OneBackup, double Face)> GrooveWidths = new()
+    {
+        [1.78] = (2.8, 4.2, 3.2), [2.62] = (3.8, 5.2, 4.0), [3.53] = (5.0, 6.4, 5.3), [5.33] = (7.2, 9.0, 7.6), [6.99] = (9.5, 12.3, 9.0)
+    };
+
     /// <summary>
-    /// Fills in a groove and a listed ring of this cross-section for the leading diameter: the depth
-    /// that puts the squeeze window in the middle of the recommended range, the ring that keeps
-    /// closest to the stretch limits, and the narrowest groove that is not overfilled. It searches
-    /// with the calculation itself, so tolerances, temperature and swelling are all in it.
-    /// Returns why nothing could be suggested, or null.
+    /// Fills in a groove and a listed ring of this cross-section for the leading diameter. Of the
+    /// rings that come near, it takes the one and the groove depth that break the fewest limits, and
+    /// among those that break none the one in the middle. The width is the standard's, wider only
+    /// where the ring would overfill it. It searches with the calculation itself, so tolerances,
+    /// temperature and swelling are all in it. Returns why nothing could be suggested, or null.
     /// </summary>
     public string? Suggest(double section)
     {
         double d = Leading.Nominal;
         if (!double.IsFinite(d) || d <= 0) return $"Enter the {LeadingName} first.";
-        var series = ORingSizes.All.Where(r => r.Section == section).ToList();
-        if (series.Count == 0) return "Choose a listed cross-section first.";
+        if (!GrooveWidths.TryGetValue(section, out var standard)) return "Choose a listed cross-section first.";
         if (d <= 3 * section) return $"A {F(section, "0.00")} mm cross-section is too thick for Ø{F(d, "0.###")} mm. Choose a thinner one.";
 
+        double before = RingSection;
+        RingSection = section;   // the range depends on it
         var (lo, hi) = SqueezeRange;
         double target = (lo + hi) / 2, depth = section * (1 - target);
-        CornerRadius = section > 4 ? 0.6 : 0.3;
-        CornerRadiusTolerance = section > 4 ? 0.2 : 0.1;
+
+        // Rings within reach of the wall that holds them: the groove bottom, or the outer wall.
+        bool held = Arrangement is ORingArrangement.Piston or ORingArrangement.FaceExternal;
+        double wall = Arrangement switch { ORingArrangement.Piston => d - 2 * depth, ORingArrangement.Rod => d + 2 * depth, _ => d };
+        var series = ORingSizes.All.Where(r => r.Section == section
+            && (held ? r.Inside > wall / 1.2 && r.Inside < wall * 1.06 : r.Inside + 2 * section > wall * 0.94 && r.Inside + 2 * section < wall * 1.2)).ToList();
+        if (series.Count == 0)
+        {
+            RingSection = before;
+            return $"No listed {F(section, "0.00")} mm ring comes near Ø{F(d, "0.###")} mm. Choose another cross-section, or enter a ring under Own dimensions.";
+        }
+
+        // ISO 3601-2 Tables 1 and 6
+        (CornerRadius, CornerRadiusTolerance) = section > 6 ? (1.0, 0.2) : section > 3 ? (0.6, 0.2) : (0.3, 0.1);
         if (RingTolerance == ORingTolerance.Own) RingTolerance = ORingTolerance.ClassB;
         if (Arrangement == ORingArrangement.Piston) Shaft.Nominal = d;
         if (Arrangement == ORingArrangement.Rod) Bore.Nominal = d;
 
-        void SetDepth(double t)
-        {
-            double tenth(double v) => Math.Round(v, 1, MidpointRounding.AwayFromZero);
-            if (Arrangement == ORingArrangement.Piston) Groove.Nominal = tenth(d - 2 * t);
-            else if (Arrangement == ORingArrangement.Rod) Groove.Nominal = tenth(d + 2 * t);
-            else FaceDepth.Nominal = Math.Round(t * 20, MidpointRounding.AwayFromZero) / 20;
-        }
         void SetWidth(double b)
         {
             if (Arrangement == ORingArrangement.FaceInternal) FaceInner.Nominal = Math.Round(d - 2 * b, 1);
             else if (Arrangement == ORingArrangement.FaceExternal) FaceOuter.Nominal = Math.Round(d + 2 * b, 1);
             else Width.Nominal = Math.Round(b, 1);
         }
-
-        double width = Math.Ceiling(section * 1.3 * 10) / 10;
-        SetDepth(depth);
-        SetWidth(width);
-
-        for (int pass = 0; pass < 2; pass++)
+        void SetDepth(double t)
         {
-            double Miss(ORingSize r)
-            {
-                Dash = r.Dash;
-                Calculate();
-                // The assembly state decides: the ring is bought and fitted at room temperature.
-                var s = States[0];
-                // Outside the recommended range counts in full. A little loose is no fault on a rod
-                // or a face, so it only counts in part.
-                double over = 0, middle;
-                if (Arrangement is ORingArrangement.Piston or ORingArrangement.FaceExternal)
-                {
-                    over = Math.Max(s.StretchMax - StretchHigh, 0)
-                         + (StretchLow is { } least ? Math.Max(least - s.StretchMin, 0) : 0.3 * Math.Max(-s.StretchMin, 0) + Math.Max(-s.StretchMax, 0));
-                    middle = Math.Abs((s.StretchMin + s.StretchMax) / 2 - 0.02);
-                }
-                else
-                {
-                    over = Math.Max(s.OutsideMax - OutsideHigh, 0) + 0.3 * Math.Max(-s.OutsideMin, 0) + Math.Max(-s.OutsideMax, 0) + Math.Max(s.StretchMax, 0);
-                    middle = Math.Abs((s.OutsideMin + s.OutsideMax) / 2 - 0.015);
-                }
-                return over * 100 + middle;
-            }
-            string best = series.MinBy(Miss)!.Dash;
-            Dash = best;
-            Calculate();
-
-            // Shift the depth until the window sits in the middle of the range.
-            for (int i = 0; i < 6; i++)
-            {
-                double middle = (States.Min(s => s.SqueezeEccentricMin) + States.Max(s => s.SqueezeEccentricMax)) / 2;
-                depth += (middle - target) * section;
-                SetDepth(depth);
-                Calculate();
-            }
+            if (Arrangement == ORingArrangement.Piston) Groove.Nominal = Math.Round(d - 2 * t, 1);
+            else if (Arrangement == ORingArrangement.Rod) Groove.Nominal = Math.Round(d + 2 * t, 1);
+            else FaceDepth.Nominal = Math.Round(t * 20) / 20;
         }
+
+        double Miss(ORingSize ring, double t)
+        {
+            Dash = ring.Dash;
+            SetDepth(t);
+            Calculate();
+            // What lies outside a limit counts in full, being off the middle only decides between equals.
+            static double Above(double value, double limit) => Math.Max(value - limit, 0);
+            double least = States.Min(s => s.SqueezeMin), most = States.Max(s => s.SqueezeMax);
+            double over = Above(lo, least) + Above(most, hi) + Above(SmallestSqueeze, States.Min(s => s.SqueezeEccentricMinMm)) / section
+                        + (ChecksStretch ? Above(States.Max(s => s.StretchMax), StretchHigh) : 0)
+                        + (StretchLow is { } hold ? Above(hold, States[0].StretchMin) : 0);
+            var fitted = States[0];
+            double middle;
+            if (held)
+            {
+                // A ring that is a little loose around an inner wall is no fault, one that never reaches it is.
+                if (StretchLow is null) over += 0.3 * Above(0, fitted.StretchMin) + Above(0, fitted.StretchMax);
+                middle = Math.Abs((fitted.StretchMin + fitted.StretchMax) / 2 - (StretchLow is null ? 0.015 : 0.035));
+            }
+            else
+            {
+                over += Above(States.Max(s => s.OutsideMax), OutsideHigh) + (IsFace ? 0.3 : 1) * Above(0, fitted.OutsideMin) + Above(0, fitted.OutsideMax);
+                middle = Math.Abs((fitted.OutsideMin + fitted.OutsideMax) / 2 - 0.015);
+            }
+            return over * 100 + middle + Math.Abs((least + most) / 2 - target);
+        }
+
+        double width = IsFace ? standard.Face : standard.Radial;
+        SetWidth(width);
+        double step = 0.05;   // one tenth on a groove diameter
+        int steps = (int)Math.Ceiling(section * (hi - lo) / 2 / step);
+        var best = series.OrderBy(r => Miss(r, depth)).Take(3).ToList()
+            .SelectMany(r => Enumerable.Range(-steps, 2 * steps + 1).Select(i => (Ring: r, Depth: depth + i * step)))
+            .MinBy(c => Miss(c.Ring, c.Depth));
+        Miss(best.Ring, best.Depth);
 
         while (width < 3 * section && (States.Max(s => s.FillMax) > MaxFill || States.Any(s => s.WidthMin < s.SectionMax)))
         {
             width += 0.1;
             SetWidth(width);
+            Calculate();
+        }
+        if (BackupRing && !IsFace)
+        {
+            SetWidth(width + standard.OneBackup - standard.Radial);
             Calculate();
         }
 

@@ -66,8 +66,8 @@ public class ORingTests
         Assert.Equal(2.29, s.StretchMax * 100, 2);
         Assert.InRange(s.FillMin * 100, 66.19, 66.29);
         Assert.InRange(s.FillMax * 100, 81.55, 81.70);
-        // It uses the fit for stretches above 3 % throughout; the handbook has a second one below
-        // that, and near zero stretch the first does not go to zero. Hence up to half a per cent.
+        // It uses the equation for stretches above 3 % throughout, which does not go to zero near
+        // zero stretch. ISO 3601-2 has its own below 3 %. Hence up to half a per cent.
         Assert.InRange(s.SqueezeMin * 100, 18.27 - 0.1, 18.27 + 0.1);
         Assert.InRange(s.SqueezeMax * 100, 25.14, 25.64);
         Assert.InRange(s.SqueezeEccentricMin * 100, 16.94 - 0.1, 16.94 + 0.1);
@@ -116,10 +116,70 @@ public class ORingTests
     public void SqueezeForceMatchesAPublishedExample()
         => Assert.InRange(ORingEngine.SqueezeForce(53.53, 3.53, 0.20, 5.8), 394, 397);
 
+    [Fact]   // ISO 3601-2 B.3: rod 34 f7, groove 39.48, ring 33 x 3.53. It prints squeeze 16 to 22 %, stretch 2 to 4 %, pushed in 0.05 to 2.66 %.
+    public void TheStandardsRodExampleComesOut()
+    {
+        var e = new ORingEngine { Arrangement = ORingArrangement.Rod, Dynamic = true, RingInside = 33, RingSection = 3.53, RingTolerance = ORingTolerance.ClassA };
+        e.Shaft.Nominal = e.Bore.Nominal = 34; e.Groove.Nominal = 39.48; e.Groove.IsoClass = "H9"; e.Width.Nominal = 5;
+        var s = Run(e);
+        Assert.Equal((0.30, 0.10), (e.InsideTolerance, e.SectionTolerance));
+        Assert.InRange(s.SqueezeMin * 100, 16, 16.5);
+        Assert.InRange(s.SqueezeMax * 100, 22, 23);
+        Assert.Equal(2, s.StretchMin * 100, 0);
+        Assert.Equal(4, s.StretchMax * 100, 0);
+        Assert.Equal(0.05, s.OutsideMin * 100, 2);
+        Assert.Equal(2.66, s.OutsideMax * 100, 2);
+    }
+
+    [Fact]   // ISO 3601-2 B.2: bore 123 H8, ring 111.41 x 5.33. It prints squeeze 15 to 20 %, stretch 2 to 3 %.
+    public void TheStandardsPistonExampleComesOut()
+    {
+        // The groove is 114.46 in its steps B.2.5 and B.2.6 and 114.66 in B.2.8; only the first gives its result.
+        var e = new ORingEngine { RingInside = 111.41, RingSection = 5.33, RingTolerance = ORingTolerance.ClassA };
+        e.Shaft.Nominal = e.Bore.Nominal = 123; e.Groove.Nominal = 114.46; e.Width.Nominal = 7.2;
+        var s = Run(e);
+        Assert.Equal(0.76, e.InsideTolerance);
+        Assert.InRange(s.SqueezeMin * 100, 14, 15);
+        Assert.InRange(s.SqueezeMax * 100, 20, 21);
+        Assert.InRange(s.StretchMin * 100, 1.9, 2.1);
+        Assert.InRange(s.StretchMax * 100, 3, 3.5);
+        Assert.Equal((0.12, 0.28), e.SqueezeRange);
+    }
+
+    [Theory]   // steps of ISO 3601-1 Table A.2, at both ends
+    [InlineData(0.68, 0.10)] [InlineData(1.53, 0.10)] [InlineData(1.54, 0.13)] [InlineData(33, 0.30)]
+    [InlineData(101.60, 0.71)] [InlineData(101.61, 0.76)] [InlineData(1320.8, 5.08)] [InlineData(0.5, null)] [InlineData(1400, null)]
+    public void ClassAExistsForOtherSizes(double inside, double? tolerance)
+        => Assert.Equal(tolerance, ORingEngine.ClassAInside(inside));
+
+    [Fact]
+    public void SqueezeLimitsFollowTheCrossSection()
+    {
+        (double, double) Range(double section, bool dynamic = false, bool gas = false, ORingArrangement a = ORingArrangement.Piston)
+        {
+            var (lo, hi) = new ORingEngine { Arrangement = a, Dynamic = dynamic, Pneumatic = gas, RingSection = section }.SqueezeRange;
+            return (Math.Round(lo * 100, 6), Math.Round(hi * 100, 6));
+        }
+        Assert.Equal((14, 35), Range(1.78));
+        Assert.Equal((10, 25), Range(6.99));
+        Assert.Equal((11, 20), Range(5.33, true));
+        Assert.Equal((7, 18), Range(5.33, true, true));
+        Assert.Equal((17, 26), Range(3.53, a: ORingArrangement.FaceInternal));
+        Assert.Equal(Range(1.78), Range(1));      // held beyond the ends
+        Assert.Equal(Range(6.99), Range(12));
+        Assert.Equal((12.5, 29), Range((3.53 + 5.33) / 2));
+        for (double d = 1; d < 9; d += 0.1)
+            foreach (var (dynamic, gas) in new[] { (false, false), (true, false), (true, true) })
+                Assert.True(Range(d + 0.1, dynamic, gas).Item2 <= Range(d, dynamic, gas).Item2 && Range(d, dynamic, gas).Item1 < Range(d, dynamic, gas).Item2);
+        // Gas only matters where the parts move.
+        Assert.Equal(Range(3.53), Range(3.53, false, true));
+    }
+
     [Fact]
     public void ReductionIsContinuousAndNearConstantVolume()
     {
-        Assert.Equal(ORingEngine.Reduction(0.03), ORingEngine.Reduction(0.0300001), 2e-3);
+        Assert.Equal(0.0173, ORingEngine.Reduction(0.02), 6);   // the standard's own example
+        Assert.Equal(ORingEngine.Reduction(0.03), ORingEngine.Reduction(0.0300001), 1e-6);
         Assert.Equal(0, ORingEngine.Reduction(-0.02));
         for (double x = 0.05; x <= 0.25; x += 0.01)
             Assert.InRange(ORingEngine.Reduction(x), (1 - 1 / Math.Sqrt(1 + x)) * 0.9, (1 - 1 / Math.Sqrt(1 + x)) * 1.6);
@@ -161,6 +221,10 @@ public class ORingTests
         }
         var ring = ORingSizes.Find("224")!;
         Assert.Equal((44.04, 0.38, 3.53, 0.10), (ring.Inside, ring.InsideTolerance, ring.Section, ring.SectionTolerance));
+        // As ISO 3601-1 prints them: halves of a hundredth go up, and -209 has the closer tolerance.
+        Assert.Equal(12.07, ORingSizes.Find("310")!.Inside);
+        Assert.Equal(1.91, ORingSizes.Find("282")!.InsideTolerance);
+        Assert.Equal(0.23, ORingSizes.Find("209")!.InsideTolerance);
     }
 
     // ============ BRUTE FORCE ============
@@ -264,6 +328,63 @@ public class ORingTests
     }
 
     [Fact]
+    public void TheLimitsAreForCentredParts()
+    {
+        // Inside the limits centred, below them off-centre, with plenty of squeeze left.
+        var e = new ORingEngine { Arrangement = ORingArrangement.Rod, Dynamic = true, Dash = "224", RingTolerance = ORingTolerance.ClassA };
+        e.Shaft.Nominal = e.Bore.Nominal = 45; e.Groove.Nominal = 50.8; e.Groove.IsoClass = "H9"; e.Width.Nominal = 5;
+        var s = Run(e);
+        Assert.True(s.SqueezeMin >= e.SqueezeRange.Min && s.SqueezeEccentricMin < e.SqueezeRange.Min);
+        Assert.DoesNotContain(e.Findings, f => f.Text.Contains("can fall to"));
+    }
+
+    [Fact]
+    public void ARowNeverContradictsTheLimitInItsName()
+    {
+        // The least stretch runs through 2 %: a row that prints 2.0 % against "at least 2 %" is not a fault.
+        for (int i = 0; i <= 400; i++)
+        {
+            var e = Piston();
+            e.RingInside = 43.2 + i * 0.001;
+            Run(e);
+            var row = e.Checks.Single(c => c.Symbol == "S_min");
+            double shown = double.Parse(row.Value.Replace(" %", ""), System.Globalization.CultureInfo.InvariantCulture);
+            Assert.Equal(shown < 2, row.Level != ORingLevel.Ok);
+        }
+    }
+
+    [Fact]
+    public void ARodRingMustReachItsGroove()
+    {
+        var e = Rod();
+        e.RingInside = 37.69;
+        Run(e);
+        Assert.Contains(e.Findings, f => f.Text.Contains("smaller than the groove"));
+        Assert.Contains(e.Checks, c => c.Symbol == "U_min" && c.Level == ORingLevel.Warn);
+    }
+
+    [Fact]
+    public void ABackupRingWidensTheSuggestedGroove()
+    {
+        double Width(bool backup)
+        {
+            var e = new ORingEngine { BackupRing = backup };
+            e.Bore.Nominal = 80;
+            Assert.Null(e.Suggest(5.33));
+            return e.Width.Nominal;
+        }
+        Assert.Equal((7.2, 9.0), (Width(false), Width(true)));
+    }
+
+    [Fact]
+    public void ACrossSectionWithoutANearRingIsRefusedUntouched()
+    {
+        var e = Piston();
+        Assert.Contains("comes near", e.Suggest(6.99));
+        Assert.Equal((44.6, 3.53, 0.3), (e.Groove.Nominal, e.RingSection, e.CornerRadius));
+    }
+
+    [Fact]
     public void SiliconeStandsLessAndABackupRingEndsTheCheck()
     {
         var e = Piston();
@@ -282,7 +403,7 @@ public class ORingTests
         foreach (var a in Enum.GetValues<ORingArrangement>())
             foreach (double section in ORingSizes.Sections)
                 foreach (double d in new[] { 12.0, 20, 32, 50, 80, 125, 200, 320 })
-                    if (d > 5 * section && (section > 2.6 || d < 130) && (section < 6.9 || d > 125) && (section < 5.3 || d > 25))
+                    if (d > 5 * section && (section > 2.6 || d < 130) && (section > 3 || d < 300) && (section < 6.9 || d > 125) && (section < 5.3 || d > 25))
                         yield return new object[] { a, section, d };
     }
 
@@ -296,9 +417,9 @@ public class ORingTests
         var s = Run(e);
         Assert.DoesNotContain(e.Findings, f => f.Fails);
         var (lo, hi) = e.SqueezeRange;
-        Assert.InRange(s.SqueezeEccentricMin, lo - 0.02, hi);
-        Assert.InRange(s.SqueezeEccentricMax, lo, hi + 0.02);
-        Assert.InRange(s.FillMax, 0.6, ORingEngine.MaxFill + 1e-9);
+        Assert.InRange(s.SqueezeMin, lo - 0.02, hi);
+        Assert.InRange(s.SqueezeMax, lo, hi + 0.02);
+        Assert.InRange(s.FillMax, 0.55, ORingEngine.MaxFill + 1e-9);
     }
 
     [Fact]
@@ -312,7 +433,7 @@ public class ORingTests
         }
         Refused(e => e.Groove.Nominal = 50, "smaller than the piston");
         Refused(e => e.Width.Nominal = double.NaN, "groove width");
-        Refused(e => e.RingTolerance = ORingTolerance.ClassA, "Class A only");
+        Refused(e => { e.RingTolerance = ORingTolerance.ClassA; e.RingSection = 9; }, "Class A covers");
         Refused(e => e.Dash = "999", "from the list");
         Refused(e => e.Pressure = -1, "pressure");
         Refused(e => e.CornerRadius = 4, "wider than the groove");
@@ -331,7 +452,7 @@ public class ORingTests
         {
             var e = new ORingEngine
             {
-                Arrangement = arrangement, Dynamic = true, MaterialCode = "FKM", Hardness = 80, RingExpansion = 155,
+                Arrangement = arrangement, Dynamic = true, Pneumatic = own, MaterialCode = "FKM", Hardness = 80, RingExpansion = 155,
                 IncludeOperating = true, ColdTemperature = -5, HotTemperature = 140, Swell = 4, OuterExpansion = 23, InnerExpansion = 17, Pressure = 3.5, JointGap = 0.04
             };
             e.Leading.Nominal = 60;

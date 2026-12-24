@@ -82,7 +82,7 @@ export const CALCULATORS = {
     },
     'limits-fits': { starts: 'filled', shows: ['H7/f6'], type: { 'nominal-size-d': 36, 'deviation-2': 'f' } },
     'tolerance-stack-up': { starts: 'blank', shows: ['0.195', '0.961'], example: true, type: {} },
-    'o-ring': { starts: 'blank', shows: ['84.7', '1.76'], example: true, type: {} },
+    'o-ring': { starts: 'blank', shows: ['80.6', '1.76'], example: true, type: {} },
     'shaft': { starts: 'blank', shows: ['112.7'], example: true, type: {} },
     'moment-of-inertia': {
         starts: 'filled', shows: ['117.750'], pictures: 3,          // the logo, the section's drawing and that drawing's transparency

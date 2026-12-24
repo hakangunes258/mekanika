@@ -39,9 +39,10 @@
             {
                 <div class="form-group">
                     <label for="motion">Motion</label>
-                    <select id="motion" @bind="motion" @bind:after="@(() => engine.Dynamic = motion == "dynamic")">
+                    <select id="motion" @bind="motion" @bind:after="@(() => (engine.Dynamic, engine.Pneumatic) = (motion != "static", motion == "pneumatic"))">
                         <option value="static">Static</option>
-                        <option value="dynamic">Reciprocating</option>
+                        <option value="hydraulic">Reciprocating, in a liquid</option>
+                        <option value="pneumatic">Reciprocating, in a gas</option>
                     </select>
                 </div>
             }
@@ -55,6 +56,10 @@
             </div>
             <div class="form-group">
                 <label class="oring-check"><input id="back-up-ring" type="checkbox" @bind="engine.BackupRing" /> <span>Back-up ring fitted</span></label>
+                @if (engine.BackupRing && !engine.IsFace)
+                {
+                    <small class="field-note">A suggested groove is then wide enough for one of them.</small>
+                }
             </div>
             <button type="button" class="btn btn-sm btn-outline" @onclick="LoadExample">Load example</button>
         </div>
@@ -111,10 +116,7 @@
                 <label for="ring-tolerance">Tolerance</label>
                 <select id="ring-tolerance" @bind="engine.RingTolerance">
                     <option value="@ORingTolerance.ClassB">ISO 3601-1 class B (general use)</option>
-                    @if (section != "own")
-                    {
-                        <option value="@ORingTolerance.ClassA">ISO 3601-1 class A (AS568)</option>
-                    }
+                    <option value="@ORingTolerance.ClassA">ISO 3601-1 class A (closer, as AS568)</option>
                     <option value="@ORingTolerance.Own">Own tolerances</option>
                 </select>
             </div>
@@ -506,7 +508,11 @@ else
                 <h2>What This Is Based On</h2>
             </div>
             <ul class="oring-prose">
-                <li>The recommended ranges are those seal manufacturers publish with reference to ISO 3601-2. The standard itself was not to hand, and it splits some of them further by cross-section.</li>
+                <li>The limits for squeeze, stretch and gland fill are those of ISO 3601-2:2008 (DIN ISO 3601-2:2010). A newer edition exists and has not been compared.@(engine.MaterialCode == "FFKM" ? " For FFKM the squeeze and stretch limits are the lower ones manufacturers give." : engine.IsFace ? " It gives none for how a face seal's ring fits its walls; those are manufacturers' values." : "")</li>
+                @if (!engine.IsFace)
+                {
+                    <li>The standard's squeeze limits are for centred parts. With the parts resting on one side, only the squeeze that is left is checked.</li>
+                }
                 <li>All limits come from the smallest and largest sizes the tolerances allow, taken together. Most assemblies land well inside.</li>
                 <li>The squeeze force is an estimate from the hardness (Lindley and Gent). Compounds of the same hardness differ, and it falls as the rubber relaxes.</li>
                 <li>Not calculated: compression set, friction and wear, surface finish, chemical resistance, and the stretch while the ring is pulled over the @(engine.Arrangement == ORingArrangement.Piston ? "piston" : "edge").</li>
@@ -626,7 +632,6 @@ else
     {
         engine.Dash = "";
         suggestProblem = null;
-        if (section == "own" && engine.RingTolerance == ORingTolerance.ClassA) engine.RingTolerance = ORingTolerance.ClassB;
         if (section != "own") (engine.RingInside, engine.RingSection) = (0, 0);
     }
 
@@ -660,7 +665,7 @@ else
     private void FollowEngine()
     {
         section = ORingSizes.Find(engine.Dash) is { } r ? Key(r.Section) : "own";
-        motion = engine.Dynamic ? "dynamic" : "static";
+        motion = !engine.Dynamic ? "static" : engine.Pneumatic ? "pneumatic" : "hydraulic";
         suggestProblem = null;
     }
 

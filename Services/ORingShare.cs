@@ -16,7 +16,7 @@ public static class ORingShare
     public static CalculationState Write(ORingEngine e)
     {
         var s = new CalculationState(Module)
-            .Set("arr", e.Arrangement.ToString()).Set("dyn", e.Dynamic)
+            .Set("arr", e.Arrangement.ToString()).Set("dyn", e.Dynamic).Set("gas", e.Pneumatic)
             .Set("gap", e.JointGap).Set("r", e.CornerRadius).Set("rt", e.CornerRadiusTolerance)
             .Set("dash", e.Dash).Set("tol", e.RingTolerance.ToString())
             .Set("mat", e.MaterialCode).Set("ar", e.RingExpansion).Set("hs", e.Hardness)
@@ -41,6 +41,7 @@ public static class ORingShare
         var e = new ORingEngine();
         e.Arrangement = GetEnum(s, "arr", e.Arrangement);
         e.Dynamic = s.GetBool("dyn", e.Dynamic);
+        e.Pneumatic = s.GetBool("gas", e.Pneumatic);
         e.JointGap = s.GetDouble("gap", e.JointGap);
         e.CornerRadius = s.GetDouble("r", e.CornerRadius);
         e.CornerRadiusTolerance = s.GetDouble("rt", e.CornerRadiusTolerance);

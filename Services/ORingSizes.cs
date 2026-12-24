@@ -8,11 +8,9 @@ public sealed record ORingSize(string Dash, double Inside, double InsideToleranc
 
 /// <summary>
 /// The AS568 sizes with their tolerances, which ISO 3601-1 takes over as class A. Generated from a
-/// published manufacturer's table by word position, so do not edit the block by hand. It was
-/// cross-checked three ways: inch against the metric column beside it, rising inside diameters
-/// within each series, and every inside diameter against a second published list. That list differs
-/// from -462 up, where it leaves out the half-inch steps and ends 4 inches too large; the table's
-/// own values are kept. One misprint was corrected (-201, tolerance .055 for .005 inch).
+/// published manufacturer's table by word position, then compared size by size with Tables 2 to 6 of
+/// DIN ISO 3601-1:2013. Two tolerances there were misprints or differed and follow the standard:
+/// -201 (.005 inch, not .055) and -209 (.009 inch, not .010).
 /// Sizes -001 to -003 are left out: each is the only ring of its cross-section.
 /// </summary>
 public static class ORingSizes
@@ -34,7 +32,7 @@ public static class ORingSizes
             "162:5737:35 163:5987:35 164:6237:40 165:6487:40 166:6737:40 167:6987:40 168:7237:45 169:7487:45 170:7737:45 171:7987:45 172:8237:50 173:8487:50 " +
             "174:8737:50 175:8987:50 176:9237:55 177:9487:55 178:9737:55 "),
         (3.53, 0.10,
-            "201:171:5 202:234:5 203:296:5 204:359:5 205:421:5 206:484:5 207:546:7 208:609:9 209:671:10 210:734:10 211:796:10 212:859:10 " +
+            "201:171:5 202:234:5 203:296:5 204:359:5 205:421:5 206:484:5 207:546:7 208:609:9 209:671:9 210:734:10 211:796:10 212:859:10 " +
             "213:921:10 214:984:10 215:1046:10 216:1109:12 217:1171:12 218:1234:12 219:1296:12 220:1359:12 221:1421:12 222:1484:15 223:1609:15 224:1734:15 " +
             "225:1859:18 226:1984:18 227:2109:18 228:2234:20 229:2359:20 230:2484:20 231:2609:20 232:2734:24 233:2859:24 234:2984:24 235:3109:24 236:3234:24 " +
             "237:3359:24 238:3484:24 239:3609:28 240:3734:28 241:3859:28 242:3984:28 243:4109:28 244:4234:30 245:4359:30 246:4484:30 247:4609:30 248:4734:30 " +
@@ -64,7 +62,8 @@ public static class ORingSizes
         s.Rows.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(row =>
         {
             var p = row.Split(':');
-            double Mm(string thousandths) => Math.Round(int.Parse(thousandths, System.Globalization.CultureInfo.InvariantCulture) * 0.0254, 2);
+            // Halves go up, as in the standard's millimetre columns. In decimal, because a double misses the half.
+            double Mm(string thousandths) => (double)Math.Round(int.Parse(thousandths, System.Globalization.CultureInfo.InvariantCulture) * 0.0254m, 2, MidpointRounding.AwayFromZero);
             return new ORingSize(p[0], Mm(p[1]), Mm(p[2]), s.Section, s.Tolerance);
         })).ToList();
 

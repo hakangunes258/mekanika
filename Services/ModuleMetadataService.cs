@@ -198,15 +198,15 @@ public class ModuleMetadataService
                 Route = "/o-ring",
                 Category = "Seals",
                 Icon = "⭕",
-                Description = "Free O-ring groove calculator for piston, rod and face seals. Squeeze, stretch, gland fill and extrusion with every tolerance, parts off-centre, cold and hot. Suggests groove dimensions and the AS568 / ISO 3601-1 size.",
+                Description = "Free O-ring groove calculator for piston, rod and face seals, with the limits of ISO 3601-2. Squeeze, stretch, gland fill and extrusion with every tolerance, parts off-centre, cold and hot. Suggests the groove and the AS568 / ISO 3601-1 size.",
                 Keywords = "o-ring calculator, o-ring groove calculator, o-ring gland design, o-ring squeeze, o-ring compression, o-ring stretch, gland fill, o-ring size chart, AS568, ISO 3601, extrusion gap, back-up ring, face seal, piston seal, rod seal",
                 RelatedModules = new[] { "limits-fits", "tolerance-stack-up", "interference-fit" },
-                // Not verified. Tests/ORingTests.cs compares two glands with a seal manufacturer's
-                // calculator, but ISO 3601-2 was not to hand: the recommended ranges are the ones
-                // manufacturers publish for it. The extrusion limits are read off a published
-                // chart and the squeeze force is an estimate from the hardness.
+                // Not verified as a whole. Squeeze, stretch, fill and the limits follow ISO 3601-2:2008
+                // and reproduce its worked examples (Tests/ORingTests.cs), but newer editions exist
+                // and were not to hand. The extrusion limits are read off a published chart and the
+                // squeeze force is an estimate from the hardness.
                 IsVerified = false,
-                VerificationStandards = new[] { "ISO 3601-1", "AS568", "ISO 286-1" },
+                VerificationStandards = new[] { "ISO 3601-1", "ISO 3601-2", "AS568", "ISO 286-1" },
                 HasVideo = false
             },
 

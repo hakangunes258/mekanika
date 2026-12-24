@@ -2583,24 +2583,35 @@ Piston, rod and face seals: squeeze, stretch, gland fill, extrusion and an estim
 `Services/ORingShare.cs`, `Pages/ORing.razor`, `Tests/ORingTests.cs`, `wwwroot/content/o-ring.html`.
 Only row of the **Seals** nav category.
 
-**`IsVerified = false`.** Two glands were compared with a seal manufacturer's calculator (in the
-tests): the rod agrees to the last digit it prints, the piston to about 0,1 point. ISO 3601-2 was not
-to hand, so the ranges are the ones manufacturers publish for it.
+**`IsVerified = false`.** The limits are those of ISO 3601-2:2008 (DIN ISO 3601-2:2010, in
+`references/o-ring/`). A 2016 edition replaced it and a newer one seems to exist; neither was to hand.
+Two glands were also compared with a seal manufacturer's calculator: the rod agrees to the last digit it
+prints, the piston to about 0,1 point.
 
-- **Everything is a range from the tolerances, and the checks use the off-centre squeeze.** That
-  combination is what the free calculators found in Dec 2026 leave out. The window is never
-  narrower than what real parts give, which a brute-force test over all limit sizes checks.
+- **The squeeze limits (Figure 8) are for CENTRED parts, and only the centred squeeze is judged by
+  them.** Measured: the 784 glands of the standard's Tables 2 and 4 keep the limits centred, with few
+  exceptions to about a point, and far more break them off-centre. (Its own pneumatic piston
+  glands above 5 mm section exceed its Figure 8 either way.) Off-centre, 0,2 mm must be left. Do not go back to judging the off-centre
+  squeeze by the percentage; that would call the standard's own glands faulty.
+- **Everything is a range from the tolerances**, never narrower than what real parts give, which a
+  brute-force test over all limit sizes checks.
+- **The limits depend on cross-section, motion, and liquid or gas**, with straight lines between the
+  five sections. Stretch on a piston: 2 to 8 % static, 2 to 5 % moving. A rod ring must not be smaller
+  than its groove. FFKM and the fit of a face seal are manufacturers' values.
 - **One `Check()` call gives the table row and the sentence in the verdict**, so they cannot disagree.
   A finding without a number of its own uses `Warn()`.
-- **Thinning by stretch** is two published fits that do not meet at 3 %; the higher value is held
-  across the seam, or more stretch would mean a thicker ring.
+- **Annex B.2 contradicts itself**: the groove is 114,46 mm in two steps and 114,66 in the last. Only the
+  first gives the squeeze it prints.
 - **`Iso286.Limits` is in µm**, `ORingDimension` in mm.
 - **Swelling counts only where it hurts**: the ring may be swollen or not yet, whichever is worse.
-- **The size table** was checked against its own series steps and a second list. Handbook misprint
-  corrected: -201, ±.005 inch. Class B is a formula and holds for any size; class A is the list's.
+- **The size table** agrees with ISO 3601-1 in all 346 sizes. Millimetres are rounded half up in
+  `decimal`: `Math.Round` on a double made 56 of them 0,01 mm too small. Class B is a formula; class A is
+  the list's, or Table A.2 for other sizes.
 - **Extrusion limits were read off a published chart**, rounded down, for up to 71 °C. A back-up ring
   switches the check off, because the bare ring's limits then say nothing.
 - **`Suggest()` may end outside a range**, because AS568 comes in steps; the page then says what is open.
+  The standard says the same of round metric bores. It searches ring and depth together, starts from the
+  standard's groove width, and refuses a cross-section with no ring near the diameter.
 - Not covered: dovetail grooves, rotation, vacuum, compression set, growth of the bore under pressure.
 
 ### **Stepped Shaft — `/shaft` (Dec 2026)**
