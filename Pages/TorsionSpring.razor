@@ -6,7 +6,7 @@
 
 <div class="page-header">
     <h1><ModuleIcon Type="torsion-spring" Size="large" Style="transparent" CustomStyle="margin-right: 12px;" /> Helical Torsion Spring Calculator</h1>
-    <p>Torsion spring design according to EN 13906-3</p>
+    <p>Torsion spring design based on EN 13906-3</p>
 </div>
 
 <SharedCalculationLoader Module="torsion-spring" OnRestore="ApplyShareState" />
@@ -25,7 +25,7 @@
             <div class="form-group">
                 <label for="wire-diameter-d">Wire Diameter (d)</label>
                 <div class="input-group">
-                    <select id="wire-diameter-d" @bind="engine.WireDiameter" style="flex: 1; padding: 10px; border: 1px solid #ced4da; border-radius: 8px 0 0 8px;">
+                    <select id="wire-diameter-d" @bind="engine.WireDiameter" @bind:after="ApplyAutomaticStrength" style="flex: 1; padding: 10px; border: 1px solid #ced4da; border-radius: 8px 0 0 8px;">
                         <option value="0">-- Select --</option>
                         @foreach (var d in TorsionSpringEngine.StandardWireDiameters)
                         {
@@ -74,8 +74,8 @@
                     <option value="Opening">Opening &mdash; the load unwinds the coil</option>
                 </select>
                 <small style="color: #6c757d; font-size: 12px;">
-                    A closing load shrinks the bore onto the mandrel; an opening load grows it and works
-                    against the residual stresses left by coiling, which lowers the permissible stress.
+                    A closing load shrinks the bore onto the mandrel. An opening load grows it, and the
+                    curvature of the wire then counts in the stress; the spring also settles more and lasts shorter.
                 </small>
             </div>
 
@@ -153,9 +153,11 @@
             <div class="form-group">
                 <label for="tensile-strength-rm">Tensile Strength (Rm)</label>
                 <div class="input-group">
-                    <input id="tensile-strength-rm" type="number" step="10" @bind="engine.TensileStrength" />
+                    <input id="tensile-strength-rm" type="number" step="10" @bind="engine.TensileStrength" @bind:after="() => tensileStrengthIsAutomatic = false" />
                     <span class="unit">MPa</span>
                 </div>
+                <TensileStrengthHint Grade="@selectedMaterial" WireDiameter="@engine.WireDiameter"
+                                     IsAutomatic="@tensileStrengthIsAutomatic" OnReset="UseAutomaticStrength" />
             </div>
         </div>
 
@@ -417,16 +419,20 @@ else
                     {
                         <tr class="@(engine.BendingStress2 > engine.AllowableBendingStress ? "danger" : engine.BendingStress2 > engine.AllowableBendingStress * 0.9 ? "warning" : "highlight")"><td>Bending Stress at α₂</td><td>σ<sub>2</sub></td><td>@engine.BendingStress2.ToString("F0")</td><td>MPa</td></tr>
                     }
-                    <tr><td>Max Bending Stress (allowable)</td><td>σ<sub>max</sub></td><td>@engine.MaxBendingStress.ToString("F0")</td><td>MPa</td></tr>
-                    @* The factor is 0,70 Rm closing and 0,55 Rm opening, so the label has
-                       to read the ratio back rather than state one of them. It said
-                       "0.70×Rm" beside the 935 MPa of an opening load, which is 0,55. *@
-                    <tr><td>Allowable Bending Stress (@(engine.TensileStrength > 0 ? (engine.AllowableBendingStress / engine.TensileStrength).ToString("0.00") : "—")×R<sub>m</sub>@(engine.AllowableStressReducedForOpening ? ", reduced for an opening load" : ""))</td><td>σ<sub>zul</sub></td><td>@engine.AllowableBendingStress.ToString("F0")</td><td>MPa</td></tr>
+                    <tr><td>Tensile Strength Used@(tensileStrengthIsAutomatic ? "" : " (entered)")</td><td>R<sub>m</sub></td><td>@engine.TensileStrength.ToString("F0")</td><td>MPa</td></tr>
+                    <tr><td>Allowable Bending Stress (0.70×R<sub>m</sub>)</td><td>σ<sub>zul</sub></td><td>@engine.AllowableBendingStress.ToString("F0")</td><td>MPa</td></tr>
                 </tbody>
             </table>
 
             <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
-                Tensile strength is one value per wire grade here; EN 10270 lets R<sub>m</sub> fall as the wire gets thicker, so a thick wire is credited with more strength than the standard allows and a thin one with less.
+                @(engine.LoadDirection == "Opening"
+                    ? "The load opens the coil, so these stresses include the correction factor q for the curvature of the wire, as EN 13906-3 asks. The spring will also settle more than under a closing load."
+                    : "The load closes the coil and is taken as static, so EN 13906-3 leaves the correction factor q for the curvature of the wire out of these stresses. The values for a changing load include it.")
+                @if (!SpringWire.HasSizeDependentStrength(selectedMaterial) && tensileStrengthIsAutomatic)
+                {
+                    <text>R<sub>m</sub> is one typical value for this grade, but thick wire is weaker than thin
+                    wire. Enter the minimum from your wire data sheet.</text>
+                }
             </p>
         </div>
 
@@ -436,26 +442,33 @@ else
                 <ModuleIcon Type="safety" Size="medium" Style="solid" />
                 <h2>Safety Factors</h2>
             </div>
-            <table class="results-table">
-                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
-                <tbody>
-                    @if (engine.Angle1Input > 0)
-                    {
-                        <tr class="@GetSafetyRowClass(engine.SafetyFactorPosition1)"><td>Safety Factor at Position 1</td><td>SF<sub>1</sub></td><td>@engine.SafetyFactorPosition1.ToString("F2")</td><td>@GetSafetyStatus(engine.SafetyFactorPosition1)</td></tr>
-                    }
-                    @if (engine.Angle2Input > 0)
-                    {
-                        <tr class="@GetSafetyRowClass(engine.SafetyFactorPosition2)"><td>Safety Factor at Position 2</td><td>SF<sub>2</sub></td><td>@engine.SafetyFactorPosition2.ToString("F2")</td><td>@GetSafetyStatus(engine.SafetyFactorPosition2)</td></tr>
-                    }
-                    <tr class="@GetSafetyRowClass(engine.SafetyFactorStatic)"><td>Static Safety Factor (min)</td><td>SF<sub>static</sub></td><td>@engine.SafetyFactorStatic.ToString("F2")</td><td>@GetSafetyStatus(engine.SafetyFactorStatic)</td></tr>
-                </tbody>
-            </table>
-
-            @if (engine.SafetyFactorStatic < 1.2)
+            @if (!engine.HasWorkingPosition)
             {
-                <div class="alert alert-warning" style="margin-top: 16px;">
-                    <ModuleIcon Type="safety" Size="small" Style="default" /> <strong>Warning:</strong> Static safety factor is below 1.2. Consider using thicker wire or reducing deflection.
-                </div>
+                <div class="alert alert-info">No working angle was entered, so there is no load to judge. Enter α₁ or α₂ for the safety factors.</div>
+            }
+            else
+            {
+                <table class="results-table">
+                    <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
+                    <tbody>
+                        @if (engine.Angle1Input > 0)
+                        {
+                            <tr class="@GetSafetyRowClass(engine.SafetyFactorPosition1)"><td>Safety Factor at Position 1</td><td>SF<sub>1</sub></td><td>@engine.SafetyFactorPosition1.ToString("F2")</td><td>@GetSafetyStatus(engine.SafetyFactorPosition1)</td></tr>
+                        }
+                        @if (engine.Angle2Input > 0)
+                        {
+                            <tr class="@GetSafetyRowClass(engine.SafetyFactorPosition2)"><td>Safety Factor at Position 2</td><td>SF<sub>2</sub></td><td>@engine.SafetyFactorPosition2.ToString("F2")</td><td>@GetSafetyStatus(engine.SafetyFactorPosition2)</td></tr>
+                        }
+                        <tr class="@GetSafetyRowClass(engine.SafetyFactorStatic)"><td>Static Safety Factor (min)</td><td>SF<sub>static</sub></td><td>@engine.SafetyFactorStatic.ToString("F2")</td><td>@GetSafetyStatus(engine.SafetyFactorStatic)</td></tr>
+                    </tbody>
+                </table>
+
+                @if (engine.SafetyFactorStatic < 1.2)
+                {
+                    <div class="alert alert-warning" style="margin-top: 16px;">
+                        <ModuleIcon Type="safety" Size="small" Style="default" /> <strong>Warning:</strong> Static safety factor is below 1.2. Consider using thicker wire or reducing deflection.
+                    </div>
+                }
             }
         </div>
 
@@ -465,44 +478,53 @@ else
             <div class="card">
                 <div class="card-header">
                     <ModuleIcon Type="force" Size="medium" Style="solid" />
-                    <h2>Fatigue Analysis (Goodman)</h2>
+                    <h2>If the Load Changes Often (EN 13906-3)</h2>
                 </div>
                 <table class="results-table">
                     <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                     <tbody>
-                        <tr><td>Minimum Stress</td><td>σ<sub>1</sub></td><td>@engine.BendingStress1.ToString("F0")</td><td>MPa</td></tr>
-                        <tr><td>Maximum Stress</td><td>σ<sub>2</sub></td><td>@engine.BendingStress2.ToString("F0")</td><td>MPa</td></tr>
-                        <tr class="highlight"><td>Mean Stress</td><td>σ<sub>m</sub></td><td>@engine.FatigueMeanStress.ToString("F0")</td><td>MPa</td></tr>
-                        <tr class="highlight"><td>Stress Amplitude</td><td>σ<sub>a</sub></td><td>@engine.FatigueStressAmplitude.ToString("F0")</td><td>MPa</td></tr>
-                        <tr><td>Stress Ratio (σ₁/σ₂)</td><td>R</td><td>@engine.FatigueStressRatio.ToString("F2")</td><td>-</td></tr>
-                        <tr><td>Endurance Limit</td><td>σ<sub>e</sub></td><td>@engine.FatigueEnduranceLimit.ToString("F0")</td><td>MPa</td></tr>
+                        <tr><td>Corrected Stress, Smallest</td><td>σ<sub>q1</sub></td><td>@engine.CorrectedStress1.ToString("F0")</td><td>MPa</td></tr>
+                        <tr><td>Corrected Stress, Largest</td><td>σ<sub>q2</sub></td><td>@engine.CorrectedStress2.ToString("F0")</td><td>MPa</td></tr>
+                        <tr class="highlight"><td>Stress Range</td><td>σ<sub>qh</sub></td><td>@engine.StressRange.ToString("F0")</td><td>MPa</td></tr>
+                        @if (engine.FatigueLine != null)
+                        {
+                            <tr><td>Largest Stress Allowed at 10⁷ Cycles</td><td>σ<sub>q2,max</sub></td><td>@engine.FatigueUpperLimit.ToString("F0")</td><td>MPa</td></tr>
+                            <tr class="highlight"><td>Stress Range Allowed at 10⁷ Cycles</td><td>σ<sub>qH</sub></td><td>@engine.FatigueRangeLimit.ToString("F0")</td><td>MPa</td></tr>
+                        }
                     </tbody>
                 </table>
 
-                <h4 style="color: #34495e; margin: 20px 0 12px 0; padding-left: 8px; border-left: 3px solid #3498db;">Fatigue Safety</h4>
-                <table class="results-table">
-                    <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
-                    <tbody>
-                        <tr class="@(engine.FatigueSafetyFactor < 1.0 ? "danger" : engine.FatigueSafetyFactor < 1.5 ? "warning" : "success")">
-                            <td>Fatigue Safety Factor</td>
-                            <td>SF<sub>fatigue</sub></td>
-                            <td>@engine.FatigueSafetyFactor.ToString("F2")</td>
-                            <td>@(engine.FatigueSafetyFactor < 1.0 ? "❌ FAIL" : engine.FatigueSafetyFactor < 1.5 ? "⚠️ Low" : "✓ OK")</td>
-                        </tr>
-                        <tr class="@GetFatigueLifeClass()">
-                            <td>Expected Cycles</td>
-                            <td>N</td>
-                            <td>@GetFatigueLifeText()</td>
-                            <td>-</td>
-                        </tr>
-                    </tbody>
-                </table>
-
-                @if (engine.FatigueSafetyFactor < 1.5)
+                @if (engine.SafetyFactorFatigue is double fatigue)
                 {
-                    <div class="alert alert-warning" style="margin-top: 16px;">
-                        <ModuleIcon Type="safety" Size="small" Style="default" /> <strong>Low Fatigue Safety:</strong> Consider shot peening, reducing stroke, or using higher grade material (DH or VDSiCr).
-                    </div>
+                    <h4 style="color: #34495e; margin: 20px 0 12px 0; padding-left: 8px; border-left: 3px solid #3498db;">Fatigue Safety</h4>
+                    <table class="results-table">
+                        <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
+                        <tbody>
+                            <tr class="@(fatigue < 1.0 ? "danger" : fatigue < 1.2 ? "warning" : "success")">
+                                <td>Fatigue Safety Factor (allowed range / actual range)</td>
+                                <td>SF<sub>fatigue</sub></td>
+                                <td>@fatigue.ToString("F2")</td>
+                                <td>@(fatigue < 1.0 ? "❌ FAIL" : fatigue < 1.2 ? "⚠️ Low" : "✓ OK")</td>
+                            </tr>
+                            <tr class="@(fatigue >= 1 ? "success" : "danger")">
+                                <td>Expected Life</td>
+                                <td>N</td>
+                                <td>@(fatigue >= 1 ? "≥ 10⁷ cycles" : "< 10⁷ cycles")</td>
+                                <td>-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+                        <strong>Limit:</strong> straight-line fit to @engine.FatigueLine!.Source, kept at or just below
+                        the printed lines. It covers the coil body, not a sharp bend in a leg, and a coil that does
+                        not rub on its mandrel. It holds for 10⁷ cycles; no other number of cycles is stated because
+                        the standard gives none. "Low" starts below 1,20.
+                        @engine.FatigueNote
+                    </p>
+                }
+                else
+                {
+                    <div class="alert alert-warning" style="margin-top: 16px;">⚠️ <strong>No fatigue check.</strong> @engine.FatigueNote</div>
                 }
             </div>
         }
@@ -540,7 +562,7 @@ else
                             <td>@(utilisation > 100 ? "❌ FAIL" : utilisation > 90 ? "⚠️ High" : "✓ OK")</td>
                             <td>
                                 @(utilisation > 100
-                                    ? $"the permissible angle of {engine.MaxDeflection:F1}° is exceeded - the spring takes a permanent set"
+                                    ? $"the permissible angle of {engine.MaxDeflection:F1}° is exceeded, so the stress is above the EN 13906-3 limit"
                                     : utilisation > 90 ? "close to maximum - consider margin" : "adequate margin")
                             </td>
                         </tr>
@@ -579,7 +601,7 @@ else
                         <td>@(engine.LoadDirection == "Opening" ? "⚠️" : "✓")</td>
                         <td>
                             @(engine.LoadDirection == "Opening"
-                                ? "the coil unwinds: the bore grows away from the mandrel, and the permissible stress is reduced because the residual stresses from coiling now work against the load"
+                                ? "the coil unwinds: the bore grows away from the mandrel, the curvature factor q counts in the stress, and the spring settles more and lasts shorter than under a closing load"
                                 : "the coil tightens onto the mandrel")
                         </td>
                     </tr>
@@ -652,12 +674,16 @@ else
     private string selectedMaterial = "SH";
     private bool openedFromSharedLink = false;
     private List<string> validationErrors = new();
+    /// <summary>
+    /// True while Rm follows the grade and the wire diameter; false once a value was typed in.
+    /// </summary>
+    private bool tensileStrengthIsAutomatic = true;
 
     protected override async Task OnInitializedAsync()
     {
         engine.MaterialGrade = "SH";
         engine.ElasticModulus = 206000;
-        engine.TensileStrength = 1700;
+        ApplyAutomaticStrength();
         engine.LegType = "Tangent";
         engine.WindingDirection = "Right";
         engine.LoadDirection = "Closing";
@@ -675,10 +701,21 @@ else
         if (TorsionSpringEngine.Materials.TryGetValue(selectedMaterial, out var mat))
         {
             engine.ElasticModulus = mat.E;
-            engine.TensileStrength = mat.Rm;
             engine.MaterialGrade = selectedMaterial;
-            engine.AllowableBendingStress = 0; // Reset to recalculate
+            UseAutomaticStrength();
         }
+    }
+
+    private void UseAutomaticStrength()
+    {
+        tensileStrengthIsAutomatic = true;
+        ApplyAutomaticStrength();
+    }
+
+    private void ApplyAutomaticStrength()
+    {
+        if (tensileStrengthIsAutomatic && TorsionSpringEngine.Materials.TryGetValue(selectedMaterial, out var mat))
+            engine.TensileStrength = SpringWire.TensileStrength(selectedMaterial, engine.WireDiameter, mat.Rm);
     }
 
     private async Task Calculate()
@@ -693,6 +730,9 @@ else
             if (engine.WireDiameter <= 0) validationMessages.Add("Select a wire diameter (d).");
             if (engine.MeanCoilDiameter <= 0) validationMessages.Add("Mean coil diameter (Dm) must be greater than 0.");
             if (engine.ActiveCoils <= 0) validationMessages.Add("Active coils (n) must be greater than 0.");
+            if (!(engine.TensileStrength > 0)) validationMessages.Add("Tensile strength (Rm) must be greater than 0.");
+            if (engine.WireDiameter > 0 && engine.MeanCoilDiameter > 0 && engine.MeanCoilDiameter <= engine.WireDiameter)
+                validationMessages.Add($"The mean coil diameter (Dm) must be larger than the wire diameter (d = {engine.WireDiameter:0.##} mm).");
             if (engine.MandrelDiameter < 0) validationMessages.Add("Mandrel diameter cannot be negative. Leave it blank to skip the binding check.");
             if (engine.Angle1Input > 0 && engine.Angle2Input > 0 && engine.Angle1Input > engine.Angle2Input)
                 validationMessages.Add($"α₁ ({engine.Angle1Input:0.#}°) must be below α₂ ({engine.Angle2Input:0.#}°) — position 1 is the lighter of the two, and the fatigue check needs them that way round.");
@@ -741,30 +781,6 @@ else
     private string GetSafetyStatus(double sf) =>
         sf < 1.0 ? "❌ FAIL" : sf < 1.5 ? "⚠️ Marginal" : "✓ OK";
 
-    private string GetFatigueLifeText()
-    {
-        if (double.IsPositiveInfinity(engine.FatigueEstimatedCycles))
-            return "∞ (Infinite Life)";
-        else if (engine.FatigueEstimatedCycles >= 1e7)
-            return $">{engine.FatigueEstimatedCycles / 1e6:F0}M cycles";
-        else if (engine.FatigueEstimatedCycles >= 1e6)
-            return $"~{engine.FatigueEstimatedCycles / 1e6:F1}M cycles";
-        else if (engine.FatigueEstimatedCycles >= 1e5)
-            return $"~{engine.FatigueEstimatedCycles / 1e3:F0}k cycles";
-        else
-            return $"~{engine.FatigueEstimatedCycles:F0} cycles";
-    }
-
-    private string GetFatigueLifeClass()
-    {
-        if (double.IsPositiveInfinity(engine.FatigueEstimatedCycles) || engine.FatigueEstimatedCycles >= 1e6)
-            return "success";
-        else if (engine.FatigueEstimatedCycles >= 1e5)
-            return "";
-        else
-            return "warning";
-    }
-
     private void BackToInput()
     {
         // Leaving the results means the next Calculate is the visitor's own, even if
@@ -782,11 +798,11 @@ else
         {
             MaterialGrade = "SH",
             ElasticModulus = 206000,
-            TensileStrength = 1700,
             LegType = "Tangent",
             WindingDirection = "Right"
         };
         selectedMaterial = "SH";
+        UseAutomaticStrength();
         validationErrors = new();
         showResults = false;
         openedFromSharedLink = false;
@@ -814,6 +830,7 @@ else
         .Set("mat", selectedMaterial)
         .Set("E", engine.ElasticModulus)
         .Set("Rm", engine.TensileStrength)
+        .Set("rma", tensileStrengthIsAutomatic)
         .Set("a1", engine.Angle1Input)
         .Set("a2", engine.Angle2Input);
 
@@ -845,7 +862,11 @@ else
         selectedMaterial = TorsionSpringEngine.Materials.ContainsKey(mat) ? mat : selectedMaterial;
         OnMaterialChanged();
         engine.ElasticModulus = state.GetDouble("E", engine.ElasticModulus);
-        engine.TensileStrength = state.GetDouble("Rm", engine.TensileStrength);
+        // An automatic Rm is worked out again rather than read, so an old link gets the
+        // strength for its wire diameter; a typed-in one is kept.
+        tensileStrengthIsAutomatic = SpringWire.IsAutomaticInLink(state, selectedMaterial, TorsionSpringEngine.Materials[selectedMaterial].Rm);
+        if (!tensileStrengthIsAutomatic)
+            engine.TensileStrength = state.GetDouble("Rm", engine.TensileStrength);
 
         engine.Angle1Input = state.GetDouble("a1", engine.Angle1Input);
         engine.Angle2Input = state.GetDouble("a2", engine.Angle2Input);

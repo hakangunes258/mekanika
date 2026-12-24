@@ -826,7 +826,7 @@ Standard emoji icons for consistency:
 | **Internal Gear Pair** | InternalGearPair.razor → GearPair.razor | ✅ | ✅ | ✅ | ✅ | ✅ **Full Standard** (same component) |
 | **Ball Bearing** | BallBearing.razor | ✅ | ✅ | ✅ | inline | ✅ rows coloured inline (S₀ 1,0 / 1,5) |
 | **Roller Bearing** | RollerBearing.razor | ✅ | ✅ | ✅ | inline | ✅ rows coloured inline (S₀ 1,0 / 2,0 — roller practice) |
-| **Compression Spring** | CompressionSpring.razor | ✅ | ✅ | ✅ | inline | ✅ rows coloured inline (1,0 / 1,2) |
+| **Compression Spring** | CompressionSpring.razor | ✅ | ✅ | ✅ | `GetBandClass` | ✅ bands 1,0 / 1,2 (1,1 at solid length) |
 | **Moment of Inertia** | MomentOfInertia.razor | ✅ | ✅ | ✅ | n/a | ✅ a section-property calculator: no safety factor exists |
 | **Limits and Fits** | LimitsFits.razor | ✅ | ✅ | ✅ | n/a | ✅ **Full Standard** (no safety factor exists: a lookup, see below) |
 | **Tolerance Stack-Up** | ToleranceStackUp.razor | ✅ | ✅ | ✅ | n/a | ✅ **Full Standard** (a verdict on the requirement, not a safety factor; see below) |
@@ -850,10 +850,9 @@ Standard emoji icons for consistency:
 - **The other four (Dec 2026, re-read rather than carried forward):** BallBearing, RollerBearing and CompressionSpring colour their safety rows inline, each with thresholds chosen for that check (a roller bearing's S₀ wants 2,0, a spring's static check 1,2) — so a shared 1,0/1,5 helper would be a regression, not a tidy-up; if one is ever extracted it must take the thresholds explicitly, like DiscSpring's `GetBandClass`. MomentOfInertia computes section properties and has no safety factor at all, like LimitsFits. This list called all four "missing GetSafetyRowClass" for over a year.
 
 **DiscSpring names its helpers `GetBandClass` / `GetBandStatus`, and that is deliberate.** They
-take explicit thresholds (1.00 fail, 1.10 low) instead of the usual 1.0/1.5, because the 2600 MPa
-permissible stress is *already* a practice limit that allows for the disc relieving itself by
-setting — a second factor of 1.5 on top of it counts the same allowance twice, and it reported an
-ordinary 1.25 as "Marginal". The thresholds are printed under the table, the way the single bolt's
+take explicit thresholds (1.00 fail, 1.10 low) instead of the usual 1.0/1.5, because the DIN 2093
+limits are permissible values already, and its own series A discs reach the static one just at flat —
+a second factor of 1.5 on top would call every ordinary disc "Marginal". The thresholds are printed under the table, the way the single bolt's
 are. A module whose permissible value already contains the margin should do the same.
 
 ---
@@ -2361,13 +2360,42 @@ the part a single point cannot see.
 
 ### **Disc Spring — `/disc-spring` (Nov 2026)**
 
-Disc springs (Tellerfedern, Belleville washers) to **DIN 2092**, with the thickness groups
-and the series ratios of **DIN 2093**. `Services/DiscSpringEngine.cs` + `Pages/DiscSpring.razor`
+Disc springs (Tellerfedern, Belleville washers) to **DIN 2092**, with the thickness groups, the
+series ratios and the permissible stresses of **DIN 2093:2006-03** (in `references/disc-spring/`;
+DIN 2092 itself has not been to hand). `Services/DiscSpringEngine.cs` + `Pages/DiscSpring.razor`
 + `Tests/DiscSpringTests.cs` + `wwwroot/content/disc-spring.html`.
 
-**`IsVerified = false`.** No reference report or catalogue row has been diffed against it. What
-it rests on instead is a set of *identities* rather than golden values, because an identity is
-the only thing that can catch a transcription error without the standard to hand:
+**The Dec 2026 round, against DIN 2093 and SPIROL's design guide:**
+
+- **σ_III and σ_IV had the wrong sign on the (K₂ − 2K₃) term**, so σ_III came out up to 4 times too
+  small on series C and point II was named as governing where III does. The identity
+  σ_III − σ_IV = (σ_II − σ_I)/δ holds with either sign, because the term cancels in the
+  difference. **An identity only checks what does not cancel in it.** With the sign corrected, all 54
+  discs of the DIN 2093 tables agree; `StressesMatchThePublishedTables` keeps some of them.
+- **The static limit is 1600 MPa on σ_OM** (§11.1), at the largest deflection, for spring steel only.
+  The 2600 MPa on σ_I that stood here is not in the standard. σ_OM = −(3/π)·c·K₄, checked
+  against the tables. Another material has no limit until the user enters one, and the page then
+  says "no limit known" rather than passing or failing it.
+- **h₀ is l₀ − t, also with contact surfaces.** The equations use h₀' = l₀ − t' (`ConeHeight`),
+  but 0,75 h₀ and 0,15 h₀ count from `NominalConeHeight`; the DIN 2093 tables show it. Mixing them allowed
+  19 % too much travel on the 140 × 72 × 8 disc.
+- **Fatigue comes from Figures 5 to 7 as straight-line fits** (`FatigueLine`), at or just below the
+  printed lines, for 10⁵, 5·10⁵ and 2·10⁶ cycles and no other number. Figure 6's horizontal axis is
+  drawn out of scale (its σ_U diagonal reads 1042 at 1000), so it shares the slope of Figure 5.
+  The standard's conditions are checked in `FindFatigueNotes`: spring steel, t ≤ 14, no discs in
+  parallel, at most 10 in series, s₁ ≥ 0,15 h₀. Outside them there is no figure and the reason is shown.
+- **The safety is allowed range / actual range**, as on the helical springs, and both tensile points are
+  held against the line; the weaker governs.
+- **Old links carry `szul` (2600, for σ_I). It is not read.** The own σ_OM limit is `somzul`, 0 = the
+  standard's.
+- 1,25 mm is thickness group 2, not 1.
+- **A blank t' is 0,94 t for series A and B, 0,96 t for series C** (DIN 2093, note a under its
+  tables). The dividing line h₀/t = 0,95 is ours, halfway between the thick discs of tables B and C
+  (`ReducedThicknessRatio`). The force at 0,75 h₀ is the same for every t'; the stresses and the
+  force near flat are not. The series (`SeriesFor`) is judged on h₀/t with h₀ = l₀ − t, not on h₀'.
+
+**`IsVerified = false`**: DIN 2092 has not been read, and the fatigue lines are fits. Besides the
+published values above, it rests on these identities:
 
 - **K₄ = 1 exactly when t' = t, for any l₀/t.** Substituting t' = t collapses DIN 2092's C₁ to
   1/u and C₂ to 1 + 1/u with u = 5/32 (l₀/t − 1)², and then
@@ -2377,8 +2405,8 @@ the only thing that can catch a transcription error without the standard to hand
   numerically. The energy integral collapses to a square, which is a second check on the force.
 - **σ_III − σ_IV = (σ_II − σ_I)/δ**, identically, at any deflection. This is the whole content
   of the Almen-Laszlo −z/r stress field: the part of the stress that flips sign between the two
-  faces is the same at both radii apart from the 1/r. A sign slip on any one of the four
-  formulas, or on the 1/δ, breaks it.
+  faces is the same at both radii apart from the 1/r. It catches a slip on the 1/δ or on K₃, and
+  not one on the common term (see above).
 - **The tangent rate at flat is exactly zero when K₄·h₀/t' = √2.** The rate is proportional to
   K₄²(a² − 3ax + 1.5x²) + 1; its minimum over the travel sits at x = a and equals 1 − 0.5K₄²a².
   So snap-through is a property of the shape alone — no load, material or diameter enters it —
@@ -2386,34 +2414,20 @@ the only thing that can catch a transcription error without the standard to hand
 
 **What is NOT implemented, and why each is a decision rather than an omission:**
 
-- **σ_OM**, DIN 2092's reference stress at the cross-section centre. Its location could not be
-  reconstructed from the four corner formulas — the mean of σ_I and σ_II is −c·K₄²·K₂·X, which
-  is not the −(3/π)·c·K₄ the remembered expression gives, so one of the two is wrong and there
-  is no way to tell which without the standard. A number nobody can check does not belong next
-  to ones that are anchored. **The 2600 MPa static figure is therefore applied to |σ_I| at the
-  flat position**, which is the attribution in common use; whether DIN 2093 states it for σ_I
-  or for σ_OM needs the standard's own words, and that decides whether this is right.
-- **The DIN 2093 fatigue diagrams.** They are charts of permissible upper stress against lower
-  stress, one per group and life. σ_O,zul is an *input*; the results give the two stresses to
-  enter the chart with and say where the limit has to come from. Same call as λ_GFP in the gear
-  module, and for the same reason.
+- **Relaxation.** DIN 2093 has diagrams of force loss over σ_OM (Figures 3 and 4); they are not
+  used, and the page only says that a higher σ_OM loses more.
 - **The DIN 2093 size tables.** Dimensions are entered freely. The series shown is a
-  *resemblance test* on h₀/t' (A ≈ 0.40, B ≈ 0.75, C ≈ 1.30), which is derived rather than
-  reproduced — see the note on quoting standards above. The table is the obvious next addition
-  and is waiting on the standard; **do not add it from memory**, wrong dimensional data is
-  worse than none because it feeds every number downstream.
+  *resemblance test* on h₀/t (A ≈ 0.40, B ≈ 0.75, C ≈ 1.30), which is derived rather than
+  reproduced — see the note on quoting standards above. The standard is to hand now; whether its
+  table may be embedded is the user's decision, not a technical question.
 - **Friction, setting/relaxation and temperature.** All three push the same way on a stack that
   is worked hard, and all three are named on the results card.
 
 **Three things that bit, all found by reading the live page rather than by a test:**
 
-- **The static check is reported TWICE and must be.** DIN 2093 states its figure at s = h₀, but
-  a well-formed series A disc is *already past it* there — 2680 MPa on the module's own worked
-  example — while sitting at 2086 MPa at the 0.75 h₀ travel limit. Reporting only the
-  flat-position factor put a red FAIL on a perfectly usable design. `SafetyFactorAtPosition2` is
-  the one that judges the design; `SafetyFactorStatic` is the "may it ever be compressed flat"
-  question, and its status reads "needs a stop" rather than FAIL unless s₂ actually reaches
-  flat. One number cannot say both things.
+- **The static check is reported TWICE and must be.** `SafetyFactorAtPosition2` judges the design;
+  `SafetyFactorStatic` is the "may it ever be compressed flat" question, and its status reads
+  "needs a stop" rather than FAIL unless s₂ actually reaches flat. One number cannot say both things.
 - **The travel comparisons need a tolerance, and so does the page's own.** The interesting
   deflection *is* the limit: 0.675 typed into the field differs from a computed 0.75 × 0.9 in
   the last bit of a double. The engine's warning got a tolerance; the page's
@@ -2562,20 +2576,6 @@ inline SVG, so a caption written as `<p>` lands in the report describing a chart
 **Not modelled, and said on the page:** 2D/3D chains, form and tilt unless entered as rows,
 correlated parts, forces once the gap closes, and temperature gradients.
 
-### **Stepped Shaft — `/shaft` (Dec 2026)**
-
-A shaft of 1–12 cylindrical segments on two or three bearings, loads in two planes: reactions, moment and
-torque diagrams, deflection, slope, twist, first critical speed, and the static and fatigue safety
-of every shoulder, keyway and groove. `Services/ShaftEngine.cs` (statics, beam, sections, verdict
-findings), `Services/ShaftFatigue.cs` (every Shigley factor), `Services/ShaftShare.cs`,
-`Pages/Shaft.razor`, `Tests/ShaftTests.cs`, `wwwroot/content/shaft.html`. First row of Shaft & Hub.
-
-**Shigley, and only Shigley.** The user chose it over DIN 743 because Parts 2 and 3 of DIN 743 were
-not to hand. The two split the same influences differently (DIN puts surface and size into K_σ,
-Shigley into S_e), so **never bring a single factor across**. The page says it is not DIN 743.
-
-**`IsVerified = false`**: no reference report. What it rests on instead, all in `ShaftTests`:
-
 ### **O-Ring Groove — `/o-ring` (Dec 2026)**
 
 Piston, rod and face seals: squeeze, stretch, gland fill, extrusion and an estimated force, at
@@ -2602,6 +2602,20 @@ to hand, so the ranges are the ones manufacturers publish for it.
   switches the check off, because the bare ring's limits then say nothing.
 - **`Suggest()` may end outside a range**, because AS568 comes in steps; the page then says what is open.
 - Not covered: dovetail grooves, rotation, vacuum, compression set, growth of the bore under pressure.
+
+### **Stepped Shaft — `/shaft` (Dec 2026)**
+
+A shaft of 1–12 cylindrical segments on two or three bearings, loads in two planes: reactions, moment and
+torque diagrams, deflection, slope, twist, first critical speed, and the static and fatigue safety
+of every shoulder, keyway and groove. `Services/ShaftEngine.cs` (statics, beam, sections, verdict
+findings), `Services/ShaftFatigue.cs` (every Shigley factor), `Services/ShaftShare.cs`,
+`Pages/Shaft.razor`, `Tests/ShaftTests.cs`, `wwwroot/content/shaft.html`. First row of Shaft & Hub.
+
+**Shigley, and only Shigley.** The user chose it over DIN 743 because Parts 2 and 3 of DIN 743 were
+not to hand. The two split the same influences differently (DIN puts surface and size into K_σ,
+Shigley into S_e), so **never bring a single factor across**. The page says it is not DIN 743.
+
+**`IsVerified = false`**: no reference report. What it rests on instead, all in `ShaftTests`:
 
 - Shigley Ex. 7-2/7-3, rebuilt from Figure 7-10: reactions and moments to 0,2 %, slopes and
   deflections of Table 7-3 within 1 %. The table is bending alone, so the test takes the shear part
@@ -2885,7 +2899,7 @@ Python; run it before adding a block.
 
 **Still waiting on sources** (`references/<module>/`, gitignored — nothing dropped there is
 ever committed): DIN 6885-1 above 130 mm and its length series, DIN 6892's permissible
-pressure method, EN 10270's wire-diameter-dependent Rm for all three spring modules,
+pressure method, EN 10270's wire-diameter-dependent Rm for the grades other than SH and DH,
 ISO 281 Table 3 for the 15° series, and current bearing catalogue values — the databases
 carry several internally inconsistent rows (NU314's C0, 6305, 6807, and identical C/C0 on
 different sizes).
@@ -3003,8 +3017,8 @@ digits of a figure the standard quotes to three.
 
 **Still waiting on sources,** unchanged from the round above: DIN 7190's assembly clearance,
 cooling α and the 0,8·Rz coefficient; DIN 6885-1 above 130 mm and its length series; DIN
-6892's permissible-pressure method; EN 10270's wire-diameter-dependent R_m for all three
-spring modules; EN 13906-2's preload band; EN 13906-3's reduction for an opening load;
+6892's permissible-pressure method; EN 10270's wire-diameter-dependent R_m for the grades other
+than SH and DH;
 ISO 281 Table 3 for the 15° angular contact series; and current bearing catalogue values.
 
 ### **The shaft-and-hub re-test (26 Nov 2026) — the two interface fixes**
@@ -3134,7 +3148,8 @@ the claim a visitor actually sees is `Description`, which is what got narrowed. 
     records every string it is given and `save()` is a no-op, then call `generatePdf`. That
     is exactly "what text lands in the PDF", and it is how the six disc-spring items and
     the compression spring's note were confirmed present.
-- **The three helical springs are `IsVerified = false` now, and their descriptions say
+- *(The static check and R_m described here were replaced in Dec 2026; see "The spring standards
+  round".)* **The three helical springs are `IsVerified = false` now, and their descriptions say
   "based on" rather than "according to".** The compression spring's own page states that
   its static check compares the Wahl-CORRECTED stress against 0,45·R_m where EN 13906-1
   checks the uncorrected stress against about 0,5·R_m (1,53 against about 2,01 on its own
@@ -3502,6 +3517,42 @@ was tested), MI-14 (the 2 MB PDF — the logo fix above) and MI-07 (by design). 
 input (MI-11's real remedy — a feature), and `VerificationStandards = ["Reference"]`, which names
 no source; the formulas are textbook closed forms and Roark's or a steel handbook would be the
 honest citation once someone picks one.
+
+### **The spring standards round (Dec 2026)**
+
+The three helical springs against EN 13906-1:2013, -2:2013 and -3:2014, which the user supplied
+(`references/`, never committed; the diagrams and tables are not reproduced anywhere in the repo).
+Rates, buckling, S_a, k and q already agreed. The strength side did not:
+
+- **A stress and its limit come as a pair.** Part 1 static: UNcorrected τ against 0,56·R_m, and the
+  standard states it at the SOLID length; it gives no strength limit for the working position
+  (relaxation, not calculated, and the page says so). Part 2 static: uncorrected against 0,45·R_m,
+  which is meant to cover the loops too. Part 3 static: 0,70·R_m both ways, with q for an opening
+  load only. The corrected stress (k by Bergsträsser, q) belongs to the fatigue checks.
+- **Fatigue is a diagram or nothing.** `Services/SpringWire.cs` carries straight lines fitted to the
+  standard's diagrams, at or just below them: SH/DH to 10 mm, VDC/VDSiCr to 7, 1.4310 and 1.4568 to
+  6, and for torsion DH only, to 4 mm, closing load. They hold for 10⁷ cycles, so the pages say
+  "≥ 10⁷" or "< 10⁷" and never another number. **Everything else has no fatigue safety and a
+  sentence why** (`FatigueNote`); do not bring the Goodman estimate or the S-N curve back.
+  Extension springs get none at all: Part 2 has no generally valid values.
+- **R_m follows the diameter for SH and DH** (2220 − 820·log₁₀ d, capped; at or below EN 10270-1's
+  minimum). The other grades keep one typical value and the page says to enter the data sheet's.
+  No source for their curves was to hand; do not guess them.
+- **`rma` in a shared link says whether R_m was typed.** A link without it whose R_m equals the old
+  constant is taken as automatic, so old links get the new strength.
+- **An automatic value must not be written into its own input.** The initial tension (and the
+  allowable stresses) were, so the first one stuck when the wire changed. `InitialTensionInput` is
+  what was typed, `InitialTension` what is used. 0 means the most the winding method can give (Part
+  2 Eq. 13/14); the automatic coiler is the default because it is the lower one.
+- **The hook check is not in EN 13906-2.** Kept as an extra check because it is stricter, and
+  labelled so. Without a working position there is no safety factor, and the stresses shown are
+  those at the largest force the spring allows.
+- S_a is 1,5 times as large for a dynamic load.
+
+`Tests/SpringStandardTests.cs` holds the anchors, including a fatigue safety worked by hand.
+**Still open:** CuBe2, 1.4568 and density
+constants, English and side hook lengths, the stress in a torsion spring's leg bend, clamped legs
+(n_e assumes loose ones), relaxation.
 
 ### **The accessibility round (29–30 Nov 2026)**
 

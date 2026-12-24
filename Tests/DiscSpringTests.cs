@@ -6,11 +6,13 @@ namespace Mekanika.Tests;
 /// <summary>
 /// Anchors for the disc spring engine (DIN 2092 / DIN 2093).
 ///
-/// No reference report for a disc spring has been run, so these are deliberately
-/// not "golden values somebody once read off the page". Each one is either a closed
-/// form written out independently, or an identity the equations must satisfy for
-/// ANY input - which is the only kind of check that can catch a transcription error
-/// without the standard to hand:
+/// Two kinds. The first is published numbers: the calculated stresses in SPIROL's disc
+/// spring design guide and in the DIN 2093 tables. The second is closed forms and
+/// identities the equations must satisfy for ANY input. The identities alone were not
+/// enough: the one for the outer edge holds with the wrong sign as well, and sigma_III
+/// was wrong behind it until December 2026.
+///
+/// The identities:
 ///
 ///   * K4 = 1 exactly when t' = t, for every l0/t. Breaks if either C1 or C2 is
 ///     mistyped.
@@ -316,8 +318,7 @@ public class DiscSpringTests
     /// <summary>
     /// In the normal working range of a DIN 2093 spring the two upper-face points are
     /// compressive and the two lower-face points tensile, with point I the largest in
-    /// magnitude - which is why point I is the one the static limit applies to and
-    /// points II and III the ones fatigue is assessed on.
+    /// magnitude. Points II and III are the ones fatigue is assessed on.
     /// </summary>
     [Fact]
     public void UpperFaceIsCompressiveAndPointIIsTheLargest()
@@ -384,25 +385,243 @@ public class DiscSpringTests
     }
 
     /// <summary>
-    /// No fatigue limit entered means no fatigue safety factor - the page says the
-    /// DIN 2093 diagram has to be read, rather than inventing a permissible stress.
+    /// The outer edge, against published numbers. sigma_II and sigma_III at the deflection
+    /// SPIROL's design guide prints them for, and sigma_OM at flat; the last two rows are
+    /// DIN 2093 sizes with contact surfaces, where sigma_III governs. The wrong sign gave
+    /// 98 instead of 600 MPa on the first row.
+    /// </summary>
+    [Theory]
+    [InlineData(8, 3.2, 0.2, 0, 0.4, 0.15, 409, 600, -710)]
+    [InlineData(8, 4.2, 0.2, 0, 0.45, 0.1875, 319, 1034, -1003)]
+    [InlineData(8, 4.2, 0.3, 0, 0.55, 0.1875, 847, 1312, -1505)]
+    [InlineData(8, 4.2, 0.4, 0, 0.6, 0.15, 1218, 1194, -1605)]
+    [InlineData(180, 92, 10, 9.4, 14, 3.0, null, 1201, -1576)]
+    [InlineData(250, 127, 14, 13.1, 19.6, 4.2, null, 1221, -1596)]
+    public void StressesMatchThePublishedTables(double de, double di, double t, double reduced, double l0,
+        double s, int? sigmaII, int sigmaIII, int sigmaOM)
+    {
+        var d = new DiscSpringEngine
+        {
+            OuterDiameter = de, InnerDiameter = di, Thickness = t, FreeHeight = l0,
+            HasContactSurfaces = reduced > 0, ReducedThickness = reduced,
+            Deflection2 = s,
+        };
+        d.Calculate();
+
+        if (sigmaII is int two) Assert.Equal(two, d.Position2.StressII, 0.51);
+        Assert.Equal(sigmaIII, d.Position2.StressIII, 0.51);
+        // The tables state sigma_OM at h0 = l0 - t, also for discs with contact surfaces.
+        Assert.Equal(sigmaOM, d.StressOMAt(l0 - t), 0.51);
+    }
+
+    /// <summary>
+    /// sigma_OM is proportional to the deflection, unlike the four edge stresses, and it is
+    /// the mean of the two K3 parts: at the inner edge (sigma_I - sigma_II)/2 = -c K4 K3.
     /// </summary>
     [Fact]
-    public void FatigueSafetyNeedsASuppliedLimit()
+    public void TheMiddleStressIsProportionalToTheDeflection()
     {
-        var s = SeriesA40();
-        s.Deflection1 = 0.2;
-        s.Deflection2 = 0.6;
+        var s = Group3_140();
         s.Calculate();
 
-        Assert.False(s.FatigueLimitSupplied);
-        Assert.Equal(0.0, s.SafetyFactorFatigue);
+        Assert.Equal(2 * s.StressOMAt(1.0), s.StressOMAt(2.0), 9);
+
+        var (i, ii, _, _) = s.StressesAt(1.0);
+        double lnDelta = Math.Log(s.DiameterRatio);
+        Assert.Equal((i - ii) / 2 * lnDelta / (s.DiameterRatio - 1), s.StressOMAt(1.0), 6);
+    }
+
+    /// <summary>
+    /// The three lines of each DIN 2093 figure, at values read off the figure. The fit may
+    /// be up to 1 % low and never high. The lines may not cross and may not rise above the
+    /// level part.
+    /// </summary>
+    [Theory]
+    [InlineData(1.0, DiscSpringDuty.Cycles1e5, 300, 1133)]
+    [InlineData(1.0, DiscSpringDuty.Cycles5e5, 300, 994)]
+    [InlineData(1.0, DiscSpringDuty.Endurance, 300, 892)]
+    [InlineData(1.0, DiscSpringDuty.Endurance, 1050, 1267)]
+    [InlineData(4.0, DiscSpringDuty.Cycles1e5, 0, 983)]
+    [InlineData(4.0, DiscSpringDuty.Cycles5e5, 0, 844)]
+    [InlineData(4.0, DiscSpringDuty.Endurance, 0, 743)]
+    [InlineData(4.0, DiscSpringDuty.Endurance, 1250, 1300)]
+    [InlineData(8.0, DiscSpringDuty.Cycles1e5, 300, 928)]
+    [InlineData(8.0, DiscSpringDuty.Cycles5e5, 950, 1175)]
+    [InlineData(8.0, DiscSpringDuty.Endurance, 300, 797)]
+    [InlineData(8.0, DiscSpringDuty.Endurance, 1190, 1200)]
+    public void FatigueLinesStayAtOrBelowTheFigures(double t, DiscSpringDuty duty, double lower, double printed)
+    {
+        double fit = DiscSpringEngine.FatigueLine(t, duty).UpperStress(lower);
+        Assert.InRange(fit, 0.99 * printed, printed);
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(4.0)]
+    [InlineData(8.0)]
+    public void MoreCyclesNeverAllowMoreStress(double t)
+    {
+        for (double u = 0; u <= 1200; u += 50)
+        {
+            double few = DiscSpringEngine.FatigueLine(t, DiscSpringDuty.Cycles1e5).UpperStress(u);
+            double mid = DiscSpringEngine.FatigueLine(t, DiscSpringDuty.Cycles5e5).UpperStress(u);
+            double many = DiscSpringEngine.FatigueLine(t, DiscSpringDuty.Endurance).UpperStress(u);
+            Assert.True(few >= mid && mid >= many);
+        }
+    }
+
+    /// <summary>
+    /// The full-stroke example does not survive a changing load, a short stroke does. The
+    /// factor is allowed range / actual range, so it is 1 exactly on the line.
+    /// </summary>
+    [Fact]
+    public void FatigueIsJudgedOnTheChosenLife()
+    {
+        var s = SeriesA40();
+        s.Deflection1 = 0.225;
+        s.Deflection2 = 0.675;
+        s.Calculate();
+        Assert.Null(s.SafetyFactorFatigue);              // static load: shown, not judged
+        Assert.Equal(3, s.FatigueLimits.Count);
+        Assert.Equal("< 10⁵", s.ExpectedLife);
+
+        s.Duty = DiscSpringDuty.Endurance;
+        s.Calculate();
+        Assert.True(s.SafetyFactorFatigue < 1);
+        Assert.Contains(s.Validate(), m => m.Contains("is allowed for the life asked for"));
+
+        s.Deflection1 = 0.30;
+        s.Deflection2 = 0.45;
+        s.Calculate();
+        Assert.True(s.SafetyFactorFatigue > 1);
+        Assert.Equal("≥ 2·10⁶", s.ExpectedLife);
+        Assert.Equal((740 + 0.5 * s.LowerStress - s.LowerStress) / s.StressRange, s.SafetyFactorFatigue!.Value, 9);
+    }
+
+    /// <summary>
+    /// Both tensile points are held against the line and the weaker one governs, whatever
+    /// the shape.
+    /// </summary>
+    [Fact]
+    public void TheWeakerTensilePointGoverns()
+    {
+        for (double l0 = 2.8; l0 <= 5.2; l0 += 0.1)
+        {
+            var s = SeriesA40();
+            s.Thickness = 2.0;
+            s.FreeHeight = l0;
+            s.Deflection1 = 0.2 * (l0 - 2.0);
+            s.Deflection2 = 0.6 * (l0 - 2.0);
+            s.Duty = DiscSpringDuty.Endurance;
+            s.Calculate();
+            if (s.SafetyFactorFatigue is not double sf) continue;
+
+            var line = DiscSpringEngine.FatigueLine(2.0, DiscSpringDuty.Endurance);
+            double two = line.SafetyFactor(s.Position1.StressII, s.Position2.StressII)!.Value;
+            double three = line.SafetyFactor(s.Position1.StressIII, s.Position2.StressIII)!.Value;
+            Assert.Equal(Math.Min(two, three), sf, 9);
+        }
+    }
+
+    /// <summary>
+    /// Outside the conditions of the DIN 2093 figures there is no limit, and the reason is
+    /// given. An own limit is used in every case.
+    /// </summary>
+    [Theory]
+    [InlineData("material", "spring steel")]
+    [InlineData("parallel", "parallel")]
+    [InlineData("column", "10 discs")]
+    [InlineData("preload", "preload")]
+    [InlineData("thick", "14 mm")]
+    public void NoFatigueLimitWithoutAFigure(string change, string reason)
+    {
+        var s = SeriesA40();
+        s.Duty = DiscSpringDuty.Endurance;
+        s.Deflection1 = 0.225;
+        s.Deflection2 = 0.45;
+        switch (change)
+        {
+            case "material": s.MaterialGrade = "1.4310"; break;
+            case "parallel": s.ParallelCount = 2; break;
+            case "column": s.SeriesCount = 11; break;
+            case "preload": s.Deflection1 = 0.10; break;
+            case "thick": (s.OuterDiameter, s.InnerDiameter, s.Thickness, s.FreeHeight, s.Deflection1, s.Deflection2) = (300, 150, 15, 21, 1.0, 2.0); break;
+        }
+        s.Calculate();
+
+        Assert.Null(s.SafetyFactorFatigue);
+        Assert.Empty(s.FatigueLimits);
+        Assert.Equal("", s.ExpectedLife);
+        Assert.Contains(s.FatigueNotes, n => n.Contains(reason));
+        Assert.Contains(s.Validate(), m => m.Contains("No fatigue check was possible"));
 
         s.PermissibleUpperStress = 1200;
         s.Calculate();
+        Assert.Equal((1200 - s.LowerStress) / s.StressRange, s.SafetyFactorFatigue!.Value, 9);
+    }
 
-        Assert.True(s.FatigueLimitSupplied);
-        Assert.Equal(1200.0 / s.UpperStress, s.SafetyFactorFatigue, 9);
+    /// <summary>
+    /// DIN 2093 wants at least 0,15 h0 of preload under a changing load. No preload at all
+    /// counts as too little; a load that stands still needs none.
+    /// </summary>
+    [Theory]
+    [InlineData(0.0, true)]
+    [InlineData(0.12, true)]
+    [InlineData(0.135, false)]     // exactly 0,15 x 0,9
+    [InlineData(0.20, false)]
+    public void AChangingLoadNeedsAPreload(double s1, bool warned)
+    {
+        var s = SeriesA40();
+        s.Deflection1 = s1;
+        s.Deflection2 = 0.45;
+        s.Calculate();
+        Assert.DoesNotContain(s.Validate(), m => m.Contains("preloaded"));
+
+        s.Duty = DiscSpringDuty.Endurance;
+        s.Calculate();
+        Assert.Equal(warned, s.Validate().Any(m => m.Contains("preloaded")));
+    }
+
+    /// <summary>
+    /// The static limit is DIN 2093's 1600 MPa for spring steel. Another material has none
+    /// until the user enters one, and is then neither passed nor failed.
+    /// </summary>
+    [Fact]
+    public void OnlySpringSteelHasAStaticLimit()
+    {
+        var s = SeriesA40();
+        s.Deflection2 = 0.675;
+        s.Calculate();
+        Assert.Equal(1600, s.PermissibleStaticStress);
+
+        s.MaterialGrade = "1.4310";
+        s.Calculate();
+        Assert.False(s.StaticLimitKnown);
+        Assert.Contains(s.Validate(), m => m.Contains("spring steel only"));
+
+        s.PermissibleStaticStressInput = 1200;
+        s.Calculate();
+        Assert.True(s.StaticLimitKnown);
+        Assert.Equal(1200 / Math.Abs(s.Position2.StressOM), s.SafetyFactorAtPosition2, 9);
+    }
+
+    /// <summary>
+    /// With contact surfaces DIN 2093 still counts h0 as l0 - t: its tables give the spring
+    /// 0,75 of that. Taking 0,75 of the travel to flat, l0 - t', allowed 19 % too much here.
+    /// </summary>
+    [Fact]
+    public void TheTravelLimitIsStatedOnTheNominalConeHeight()
+    {
+        var s = Group3_140();
+        s.Calculate();
+
+        Assert.Equal(2.5, s.NominalConeHeight, 9);
+        Assert.Equal(2.98, s.ConeHeight, 9);
+        Assert.Equal(0.75 * 2.5, s.RecommendedLimit.Deflection, 9);
+
+        s.Deflection2 = 2.0;                 // 0,80 h0, but only 0,67 of the travel to flat
+        s.Calculate();
+        Assert.Contains(s.Validate(), m => m.Contains("0.75 h"));
     }
 
     // ---------------- stacks ----------------
@@ -476,7 +695,7 @@ public class DiscSpringTests
         s.Calculate();
 
         Assert.Equal(0.0, s.SafetyFactorStatic);
-        Assert.Equal(0.0, s.SafetyFactorFatigue);
+        Assert.Null(s.SafetyFactorFatigue);
     }
 
     /// <summary>
@@ -500,10 +719,70 @@ public class DiscSpringTests
         Assert.Equal(expected, s.SeriesMatch);
     }
 
-    /// <summary>DIN 2093 groups split on thickness at 1,25 and 6 mm, and stop at 14.</summary>
+    /// <summary>
+    /// A blank t' is 0,94 t for series A and B and 0,96 t for series C (DIN 2093, note a
+    /// under its tables). Checked on the thick discs of all three tables, together with the
+    /// series the page names. The entered t' always wins.
+    /// </summary>
+    [Theory]
+    [InlineData(140, 72, 8, 11.2, "A", 0.94)]
+    [InlineData(225, 112, 8, 14.5, "B", 0.94)]
+    [InlineData(250, 127, 10, 17, "B", 0.94)]
+    [InlineData(225, 112, 6.5, 13.6, "C", 0.96)]
+    [InlineData(250, 127, 7, 14.8, "C", 0.96)]
+    public void ABlankReducedThicknessFollowsTheSeries(double de, double di, double t, double l0, string series, double ratio)
+    {
+        var s = new DiscSpringEngine
+        {
+            OuterDiameter = de, InnerDiameter = di, Thickness = t, FreeHeight = l0, HasContactSurfaces = true,
+        };
+        s.Calculate();
+        Assert.Equal(series, s.SeriesMatch);
+        Assert.Equal(ratio * t, s.CalcThickness, 9);
+
+        s.ReducedThickness = 0.95 * t;
+        s.Calculate();
+        Assert.Equal(0.95 * t, s.CalcThickness, 9);
+
+        s.HasContactSurfaces = false;
+        s.Calculate();
+        Assert.Equal(t, s.CalcThickness, 9);
+    }
+
+    /// <summary>
+    /// The two thick series C discs of DIN 2093. The force at 0,75 h0 is the same whatever
+    /// t' is: that is what the reduced thickness is chosen for. The stress is not, and
+    /// 0,96 t lands closer to the printed sigma_III than 0,94 t does.
+    /// </summary>
+    [Theory]
+    [InlineData(225, 112, 6.5, 13.6, 44580, 1137)]
+    [InlineData(250, 127, 7, 14.8, 50466, 1116)]
+    public void TheSeriesCRatioMatchesTheTable(double de, double di, double t, double l0, double force, double sIII)
+    {
+        (double Force, double Stress) With(double reduced)
+        {
+            var s = new DiscSpringEngine
+            {
+                OuterDiameter = de, InnerDiameter = di, Thickness = t, FreeHeight = l0,
+                HasContactSurfaces = true, ReducedThickness = reduced, Deflection2 = 0.75 * (l0 - t),
+            };
+            s.Calculate();
+            return (s.Position2.Force, s.Position2.StressIII);
+        }
+
+        var blank = With(0);
+        var old = With(0.94 * t);
+        Assert.InRange(blank.Force / force, 0.999, 1.001);
+        Assert.InRange(old.Force / force, 0.999, 1.001);
+        Assert.InRange(blank.Stress / sIII, 0.99, 1.01);
+        Assert.True(Math.Abs(blank.Stress - sIII) < Math.Abs(old.Stress - sIII));
+    }
+
+    /// <summary>DIN 2093 groups split on thickness at 1,25 mm (which is group 2) and 6 mm, and stop at 14.</summary>
     [Theory]
     [InlineData(0.80, 1)]
-    [InlineData(1.25, 1)]
+    [InlineData(1.24, 1)]
+    [InlineData(1.25, 2)]
     [InlineData(2.25, 2)]
     [InlineData(6.00, 2)]
     [InlineData(8.00, 3)]
@@ -553,23 +832,21 @@ public class DiscSpringTests
     }
 
     /// <summary>
-    /// The static check is reported twice, at the working position and at flat, and
-    /// they are different questions. A series A disc is past the 2600 MPa figure at
-    /// flat and comfortably inside it at the 0,75 h0 travel limit, so reporting only
-    /// the flat-position factor marks a perfectly usable design as failed - which is
-    /// how it first shipped, and is the interface bug class this repo keeps finding.
+    /// The static check is reported twice, at the working position and at flat, and they
+    /// are different questions: is this design all right, and does it need a stop?
     /// </summary>
     [Fact]
     public void StaticCheckIsSplitBetweenTheWorkingPositionAndFlat()
     {
         var s = SeriesA40();
-        s.Deflection1 = 0.225;
-        s.Deflection2 = 0.675;          // the recommended travel limit
+        s.FreeHeight = 3.30;            // a slightly taller cone, past 1600 MPa at flat
+        s.Deflection1 = 0.25;
+        s.Deflection2 = 0.75;
         s.Calculate();
 
         Assert.False(s.WorksToFlat);
-        Assert.True(s.SafetyFactorStatic < 1.0, "a series A disc is past the limit at flat");
-        Assert.True(s.SafetyFactorAtPosition2 > 1.2, "but well inside it at 0,75 h0");
+        Assert.True(s.SafetyFactorStatic < 1.0);
+        Assert.True(s.SafetyFactorAtPosition2 > 1.1);
 
         // The warning names a stop, not an overstressed design.
         Assert.Contains(s.Validate(), m => m.Contains("fit a stop"));
@@ -577,7 +854,7 @@ public class DiscSpringTests
 
         // Taken all the way to flat, the flat-position check becomes the live one and
         // the two factors coincide.
-        s.Deflection2 = 0.900;
+        s.Deflection2 = s.ConeHeight;
         s.Calculate();
 
         Assert.True(s.WorksToFlat);
@@ -622,19 +899,15 @@ public class DiscSpringTests
         Assert.Equal(6500, s.Position2.Force, 0);
         Assert.Equal(2086, Math.Abs(s.Position2.StressI), 0);
         Assert.Equal(1328, s.Position2.StressII, 0);
-        Assert.Equal(2680, s.StaticStressAtFlat, 0);
+        Assert.Equal(1595, s.StaticStressAtFlat, 0);
 
-        // The point of the example: a well-formed series A shape is already past the
-        // 2600 MPa practice limit at the flat position, which is most of the reason
-        // 0,75 h0 is the recommended travel limit rather than advice - while being
-        // comfortably inside it at that limit.
-        Assert.True(s.SafetyFactorStatic < 1.0);
-        Assert.Equal(1.25, s.SafetyFactorAtPosition2, 2);
-        Assert.True(Math.Abs(s.RecommendedLimit.StressI) < s.PermissibleStaticStress);
+        // A series A disc reaches the DIN 2093 limit of 1600 MPa just at flat, and has a
+        // third in hand at 0,75 h0.
+        Assert.Equal(1.00, s.SafetyFactorStatic, 2);
+        Assert.Equal(1.34, s.SafetyFactorAtPosition2, 2);
 
         // Figures the content file quotes in its prose.
         Assert.Equal(1955, s.Flat.Force - s.Position2.Force, 0);
-        Assert.Equal(594, s.StaticStressAtFlat - s.StaticStressAtPosition2, 0);
     }
 
     // ---------------- fixtures ----------------

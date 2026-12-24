@@ -27,13 +27,23 @@ public class SpringEngine
     /// </summary>
     public double ElasticModulus { get; set; } = 206000;
     public double TensileStrength { get; set; } = 1700; // Rm (MPa)
-    public double AllowableShearStress { get; set; }  // τzul (MPa)
+    /// <summary>
+    /// τzul = 0,56·Rm (MPa), EN 13906-1 for a cold coiled spring at its solid length.
+    /// Always derived from the current Rm: it used to be set only while it was 0, so a
+    /// changed Rm kept the first calculation's limit.
+    /// </summary>
+    public double AllowableShearStress { get; private set; }
     public string MaterialGrade { get; set; } = "SH"; // Material grade
 
     // Input Parameters - Shot Peening
     public bool ShotPeened { get; set; } = false;
 
     // Input Parameters - Loading
+    /// <summary>
+    /// True when the load moves between two positions. EN 13906-1 then asks for 1,5 times
+    /// the coil clearance of a static spring, and the fatigue check applies.
+    /// </summary>
+    public bool DynamicLoad { get; set; }
     public double Force1 { get; set; }                // F1 at L1 (N)
     public double Length1 { get; set; }               // L1 (mm)
     public double Force2 { get; set; }                // F2 at L2 (N)
@@ -59,20 +69,27 @@ public class SpringEngine
     public double StrokeLength { get; set; }          // sh = s2 - s1 (mm)
 
     // Calculated Values - Stress
-    public double WahlFactor { get; set; }            // k (stress correction, Wahl)
+    public double WahlFactor { get; set; }            // k by Wahl, for comparison only
     /// <summary>
-    /// k by Bergstraesser, (w + 0,5)/(w - 0,75), which is the form EN 13906-1
-    /// uses. About 1 % below Wahl; reported so a reader comparing against the
-    /// standard can tell which factor a figure came from.
+    /// k by Bergstraesser, (w + 0,5)/(w - 0,75), which is the form EN 13906-1 uses. It
+    /// enters the FATIGUE stresses only; the static checks run on the uncorrected stress.
     /// </summary>
     public double BergstrasserFactor { get; set; }
+    // The forces at the two working positions, from the lengths and the rate unless forces
+    // were given. 0 when the position is not used.
+    public double WorkingForce1 { get; private set; } // F1 (N)
+    public double WorkingForce2 { get; private set; } // F2 (N)
+    // Uncorrected stresses, for the static checks.
     public double ShearStress1 { get; set; }          // τ1 at F1 (MPa)
     public double ShearStress2 { get; set; }          // τ2 at F2 (MPa)
     public double ShearStressMax { get; set; }        // τc at Fc (MPa)
-    public double StressRange { get; set; }           // τkh = τ2 - τ1 (MPa)
+    // Corrected with k, for the fatigue check.
+    public double CorrectedStress1 { get; private set; } // τk1 (MPa)
+    public double CorrectedStress2 { get; private set; } // τk2 (MPa)
+    public double StressRange { get; set; }           // τkh = |τk2 - τk1| (MPa)
 
     // Calculated Values - Safety & Buckling
-    public double SafetyFactorStatic { get; set; }    // νs at the operating point F2
+    public double SafetyFactorStatic { get; set; }    // at the highest working stress
     public double SafetyFactorSolid { get; set; }     // νs if compressed to solid length
     public double SlendernessRatio { get; set; }      // λ = L0/Dm
     public double EndConditionFactor { get; set; }    // ν (seating / buckling length factor)
@@ -93,14 +110,26 @@ public class SpringEngine
 
     /// <summary>
     /// S_a: the minimum sum of coil clearances EN 13906-1 requires at the
-    /// largest working force, (0,0015·Dm²/d + 0,1·d)·n for a cold-coiled spring.
+    /// largest working force, (0,0015·Dm²/d + 0,1·d)·n for a cold-coiled spring, and
+    /// 1,5 times that when the load is dynamic.
     /// </summary>
     public double MinimumCoilClearance { get; set; }
     /// <summary>Clearance actually left at the largest working deflection (mm).</summary>
     public double ProvidedCoilClearance { get; set; }
 
     // Calculated Values - Fatigue
-    public double FatigueEnduranceFactor { get; set; } // 0.30 unpeened / 0.38 peened
+    /// <summary>The diagram line that applies, or null when the standard has none.</summary>
+    public SpringFatigueLine? FatigueLine { get; private set; }
+    /// <summary>Highest upper stress allowed for the lower stress at 10^7 cycles (MPa).</summary>
+    public double FatigueUpperLimit { get; private set; }
+    /// <summary>Permissible stress range at that lower stress (MPa).</summary>
+    public double FatigueRangeLimit { get; private set; }
+    /// <summary>Permissible range over actual range; null when it cannot be given.</summary>
+    public double? SafetyFactorFatigue { get; private set; }
+    /// <summary>Why there is no fatigue figure, or what was assumed for the one given.</summary>
+    public string FatigueNote { get; private set; } = "";
+    /// <summary>False when shot peening was asked for on a spring it does not work on.</summary>
+    public bool PeeningEffective { get; private set; }
 
     // Calculated Values - Natural Frequency
     public double NaturalFrequency { get; set; }      // fe (Hz)
@@ -115,7 +144,8 @@ public class SpringEngine
         12.00, 13.00, 14.00, 15.00, 16.00, 17.00, 18.00, 19.00, 20.00
     };
 
-    // Material properties
+    // Material properties. The Rm of SH and DH is only the value shown until a wire
+    // diameter is chosen; SpringWire.TensileStrength gives the one that is used.
     public static readonly Dictionary<string, (double G, double Rm, string Name)> Materials = new()
     {
         // EN 10270-1 Patented spring steel wire
@@ -149,7 +179,7 @@ public class SpringEngine
         CalculateSafety();
         CalculateBuckling();
         CalculateNaturalFrequency();
-        CalculateFatigueEnduranceFactor();
+        CalculateFatigue();
     }
 
     private void CalculateGeometry()
@@ -255,6 +285,10 @@ public class SpringEngine
             double s2 = FreeLength - Length2;
             StrokeLength = Math.Abs(s2 - s1);
         }
+        else
+        {
+            StrokeLength = 0;
+        }
 
         // The largest deflection the user actually asked for. The buckling and
         // clearance checks belong at this point, not at the solid length - a
@@ -269,6 +303,7 @@ public class SpringEngine
         // the standard asks for 4,7 mm on the default spring.
         MinimumCoilClearance = WireDiameter > 0
             ? (0.0015 * MeanCoilDiameter * MeanCoilDiameter / WireDiameter + 0.1 * WireDiameter) * ActiveCoils
+              * (DynamicLoad ? 1.5 : 1.0)
             : 0;
         ProvidedCoilClearance = MaxWorkingDeflection > 0
             ? MaxDeflection - MaxWorkingDeflection
@@ -282,50 +317,42 @@ public class SpringEngine
         // Two forms are in use and they differ by about 1 %:
         //   Wahl          k = (4w-1)/(4w-4) + 0,615/w        (1,184 at w = 8)
         //   Bergstraesser k = (w + 0,5)/(w - 0,75)           (1,172 at w = 8)
-        // EN 13906-1 uses Bergstraesser. Both are reported so a reader comparing
-        // against the standard can see which one a number came from; the stresses
-        // below stay on Wahl, which is the more conservative of the two.
+        // EN 13906-1 uses Bergstraesser, and only for a dynamically loaded spring: the
+        // static checks compare the uncorrected stress with a limit that was set for it.
         double c = SpringIndex;
         WahlFactor = (4 * c - 1) / (4 * c - 4) + 0.615 / c;
         BergstrasserFactor = c > 0.75 ? (c + 0.5) / (c - 0.75) : WahlFactor;
 
-        // Shear stress formula: τ = k * (8 * F * Dm) / (π * d³)
+        // τ = 8·F·Dm / (π·d³), uncorrected
         double stressConstant = (8 * MeanCoilDiameter) / (Math.PI * Math.Pow(WireDiameter, 3));
 
-        // Stress at F1
-        ShearStress1 = WahlFactor * stressConstant * Force1;
+        WorkingForce1 = Force1 > 0 ? Force1 : Length1 > 0 ? SpringRate * (FreeLength - Length1) : 0;
+        WorkingForce2 = Force2 > 0 ? Force2 : Length2 > 0 ? SpringRate * (FreeLength - Length2) : 0;
 
-        // Stress at F2
-        ShearStress2 = WahlFactor * stressConstant * Force2;
+        ShearStress1 = stressConstant * WorkingForce1;
+        ShearStress2 = stressConstant * WorkingForce2;
+        ShearStressMax = stressConstant * MaxForce;
 
-        // Stress at max force
-        ShearStressMax = WahlFactor * stressConstant * MaxForce;
-
-        // Stress range (for fatigue)
-        StressRange = Math.Abs(ShearStress2 - ShearStress1);
+        CorrectedStress1 = BergstrasserFactor * ShearStress1;
+        CorrectedStress2 = BergstrasserFactor * ShearStress2;
+        StressRange = Math.Abs(CorrectedStress2 - CorrectedStress1);
     }
 
     private void CalculateSafety()
     {
-        // Allowable shear stress (typically 0.45-0.50 * Rm for static)
-        if (AllowableShearStress <= 0)
-        {
-            AllowableShearStress = 0.45 * TensileStrength;
-        }
+        // EN 13906-1 gives one static limit for a cold coiled spring, 0,56·Rm at the solid
+        // length, and wants every spring to survive being pressed solid. For the working
+        // stress it sets no strength limit of its own - there the question is how much
+        // relaxation is acceptable - so the same limit is used as the reference.
+        AllowableShearStress = 0.56 * TensileStrength;
 
-        // Static safety factor at the OPERATING point (F2).
-        // This is what a user reads as "is my spring safe in service".
-        // It previously used ShearStressMax - the stress if the spring were
-        // compressed all the way to solid length - which is a different (and much
-        // more pessimistic) question and was easily mistaken for operating safety.
-        SafetyFactorStatic = ShearStress2 > 0
-            ? AllowableShearStress / ShearStress2
-            : 999;
+        double workingStress = Math.Max(ShearStress1, ShearStress2);
+        SafetyFactorStatic = workingStress > 0 ? AllowableShearStress / workingStress
+                           : ShearStressMax > 0 ? AllowableShearStress / ShearStressMax
+                           : 0;
 
-        // Separate check: safety if the spring is accidentally compressed solid.
-        SafetyFactorSolid = ShearStressMax > 0
-            ? AllowableShearStress / ShearStressMax
-            : 999;
+        // If the spring is compressed solid. No stress can only mean no travel.
+        SafetyFactorSolid = ShearStressMax > 0 ? AllowableShearStress / ShearStressMax : 0;
     }
 
     /// <summary>
@@ -433,15 +460,36 @@ public class SpringEngine
                           Math.Sqrt(ShearModulus * 1e6 / (8 * rho));
     }
 
-    private void CalculateFatigueEnduranceFactor()
+    private void CalculateFatigue()
     {
-        // Fatigue endurance limit factor (relative to Rm) per EN 13906-1 / Bergsträsser
-        // Unpeened spring steel:  τe ≈ 0.30 × Rm
-        // Shot-peened spring steel: τe ≈ 0.38 × Rm  (+25-27% improvement)
-        // References:
-        //   - EN 13906-1:2013, Section 7.2 (Table 3 - τkh allowable values)
-        //   - Wahl "Mechanical Springs", 2nd ed., Table 11-1
-        FatigueEnduranceFactor = ShotPeened ? 0.38 : 0.30;
+        FatigueLine = null;
+        FatigueUpperLimit = 0;
+        FatigueRangeLimit = 0;
+        SafetyFactorFatigue = null;
+        FatigueNote = "";
+        PeeningEffective = false;
+
+        // Both positions are needed: a range cannot be judged from one of them.
+        bool twoPositions = Length1 > 0 && Length2 > 0 || Force1 > 0 && Force2 > 0;
+        if (!DynamicLoad || !twoPositions) return;
+
+        // EN 13906-1: peening works on wire above 1 mm, a spring index below 15 and a gap
+        // between the coils larger than the wire. On any other spring it cannot be relied on.
+        double coilGap = CoilPitch - WireDiameter;
+        PeeningEffective = ShotPeened && WireDiameter > 1 && SpringIndex < 15 && coilGap > WireDiameter;
+
+        FatigueLine = SpringWire.CompressionLine(MaterialGrade, WireDiameter, PeeningEffective, out string note);
+        FatigueNote = note;
+        if (FatigueLine == null) return;
+
+        if (ShotPeened && !PeeningEffective)
+            FatigueNote = ("Shot peening is left out here: EN 13906-1 only counts on it for d > 1 mm, w < 15 and a gap between the coils larger than d. " + note).TrimEnd();
+
+        double lower = Math.Min(CorrectedStress1, CorrectedStress2);
+        double upper = Math.Max(CorrectedStress1, CorrectedStress2);
+        FatigueUpperLimit = FatigueLine.UpperStress(lower);
+        FatigueRangeLimit = Math.Max(FatigueUpperLimit - lower, 0);
+        SafetyFactorFatigue = FatigueLine.SafetyFactor(lower, upper);
     }
 
     // Design helper: calculate required active coils for target spring rate

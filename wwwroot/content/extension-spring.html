@@ -4,8 +4,8 @@
     ONE COPY, TWO READERS. See the header of interference-fit.html for the rule.
 
     Every number in the worked example was read off the real page: d 2, Dm 16,
-    n 40, German hook, EN 10270-1 SH, F0 20 N, s1 10, s2 30. Re-run if the
-    engine changes.
+    n 40, German hook, EN 10270-1 SH, wound on a bench, F0 20 N, s1 10, s2 30.
+    Re-run if the engine changes.
 -->
 <section class="module-content">
 
@@ -27,16 +27,25 @@
         <summary>The equations</summary>
         <div class="mc-body">
             <p>Body rate and stress as for a compression spring, plus a separate hook check:</p>
-<pre>R = G d&#8308; / (8 D&#8344;&#179; n)                  spring rate
-F = F&#8320; + R s                          force, including initial tension
+<pre>R = G d^4 / (8 D_m^3 n)                 spring rate
+F = F_0 + R s                           force, including initial tension
 
-tau_k = k . 8 F D_m / (pi d^3)          body shear stress, Wahl corrected
+tau = 8 F D_m / (pi d^3)                body stress, limit 0,45 R_m
+
+tau_0 = (0,135 - 0,00625 w) R_m         initial stress, winding bench
+tau_0 = (0,075 - 0,00375 w) R_m         initial stress, automatic coiler
+F_0   = tau_0 pi d^3 / (8 D_m)          the most that can be wound in
 
 sigma_A = K_1 . 32 F a / (pi d^3) + 4F/(pi d^2)   hook bending, at the body
 tau_H   = K_2 . 8 F D_m / (pi d^3)               hook shear, at the bend
 
 K_1 = (4C_1^2 - C_1 - 1)/(4C_1(C_1 - 1))    C_1 = D_m/d   loop radius
 K_2 = (4C_2 - 1)/(4C_2 - 4)                 C_2 = 2R_1/d  bend radius</pre>
+            <p>The body stress carries no correction for the curvature of the wire. EN 13906-2
+            compares it like that with 0,45&middot;R<sub>m</sub> for a static load. That limit is
+            lower than for a compression spring because it is meant to cover the bent loops as
+            well. The standard asks for no separate hook stress; the hook formulas here are common
+            practice and an extra check.</p>
             <p><strong>The bending moment arm is the radius of the LOOP, not the bend radius.</strong>
             The load comes in through the middle of the loop, so the section where the hook meets
             the body carries M = F&middot;D<sub>m</sub>/2 &mdash; 8 mm on this spring, against the
@@ -58,7 +67,7 @@ K_2 = (4C_2 - 1)/(4C_2 - 4)                 C_2 = 2R_1/d  bend radius</pre>
                     <tr><td>F&#8320;</td><td>Initial tension, built in by winding</td><td>N</td></tr>
                     <tr><td>s</td><td>Deflection from free length</td><td>mm</td></tr>
                     <tr><td>R&#8321;</td><td>Hook bend radius</td><td>mm</td></tr>
-                    <tr><td>K<sub>h</sub></td><td>Hook stress concentration factor</td><td>&ndash;</td></tr>
+                    <tr><td>K&#8321;, K&#8322;</td><td>Hook stress concentration, bending and shear</td><td>&ndash;</td></tr>
                     <tr><td>&sigma;<sub>B</sub></td><td>Hook bending stress</td><td>MPa</td></tr>
                 </tbody>
             </table>
@@ -69,17 +78,22 @@ K_2 = (4C_2 - 1)/(4C_2 - 4)                 C_2 = 2R_1/d  bend radius</pre>
         <summary>Where the inputs come from</summary>
         <div class="mc-body">
             <p><strong>Initial tension.</strong> This is a manufacturing property, not a free
-            choice. The calculator shows a recommended band for the wire and index you have
-            entered; asking a spring maker for tension outside it means asking for a spring they
-            cannot reliably wind. Cold-wound springs have it; hot-wound ones do not.</p>
+            choice. How much can be wound in depends on the wire, the index and the machine: at
+            index 8 a winding bench reaches 0,085&middot;R<sub>m</sub> and an automatic coiler
+            0,045&middot;R<sub>m</sub>. Leave the field at 0 and the page takes the most that the
+            chosen machine can give; enter more and it warns you. If you do not know the machine,
+            stay with the automatic coiler: counting on more gives a spring that pulls less than
+            you calculated.</p>
+            <p><strong>Tensile strength.</strong> Thick wire is weaker than thin wire. For SH and
+            DH wire the page takes the minimum for your diameter, 1970 MPa at 2 mm. For the other
+            grades enter the minimum from your wire data sheet.</p>
             <p><strong>Hook type.</strong> The most consequential dropdown on the page. A German
             hook (full loop) is cheap and universal and is also the most highly stressed. A raised
             hook lowers the bending stress by shortening the moment arm. A threaded insert removes the hook
             problem entirely and costs more.</p>
-            <p><strong>The two operating positions.</strong> Enter both, not just the working one.
-            The difference between them is the stress range, and that is what the fatigue check
-            uses. An extension spring cycling between two loaded positions is far better off than
-            one that returns to zero each time.</p>
+            <p><strong>The two operating positions.</strong> The larger force is the one that is
+            checked, in whichever box you enter it. The difference between the two gives the stress
+            range, which you need if the load changes often.</p>
             <p><strong>Active coils.</strong> Long extension springs are normal &mdash; 40 coils
             here &mdash; because rate falls with n and extension springs usually want to be soft
             over a long stroke.</p>
@@ -90,41 +104,39 @@ K_2 = (4C_2 - 1)/(4C_2 - 4)                 C_2 = 2R_1/d  bend radius</pre>
         <summary>Worked example</summary>
         <div class="mc-body">
             <p>2,0 mm EN 10270-1 SH wire, 16 mm mean coil diameter, 40 active coils, German
-            hooks, 20 N of initial tension, working between 10 mm and 30 mm of extension.</p>
+            hooks, wound on a bench with 20 N of initial tension, working between 10 mm and 30 mm of extension.</p>
 <pre>Spring index  16 / 2                     8,00
 Body length                             82,0 mm
 Free length incl. hooks                108,6 mm
 Wire length                             2117 mm      mass 52,2 g
 
 Spring rate                            0,995 N/mm
-Initial tension  F&#8320;                     20,0 N     (band 16,7 &ndash; 66,8)
+Initial tension  F_0                    20,0 N     (a bench can give 32,9)
 
-Position 1   s 10 mm   L 118,6      F&#8321;  29,9 N
-Position 2   s 30 mm   L 138,6      F&#8322;  49,8 N
+Position 1   s 10 mm   L 118,6      F_1  29,9 N
+Position 2   s 30 mm   L 138,6      F_2  49,8 N
 
-Body stress, corrected                   301 MPa   -> SF 2,55
-Hook bending  (arm 8,0 mm, K_1 1,103)    576 MPa   -> SF 2,07
-Hook shear    (K_2 1,300)                330 MPa   -> SF 2,32
+Tensile strength at d = 2 mm            1970 MPa
 
-Maximum force    body alone would allow  150,2 N
-                 hook alone allows       103,0 N   governing
-                 -> max extension         83,5 mm
+Body stress                              254 MPa   -> SF 3,49
+Hook bending  (arm 8,0 mm, K_1 1,103)    576 MPa   -> SF 2,40   governing
+Hook shear    (K_2 1,300)                330 MPa   -> SF 2,69
 
-Fatigue   body (corrected stress)        SF 2,98
-          hook                           SF 2,27   governing</pre>
+Maximum force    body alone would allow  174,1 N
+                 hook alone allows       119,4 N   governing
+                 -> max extension         99,9 mm</pre>
             <p>Read the force at position 1: 29,9 N, not 9,95 N. The initial tension of 20 N is
             carried before the spring moves at all, so <strong>an extension spring does not pass
             through the origin</strong> and a rate calculation alone understates the force by that
             whole amount. On a light spring like this one the initial tension is two-thirds of the
-            working force.</p>
-            <p><strong>The hook governs everything here</strong> &mdash; 2,07 in bending against
-            2,55 for the body, and the same again on fatigue. That is the normal result for an
-            extension spring and it is why the maximum force is 103 N rather than the 150 N the
-            body alone would take: quoting the body's limit as the maximum extension gives a
-            number the hook cannot survive.</p>
-            <p>Move to a raised hook and the moment arm shortens, taking the governing factor
-            back towards the body &mdash; which is where you want it. A threaded insert removes
-            the hook stresses altogether, at the cost of a thread to check instead.</p>
+            working force. An automatic coiler reaches only 17,4 N with this wire, so 20 N has to be
+            agreed with the spring maker.</p>
+            <p><strong>The hook governs here</strong> &mdash; 2,40 in bending against 3,49 for the
+            body. That is the normal result for an extension spring, and it is why the maximum
+            force is 119 N rather than the 174 N the body alone would take.</p>
+            <p>Move to a raised hook and the moment arm shortens: the hook factor rises to 2,83 and
+            the maximum force to 141 N. A threaded insert removes the hook stresses altogether, at
+            the cost of a thread to check instead.</p>
         </div>
     </details>
 
@@ -133,22 +145,21 @@ Fatigue   body (corrected stress)        SF 2,98
         <div class="mc-body">
             <p><strong>Compare the body and hook factors and design to the lower one.</strong> If
             the hook governs, change the hook, not the wire &mdash; thicker wire raises the hook
-            stress too, because the bend radius scales with it.</p>
-            <p><strong>Check the initial tension against the recommended band.</strong> Below it
-            the coils may not close reliably; above it the spring is hard to wind and the tension
-            will not be repeatable from batch to batch.</p>
-            <p><strong>Fatigue</strong> is driven by the stress range between your two positions,
-            and it is checked at <em>both</em> the body and the hook. The body runs on the
-            corrected stress, as EN 13906-2 requires for a dynamically loaded spring; the hook is
-            included because that is where extension springs actually break, and on the worked
-            example it is the governing one. The cycle estimate beside it is a simplified
-            S&ndash;N curve for the body alone &mdash; do not read an "infinite life" there as
-            covering the hook.</p>
+            stress too, because the bend radius scales with it. A FAIL at the hook alone is not a fail
+            to EN 13906-2, which judges the body only, but it is a good reason to change the
+            design.</p>
+            <p><strong>Check the initial tension against what the machine can give.</strong> Above
+            it the spring is hard to wind, and the tension will not repeat from batch to batch.</p>
+            <p><strong>If the load changes often, this page gives no fatigue safety, on
+            purpose.</strong> EN 13906-2 has no generally valid fatigue values for extension
+            springs, because the life depends on how the ends are formed. It advises against bent
+            loops for such a load and prefers rolled-in or screwed-in ends. The page shows the
+            corrected stress range of the body for your spring maker; the life has to be shown by
+            a test with the real spring. Often a compression spring is the better choice.</p>
             <p><strong>There is no buckling check</strong>, because a spring in tension cannot
             buckle. There is also no solid-length equivalent: the limit is the maximum extension
-            shown in the results, and that figure is now the lower of what the body and the
-            <em>hook</em> allow. Taking the body's limit alone overstated it by half on the
-            worked example &mdash; 150 N against the 103 N the hook can carry.</p>
+            shown in the results, and that figure is the lower of what the body and the <em>hook</em>
+            allow.</p>
         </div>
     </details>
 
@@ -170,7 +181,8 @@ Fatigue   body (corrected stress)        SF 2,98
             expensive. Hot-wound springs have no initial tension at all.</p>
 
             <p class="mc-q">Which standard is this?</p>
-            <p>EN 13906-2 for the design method, with wire grades from EN 10270.</p>
+            <p>The method is based on EN 13906-2, with wire grades from EN 10270. The hook check is an
+            addition from common practice.</p>
         </div>
     </details>
 

@@ -8,6 +8,8 @@
     s1 0.225, s2 0.675, n 2 in parallel, i 3 in series. The group 3 comparison is
     De 140, Di 72, t 8.0, l0 10.5, run once with contact surfaces and once without.
     The near-constant-force example is De 40, Di 20.4, t 1.0, l0 2.30.
+    The fatigue example is one disc of the same size (n 1), 2 million cycles, s1 0.225 with
+    s2 0.675 and then s2 0.45.
     Re-run them if the engine changes.
 
     The <pre> blocks are plain ASCII on purpose - A_shaft, sigma_I, h0/t - for the
@@ -55,27 +57,32 @@ dF/ds = 4E/(1-nu^2) . t'^3/(K1 De^2) . K4^2
 W = 2E/(1-nu^2) . t'^5/(K1 De^2) . K4^2 . (s/t')^2
     . [ K4^2 (h0/t' - s/(2t'))^2 + 1 ]                      energy, one disc</pre>
 
-            <p>The four corner stresses share one common factor
+            <p>The four corner stresses and the one at the middle of the section share one common factor
             c = 4E/(1&minus;&nu;&sup2;)&nbsp;&middot;&nbsp;t'&nbsp;s/(K<sub>1</sub>D<sub>e</sub>&sup2;),
             and differ only in a sign and in the 1/&delta;:</p>
 <pre>X = h0/t' - s/(2t')
 
 sigma_I   = -c . K4 . [ K4 . K2 . X + K3 ]              upper face, inner edge
 sigma_II  = -c . K4 . [ K4 . K2 . X - K3 ]              lower face, inner edge
-sigma_III = +c . K4 . (1/delta) . [ K4 (K2 - 2 K3) X + K3 ]   lower face, outer edge
-sigma_IV  = +c . K4 . (1/delta) . [ K4 (K2 - 2 K3) X - K3 ]   upper face, outer edge</pre>
+sigma_III = -c . K4 . (1/delta) . [ K4 (K2 - 2 K3) X - K3 ]   lower face, outer edge
+sigma_IV  = -c . K4 . (1/delta) . [ K4 (K2 - 2 K3) X + K3 ]   upper face, outer edge
+sigma_OM  = -c . K4 . 3/pi                              middle of the section</pre>
 
-            <p><strong>Those four are not four independent formulas.</strong> Subtracting the pairs
-            leaves the identity</p>
+            <p><strong>The four corner stresses are not independent of each other.</strong>
+            Subtracting the pairs leaves the identity</p>
 <pre>sigma_III - sigma_IV = (sigma_II - sigma_I) / delta</pre>
             <p>at every deflection, which is the &minus;z/r field written out: the part of the
             stress that flips sign between the two faces is the same at both radii apart from the
-            1/r. It is also the cheapest check that all four have been transcribed correctly, and
-            the calculator's test suite asserts it rather than asserting four numbers.</p>
+            1/r. The calculator's tests check it, and they also compare &sigma;<sub>II</sub>,
+            &sigma;<sub>III</sub> and &sigma;<sub>OM</sub> with published tables, because the
+            identity alone does not notice a wrong sign in the common part.</p>
 
             <p><strong>Springs with contact surfaces</strong> &mdash; the DIN 2093 Group 3
             construction, for thicknesses above 6 mm &mdash; replace t by the reduced thickness t'
-            and pick up K<sub>4</sub> from DIN 2092's C<sub>1</sub>/C<sub>2</sub> expression.
+            and pick up K<sub>4</sub> from DIN 2092's C<sub>1</sub>/C<sub>2</sub> expression. The
+            equations then use l<sub>0</sub> &minus; t' as the cone height, but the travel limit
+            of 0.75 h<sub>0</sub> and the preload of 0.15 h<sub>0</sub> still count from
+            h<sub>0</sub> = l<sub>0</sub> &minus; t, as in the DIN 2093 tables.
             Setting t' = t collapses that expression to K<sub>4</sub> = 1 exactly, for any
             l<sub>0</sub>/t, which is why there is one set of equations here and not two.</p>
 
@@ -86,11 +93,13 @@ sigma_IV  = +c . K4 . (1/delta) . [ K4 (K2 - 2 K3) X - K3 ]   upper face, outer 
                     <tr><td>t</td><td>Material thickness</td><td>mm</td></tr>
                     <tr><td>t'</td><td>Reduced thickness of a spring with contact surfaces</td><td>mm</td></tr>
                     <tr><td>l<sub>0</sub></td><td>Free overall height, thickness included</td><td>mm</td></tr>
-                    <tr><td>h<sub>0</sub></td><td>Free cone height, l<sub>0</sub> &minus; t' &mdash; the travel to flat</td><td>mm</td></tr>
+                    <tr><td>h<sub>0</sub></td><td>Free cone height: l<sub>0</sub> &minus; t, or l<sub>0</sub> &minus; t' in the equations of a disc with contact surfaces</td><td>mm</td></tr>
                     <tr><td>s</td><td>Deflection of one disc</td><td>mm</td></tr>
                     <tr><td>&delta;</td><td>Diameter ratio D<sub>e</sub>/D<sub>i</sub></td><td>&ndash;</td></tr>
                     <tr><td>E, &nu;</td><td>Elastic modulus and Poisson's ratio</td><td>MPa, &ndash;</td></tr>
                     <tr><td>&sigma;<sub>I..IV</sub></td><td>Tangential stress at the four corners of the section</td><td>MPa</td></tr>
+                    <tr><td>&sigma;<sub>OM</sub></td><td>Calculated stress at the middle of the section, the one DIN 2093 limits</td><td>MPa</td></tr>
+                    <tr><td>&sigma;<sub>U</sub>, &sigma;<sub>O</sub></td><td>Lower and upper stress of a changing load, at point II or III</td><td>MPa</td></tr>
                 </tbody>
             </table>
         </div>
@@ -134,12 +143,16 @@ sigma_IV  = +c . K4 . (1/delta) . [ K4 (K2 - 2 K3) X - K3 ]   upper face, outer 
             alternately, face to face, multiply travel and leave force alone. Both change the free
             length of the column, and only the parallel count adds thickness to it.</p>
 
-            <p><strong>The permissible upper stress is optional and has to come from the
-            standard.</strong> DIN 2093's fatigue diagrams are charts of permissible upper stress
-            against lower stress, one per thickness group and per life. They are not reproduced
-            here, because reading one off from memory would put an invented number straight into a
-            safety factor. The calculator gives you the two stresses to enter the chart with, and
-            then checks against whatever you read off it.</p>
+            <p><strong>Say how the load behaves over the life.</strong> A load that stands still or
+            seldom changes is judged on &sigma;<sub>OM</sub> alone: DIN 2093 allows 1600 MPa for
+            spring steel at the largest deflection. A load that changes often is also judged for
+            fatigue. Choose 100 000, 500 000 or 2 million cycles, the three lives DIN 2093 has a
+            line for.</p>
+
+            <p><strong>Your own limits win.</strong> The DIN 2093 limits hold for spring steel discs
+            that are not shot peened, alone or in columns of up to 10 in series. For other materials,
+            shot peened discs or discs in parallel, enter the values from your spring maker. Without
+            them the stresses are shown but not judged.</p>
         </div>
     </details>
 
@@ -158,10 +171,10 @@ Mass, one disc                            16.42 g
 
 K1 0.68614   K2 1.21080   K3 1.36257   K4 1.00000
 
-                        s        F/disc      sigma_I    sigma_II
-Position 1  0.25 h0   0.225 mm   2335.8 N    -745.9     392.0 MPa
-Position 2  0.75 h0   0.675 mm   6500.2 N   -2086.0    1327.7 MPa
-Flat        1.00 h0   0.900 mm   8455.5 N   -2680.3    1871.3 MPa
+                        s        F/disc    sigma_OM   sigma_II   sigma_III
+Position 1  0.25 h0   0.225 mm   2335.8 N   -398.7      392.0      403.0 MPa
+Position 2  0.75 h0   0.675 mm   6500.2 N  -1196.2     1327.7     1112.4 MPa
+Flat        1.00 h0   0.900 mm   8455.5 N  -1595.0     1871.3     1418.7 MPa
 
 Tangent rate per disc   at 0.25 h0        9912 N/mm
                         at 0.75 h0        8784 N/mm
@@ -177,32 +190,27 @@ Travel, position 2                        2.025 mm
 Secant rate over the stroke               6169 N/mm
 Total discs 6                   mass     98.53 g
 
-sigma_I at position 2                     2086 MPa  vs 2600 permitted -> 1.25
-sigma_I at flat                           2680 MPa  vs 2600 permitted -> 0.97
-Fatigue, governing point II   sigma_u      392.0 MPa
-                              sigma_o     1327.7 MPa
-                              range        935.7 MPa</pre>
+Static, sigma_OM at position 2           1196 MPa  vs 1600 permitted -> 1.34
+Static, sigma_OM at flat                 1595 MPa  vs 1600 permitted -> 1.00</pre>
 
-            <p><strong>Read the two static lines together.</strong> At the deflection asked for the
-            disc is at 2086 MPa, a factor of 1.25 on the 2600 MPa practice figure &mdash; fine. Taken
-            all the way to flat the same disc would reach 2680 MPa, a factor of 0.97. That is not a
-            badly chosen example: a well-formed series A shape is <em>always</em> past the figure at
-            flat, and it is most of the reason DIN 2092 puts the recommended travel limit at
-            0.75 h<sub>0</sub>. <strong>The travel has to be limited by a stop, not by an
-            instruction</strong> &mdash; and the two rows are reported separately for exactly that
-            reason, because one number cannot say both things and a red verdict on the flat figure
-            would condemn a perfectly usable design.</p>
+            <p><strong>Read the two static lines together.</strong> At the deflection asked for,
+            &sigma;<sub>OM</sub> is 1196 MPa, a factor of 1.34 on the 1600 MPa that DIN 2093 permits.
+            Pressed flat, the same disc reaches 1595 MPa, just at the limit. That is no accident: the
+            series A sizes are made to end up there.</p>
+
+            <p><strong>The same travel is far too much for a changing load.</strong> Take one of these
+            discs alone and move it between the two positions for 2 million cycles. Point II then
+            works between 392 and 1328 MPa, and from 392 MPa only 936 MPa is allowed: a factor of
+            0.58, and fewer than 100 000 cycles to expect. Stop at 0.45 mm (half of h<sub>0</sub>)
+            instead and the upper stress is 835 MPa, a factor of 1.23. More sets in series give back
+            the travel. For the stack above, with two discs in parallel, DIN 2093 has no fatigue
+            values at all, and the calculator says so.</p>
 
             <p><strong>Now look at what the last quarter of the travel buys.</strong> Going from
-            0.675 mm to flat adds 0.225 mm of travel and 1955 N of force per disc, while the stress
-            at point I rises by 594 MPa. The force per millimetre is falling and the stress per
-            millimetre is not &mdash; that is the whole trade a disc spring makes.</p>
-
-            <p><strong>And what backing off buys, which is less than you would think.</strong> At
-            half the travel the stress at point I is 1441 MPa: 54 % of the flat value, not 50 %. The
-            stress carries a factor s but multiplies a bracket that <em>grows</em> as the deflection
-            falls, so the curve is concave. The first part of the travel costs more stress per
-            millimetre than the last.</p>
+            0.675 mm to flat adds 0.225 mm of travel and 1955 N of force per disc, while
+            &sigma;<sub>OM</sub> rises by 399 MPa. The force per millimetre is falling and
+            &sigma;<sub>OM</sub> per millimetre is not &mdash; that is the whole trade a disc spring
+            makes.</p>
 
             <p><strong>The stack figures are two separate multiplications.</strong> Two in parallel
             doubled the force to 13 000 N without changing the travel of a disc; three in series
@@ -216,15 +224,19 @@ Fatigue, governing point II   sigma_u      392.0 MPa
     <details>
         <summary>Reading the result</summary>
         <div class="mc-body">
-            <p><strong>Point I for static strength, points II and III for fatigue.</strong> Point I
-            is the largest of the four in magnitude and it is compressive, which is why it is
-            compared against a practice figure rather than against the yield strength: it is a
-            calculated edge stress that a real disc relieves by yielding locally on its first few
-            strokes. The tensile points are the ones a crack starts from, so those are what DIN 2093
-            assesses fatigue on &mdash; whichever of the two is larger. Which one that is depends on
-            the shape number, so the calculator picks it at the upper position and then reads the
-            lower stress <em>at the same point</em>; a range taken between two different points is
-            not a range.</p>
+            <p><strong>&sigma;<sub>OM</sub> for static strength, points II and III for
+            fatigue.</strong> &sigma;<sub>OM</sub> tells how much of its force the spring will lose
+            with time, so DIN 2093 limits it for a load that stands still. Above the limit the disc
+            does not break at once, it sets more. The tensile points II and III are where a fatigue
+            crack starts. The calculator holds both against the DIN 2093 line and reports the weaker
+            one, with its lower and upper stress read <em>at the same point</em>. On stiff discs
+            that is mostly point II, on soft ones (series B and C) point III.</p>
+
+            <p><strong>Point I has the largest number and no limit.</strong> It is a compressive
+            stress at a sharp edge, often higher than the yield strength, and the disc
+            relieves it by yielding a little there when the maker presets it. That leaves tensile
+            stress behind, which is why a disc under a changing load needs a preload of at least 0.15
+            to 0.20 h<sub>0</sub>: without it, cracks can start at point I.</p>
 
             <p><strong>Check the shape number against the snap-through limit.</strong> The tangent
             rate reaches zero at the flat position when K<sub>4</sub>&nbsp;h<sub>0</sub>/t' =
@@ -246,13 +258,13 @@ Fatigue, governing point II   sigma_u      392.0 MPa
             this travel cost me in force". On the worked example above a single disc has a tangent
             rate of 8784 N/mm at position 2 and a secant rate of 9254 N/mm over the stroke.</p>
 
-            <p><strong>Treating a Group 3 disc as if it had no contact surfaces is not
-            conservative.</strong> A 140&nbsp;&times;&nbsp;72&nbsp;&times;&nbsp;8, l<sub>0</sub> 10.5
-            disc calculated with its contact surfaces reaches 100.2 kN at flat; calculated as a plain
-            disc of the same dimensions it reads 86.6 kN. That is 14 % <em>under</em> the real force,
-            so the error is in the direction that matters. Both halves of the construction are doing
-            work: t' = 7.52 mm takes force out through t'&#8308;, K<sub>4</sub> = 1.081 puts it back,
-            and h<sub>0</sub> = l<sub>0</sub> &minus; t' is 2.98 mm rather than 2.50.</p>
+            <p><strong>Switch the contact surfaces on for a Group 3 disc that has them.</strong>
+            Take a 140&nbsp;&times;&nbsp;72&nbsp;&times;&nbsp;8 disc with l<sub>0</sub> 10.5. At 0.75
+            h<sub>0</sub> the force is 66.0 kN with or without them, because the maker chooses t' for
+            exactly that. Pressed flat it is 100.2 kN with contact surfaces and 86.6 kN without: the
+            thinner disc has more travel to flat, 2.98 mm instead of 2.50 mm. The tensile stress at
+            0.75 h<sub>0</sub> differs too. When t' is left blank the calculator uses 0.94 t for
+            series A and B and 0.96 t for series C, as DIN 2093 does.</p>
 
             <p><strong>What is not in any of these numbers.</strong> Friction &mdash; between discs
             nested in parallel and against the guide &mdash; makes the loading branch stiffer than
@@ -267,11 +279,11 @@ Fatigue, governing point II   sigma_u      392.0 MPa
     <details>
         <summary>Frequently asked questions</summary>
         <div class="mc-body">
-            <p class="mc-q">Why is the permissible stress higher than the yield strength?</p>
-            <p>Because &sigma;<sub>I</sub> is a theoretical stress at a sharp edge, computed from a
-            model that treats the section as rigid. The real disc yields locally there on its first
-            strokes, redistributes the peak and then behaves elastically. The 2600 MPa figure for
-            spring steel is calibrated to that behaviour, not to first yield.</p>
+            <p class="mc-q">Why is the stress at point I higher than the yield strength?</p>
+            <p>Because it is a theoretical stress at a sharp edge, from a model that treats the
+            section as rigid. The real disc yields there locally when it is preset and then behaves
+            elastically. DIN 2093 therefore limits &sigma;<sub>OM</sub>, the stress at the middle of
+            the section, and not the one at point I.</p>
 
             <p class="mc-q">Parallel or series?</p>
             <p>Parallel for force, series for travel. Two in parallel double the force at the same
@@ -284,20 +296,21 @@ Fatigue, governing point II   sigma_u      392.0 MPa
             h<sub>0</sub>/t' and vanishes for a nearly flat washer.</p>
 
             <p class="mc-q">Can I work the spring all the way to flat?</p>
-            <p>Mechanically yes, and catalogues quote the force at flat. But DIN 2092 recommends
-            0.75 h<sub>0</sub> as the travel limit: the model is least reliable in the last quarter,
+            <p>Mechanically yes, and catalogues quote the force at flat. But 0.75 h<sub>0</sub>
+            is the usual travel limit: the model is least reliable in the last quarter,
             the stresses are highest there, and the setting loss over life is largest there.
             Design a hard stop.</p>
 
-            <p class="mc-q">Why is there no fatigue life in cycles?</p>
-            <p>Because the permissible stress comes from DIN 2093's own diagrams, which are not
-            reproduced here. The calculator gives the upper and lower stress at the governing
-            tensile point; read the limit off the diagram for your thickness group and enter it,
-            and the comparison is then made on the page.</p>
+            <p class="mc-q">How exact is the fatigue check?</p>
+            <p>The limits are straight lines fitted to the DIN 2093 diagrams and kept at or just below
+            them. The diagrams hold for 99 % of the discs, not shot peened, under a smooth load at
+            room temperature with good guides. The standard has lines for 100 000, 500 000 and
+            2 million cycles, so the page tells you between which of them your spring falls and does
+            not name an exact number.</p>
 
             <p class="mc-q">Which standard is this?</p>
-            <p>DIN 2092 for the calculation, with the thickness groups and the series ratios of
-            DIN 2093. The dimension tables of DIN 2093 are not embedded &mdash; dimensions are
+            <p>DIN 2092 for the calculation, with the thickness groups, the series ratios and the
+            permissible stresses of DIN 2093 (2006 edition). The dimension tables of DIN 2093 are not embedded &mdash; dimensions are
             entered freely.</p>
         </div>
     </details>

@@ -1,0 +1,29 @@
+@* Says where the tensile strength in the field above comes from, for the three helical
+   spring pages. The strength of drawn wire falls with its diameter, so the reader has to
+   know whether the number followed the diameter or was typed in. *@
+<small style="color: #6c757d; font-size: 12px; display: block;">
+    @if (!IsAutomatic)
+    {
+        <text>Entered by hand. It does not follow the wire diameter.</text>
+        <button type="button" class="btn btn-secondary" style="margin-left: 8px; padding: 2px 10px; font-size: 12px;" @onclick="OnReset">Use the default</button>
+    }
+    else if (!SpringWire.HasSizeDependentStrength(Grade))
+    {
+        <text>One typical value for every diameter of this grade. Thick wire is weaker: enter the minimum from your wire data sheet.</text>
+    }
+    else if (WireDiameter > 0)
+    {
+        <text>Minimum for @Grade wire at d = @WireDiameter mm (EN 10270-1). It follows the wire diameter.</text>
+    }
+    else
+    {
+        <text>Follows the wire diameter. Select d first.</text>
+    }
+</small>
+
+@code {
+    [Parameter] public string Grade { get; set; } = "";
+    [Parameter] public double WireDiameter { get; set; }
+    [Parameter] public bool IsAutomatic { get; set; }
+    [Parameter] public EventCallback OnReset { get; set; }
+}

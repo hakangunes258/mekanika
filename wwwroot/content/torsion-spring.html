@@ -4,7 +4,8 @@
     ONE COPY, TWO READERS. See the header of interference-fit.html for the rule.
 
     Every number in the worked example was read off the real page: d 2,5, Dm 20,
-    n 8, right-hand, tangent legs 40/40, EN 10270-1 SH, alpha1 30, alpha2 90.
+    n 8, right-hand, closing load, tangent legs 40/40, EN 10270-1 SH, alpha1 30,
+    alpha2 90, mandrel 15. The last block is the same with DH wire.
     Re-run if the engine changes.
 -->
 <section class="module-content">
@@ -26,16 +27,20 @@
     <details>
         <summary>The equations</summary>
         <div class="mc-body">
-            <p>Bending of the wire, with a curvature correction for the inner fibre:</p>
+            <p>Bending of the wire:</p>
 <pre>R_alpha = E d^4 / (3667 D_m n_e)        rate, Nmm per degree
 
 M = R_alpha . alpha                     torque at deflection alpha
 
-sigma = q . 32 M / (pi d^3)             bending stress
-q     = (w + 0,07) / (w - 0,75)         EN 13906-3 correction, index w
+sigma   = 32 M / (pi d^3)               bending stress, limit 0,70 R_m
+q       = (w + 0,07) / (w - 0,75)       correction for the curvature, index w
+sigma_q = q . sigma                     opening load, or a changing load
 
 D_i(alpha) = D_m . n/(n +/- alpha/360) - d     bore under load
                    + closing load, - opening load</pre>
+            <p><strong>When q counts.</strong> EN 13906-3 leaves it out for a static load that
+            closes the coil. For a load that opens the coil, and for the fatigue check, the stress
+            includes it.</p>
             <p><strong>The bore formula scales the MEAN diameter and then subtracts the wire.</strong>
             Scaling the inner diameter instead carries the wire thickness along with the coil,
             which reads high &mdash; 0,08 mm on this spring, 0,50 mm at n = 2 &mdash; in exactly
@@ -43,7 +48,7 @@ D_i(alpha) = D_m . n/(n +/- alpha/360) - d     bore under load
             <p><strong>The sign follows the LOAD direction, not the winding hand.</strong> Either
             hand can be loaded either way. A load that winds the coil tighter shrinks the bore
             onto the mandrel; one that unwinds it grows the bore and works against the residual
-            stresses left by coiling, so the permissible stress has to come down.</p>
+            stresses left by coiling, so the spring carries less.</p>
             <p>n<sub>e</sub> is the equivalent coil count, which includes the compliance of the
             legs. Long legs make the spring softer than the coil count alone suggests, and the
             calculator accounts for it &mdash; here 8 active coils behave like 8,42.</p>
@@ -72,8 +77,8 @@ D_i(alpha) = D_m . n/(n +/- alpha/360) - d     bore under load
             opens. The <em>load</em> direction is the one that changes the result, and it is a
             separate input. Load the spring in the <strong>closing</strong> direction where you
             can: a spring that unwinds under load grows its bore away from the pin, and the
-            residual stresses from coiling then work against it rather than for it, so the
-            permissible stress has to be reduced.</p>
+            residual stresses from coiling then work against it rather than for it, so it
+            carries less and lasts shorter.</p>
             <p><strong>Mandrel diameter.</strong> Optional, but without it the clearance check
             cannot run at all &mdash; there is nothing to compare the bore against. Manufacturers
             size the pin at about 0,85 of the smallest bore, and the results give that figure.</p>
@@ -84,9 +89,12 @@ D_i(alpha) = D_m . n/(n +/- alpha/360) - d     bore under load
             rest position and position 2 the fully worked one. A torsion spring is almost always
             installed with some preload, so entering 0&deg; for position 1 rarely describes the
             real installation.</p>
-            <p><strong>Allowable stress is 0,70 R<sub>m</sub></strong> for a torsion spring,
-            against 0,45 R<sub>m</sub> for a compression spring. That is not an inconsistency
-            &mdash; bending allows a higher fraction of tensile strength than shear does.</p>
+            <p><strong>Allowable stress is 0,70 R<sub>m</sub></strong> in both load directions. A
+            compression spring has 0,56 R<sub>m</sub>. That is not an inconsistency &mdash;
+            bending allows a higher fraction of tensile strength than shear does.</p>
+            <p><strong>Tensile strength.</strong> Thick wire is weaker than thin wire. For SH and
+            DH wire the page takes the minimum for your diameter, 1890 MPa at 2,5 mm. For the
+            other grades enter the minimum from your wire data sheet.</p>
         </div>
     </details>
 
@@ -94,7 +102,8 @@ D_i(alpha) = D_m . n/(n +/- alpha/360) - d     bore under load
         <summary>Worked example</summary>
         <div class="mc-body">
             <p>2,5 mm EN 10270-1 SH wire, 20 mm mean coil diameter, 8 active coils, right-hand
-            wound, 40 mm tangent legs, working between 30&deg; and 90&deg;.</p>
+            wound, 40 mm tangent legs, loaded in the closing direction between 30&deg; and
+            90&deg;, on a 15 mm mandrel.</p>
 <pre>Spring index  20 / 2,5                   8,00
 Body length                             23,4 mm
 Equivalent coils incl. legs             8,42
@@ -102,34 +111,35 @@ Wire length                              614 mm      mass 23,7 g
 
 Spring rate                           13,024 Nmm/&deg;
 
-Position 1   30&deg;    M&#8321;   390,7 Nmm  (0,391 Nm)
-Position 2   90&deg;    M&#8322;  1172,2 Nmm  (1,172 Nm)
+Position 1   30&deg;    M_1  390,7 Nmm  (0,391 Nm)
+Position 2   90&deg;    M_2 1172,2 Nmm  (1,172 Nm)
 
-Correction factor q (EN 13906-3)        1,113
-
-Bending stress at 30 deg                 284 MPa   -> SF 4,20
-Bending stress at 90 deg                 851 MPa   -> SF 1,40
-Allowable  0,70 x R_m                   1190 MPa
-Permissible angle                      125,9 deg   -> 71 % used
+Tensile strength at d = 2,5 mm          1890 MPa
+Allowable  0,70 x R_m                   1323 MPa
+Bending stress at 30 deg                 255 MPa   -> SF 5,19
+Bending stress at 90 deg                 764 MPa   -> SF 1,73
+Permissible angle                      155,8 deg   -> 58 % used
 
 Inner diameter, free                   17,50 mm
 Inner diameter at 90 deg               16,89 mm
-Inner diameter at the permissible angle 16,66 mm
-Smallest bore over every position      16,66 mm
-Recommended mandrel  0,85 x D_i,min    14,16 mm
-Mandrel 15 mm -> clearance              1,66 mm   OK</pre>
+Inner diameter at the permissible angle 16,47 mm   smallest bore
+Recommended mandrel  0,85 x D_i,min    14,00 mm
+Mandrel 15 mm -> clearance              1,47 mm   OK</pre>
             <p>Follow the bore. It starts at 17,50 mm and closes to 16,89 mm at the working angle,
-            16,66 mm at the permissible one. <strong>A 17 mm pin would fit the spring at rest and
+            16,47 mm at the permissible one. <strong>A 17 mm pin would fit the spring at rest and
             be gripped by it under load</strong>, adding friction, wear and an unpredictable
             contribution to the torque. Size the pin against the <em>smallest</em> diameter, not
-            the free one &mdash; and enter it, or the clearance cannot be checked at all. The row
-            used to show the bore and call it "adequate clearance" with no pin to compare it
-            against.</p>
-            <p>The safety factor is 1,40 at the working angle and 4,20 at rest &mdash; the same
-            spring, a factor of three apart, because stress rises linearly with angle. The
-            permissible angle is 125,9&deg;, so 90&deg; uses 71 % of it: there is about 36&deg; of
-            over-travel in hand. That is worth knowing before someone specifies a 120&deg;
-            mechanism for it.</p>
+            the free one &mdash; and enter it, or the clearance cannot be checked at all.</p>
+            <p>The safety factor is 1,73 at 90&deg; and 5,19 at 30&deg; &mdash; the same spring, a
+            factor of three apart, because stress rises linearly with angle. The permissible angle
+            is 155,8&deg;, so 90&deg; uses 58 % of it.</p>
+            <p><strong>If this movement repeats all day</strong>, that margin is not the one to
+            read. SH wire has no fatigue values in EN 13906-3, so the page gives none. With DH
+            wire:</p>
+<pre>Correction factor  q                    1,113
+Stress at 30 and 90 deg, with q         284 and 851 MPa
+Stress range                             567 MPa
+Range allowed for 10^7 cycles            631 MPa   -> SF 1,11  low</pre>
         </div>
     </details>
 
@@ -139,6 +149,10 @@ Mandrel 15 mm -> clearance              1,66 mm   OK</pre>
             <p><strong>Check the safety factor at the largest angle</strong>, which is the one
             that governs. 1,5 is a reasonable target for a static spring; less than that leaves
             no allowance for over-travel, and over-travel is what mechanisms do.</p>
+            <p><strong>Fatigue.</strong> EN 13906-3 has one diagram: DH wire, not shot peened, up
+            to 4 mm, loaded in the closing direction, for 10&#8311; cycles. The page uses straight
+            lines fitted to it. For any other wire, a thicker one, or a load that opens the coil it
+            gives no fatigue safety, and the life has to be shown by test.</p>
             <p><strong>Check the inner diameter against your pin or shaft</strong> at maximum
             deflection, with clearance. This is the check that is unique to torsion springs and
             the one most often skipped. Enter the mandrel diameter and the results do it for you,
@@ -167,18 +181,18 @@ Mandrel 15 mm -> clearance              1,66 mm   OK</pre>
             <p class="mc-q">Why is the allowable stress higher than for a compression spring?</p>
             <p>Because a torsion spring is loaded in bending and a compression spring in shear.
             Steel tolerates a higher fraction of its tensile strength in bending &mdash; 0,70
-            R<sub>m</sub> against 0,45.</p>
+            R<sub>m</sub> against 0,56.</p>
 
             <p class="mc-q">Which way should the spring be wound?</p>
             <p>So that the load winds it tighter. Loading a torsion spring in the opening
-            direction reduces its capacity and makes it unstable on its pin.</p>
+            direction reduces its capacity and its life.</p>
 
             <p class="mc-q">Does the coil diameter really change that much?</p>
             <p>Yes. It scales as n/(n + &#945;/360), so few coils and a large angle give the
             biggest change. Always check the pin fit at maximum deflection.</p>
 
             <p class="mc-q">Which standard is this?</p>
-            <p>EN 13906-3 for the design method, with wire grades from EN 10270.</p>
+            <p>The method is based on EN 13906-3, with wire grades from EN 10270.</p>
         </div>
     </details>
 

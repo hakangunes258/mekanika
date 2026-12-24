@@ -35,7 +35,11 @@ public class TorsionSpringEngine
     // Input Parameters - Material
     public double ElasticModulus { get; set; } = 206000;  // E (MPa)
     public double TensileStrength { get; set; } = 1700;   // Rm (MPa)
-    public double AllowableBendingStress { get; set; }    // σzul (MPa)
+    /// <summary>
+    /// σzul = 0,70·Rm (MPa), EN 13906-3, for either load direction. Always derived from the
+    /// current Rm, so a changed Rm cannot keep the first calculation's limit.
+    /// </summary>
+    public double AllowableBendingStress { get; private set; }
     public string MaterialGrade { get; set; } = "SH";
 
     // Input Parameters - Operating Conditions
@@ -80,8 +84,14 @@ public class TorsionSpringEngine
     public bool MandrelChecked { get; set; }
     /// <summary>0,85 of the smallest bore, the usual manufacturing recommendation (mm).</summary>
     public double RecommendedMandrelDiameter { get; set; }
-    /// <summary>True when the permissible stress was lowered for an opening load.</summary>
-    public bool AllowableStressReducedForOpening { get; set; }
+    /// <summary>
+    /// The factor on the static stress: 1 for a closing load, q for an opening one.
+    /// EN 13906-3 leaves the curvature of the wire out of a static closing load only.
+    /// </summary>
+    public double StaticStressFactor { get; private set; } = 1;
+    /// <summary>True when at least one working angle was given. Without one there is no
+    /// load to judge, so the safety factors stay 0 and the page does not show them.</summary>
+    public bool HasWorkingPosition => Angle1Input > 0 || Angle2Input > 0;
 
     // Position 1 values
     public double Angle1 { get; set; }                // α1 (degrees)
@@ -110,12 +120,18 @@ public class TorsionSpringEngine
 
     // ============ CALCULATED VALUES - FATIGUE ============
 
-    public double FatigueMeanStress { get; set; }
-    public double FatigueStressAmplitude { get; set; }
-    public double FatigueStressRatio { get; set; }
-    public double FatigueEnduranceLimit { get; set; }
-    public double FatigueSafetyFactor { get; set; }
-    public double FatigueEstimatedCycles { get; set; }
+    // Corrected with q. The static stresses above are not, unless the load opens the coil.
+    public double CorrectedStress1 { get; private set; }  // σq1 (MPa)
+    public double CorrectedStress2 { get; private set; }  // σq2 (MPa)
+    public double StressRange { get; private set; }       // σqh (MPa)
+    /// <summary>The diagram line that applies, or null when the standard has none.</summary>
+    public SpringFatigueLine? FatigueLine { get; private set; }
+    public double FatigueUpperLimit { get; private set; } // σqO allowed at 10^7 (MPa)
+    public double FatigueRangeLimit { get; private set; } // σqH (MPa)
+    /// <summary>Permissible range over actual range; null when it cannot be given.</summary>
+    public double? SafetyFactorFatigue { get; private set; }
+    /// <summary>Why there is no fatigue figure, or what was assumed for the one given.</summary>
+    public string FatigueNote { get; private set; } = "";
 
     // ============ STANDARD DATA ============
 
@@ -163,11 +179,7 @@ public class TorsionSpringEngine
         CalculateStresses();
         CalculateSafety();
 
-        // Perform fatigue analysis if there is a stress cycle
-        if (Angle1Input > 0 && Angle2Input > 0 && Math.Abs(Angle1Input - Angle2Input) > 0.1)
-        {
-            CalculateFatigue();
-        }
+        CalculateFatigue();
     }
 
     // ============ CALCULATION STEPS ============
@@ -208,7 +220,7 @@ public class TorsionSpringEngine
         //   q = (w + 0,07) / (w - 0,75)
         // The Wahl bending form (4w^2 - w - 1)/(4w(w - 1)) was used instead. It
         // is about 1 % LOWER - 1,103 against 1,113 at w = 8 - so it was on the
-        // unsafe side, and the page is titled "according to EN 13906-3".
+        // unsafe side.
         double w = SpringIndex;
         if (w > 1.0)
         {
@@ -228,9 +240,12 @@ public class TorsionSpringEngine
         // R = (E × d⁴) / (3667 × Dm × ne) [Nmm/degree]
         // or R = (E × d⁴) / (64 × Dm × ne) [Nmm/rad]
         //
-        // ne, not n: the legs bend too, so EN 13906-3 adds their contribution as an
-        // EQUIVALENT number of coils,
+        // ne, not n: the legs bend too, and their share is added as an EQUIVALENT number
+        // of coils,
         //     ne = n + (L1 + L2) / (3 · pi · Dm)
+        // This is the common textbook form, not a formula of EN 13906-3, which works out
+        // the bending of tangential and bent legs one by one. For legs that are free to
+        // turn the two come out close; for clamped legs this one reads a few per cent soft.
         // The engine already used the legs for the moment arm and the wire length but
         // not here, which made the spring read ~6% stiffer than it is. That is
         // conservative for stress at a given angle, but UNsafe for the reverse
@@ -244,33 +259,27 @@ public class TorsionSpringEngine
         SpringRatePerRadian = (ElasticModulus * Math.Pow(WireDiameter, 4)) /
                               (64 * MeanCoilDiameter * EquivalentCoils);
 
-        // Allowable bending stress, 0,70 Rm for a statically loaded spring
-        // closing onto its coil.
-        //
-        // Coiling leaves residual stresses that OPPOSE a closing load, which is
-        // why a torsion spring is normally used that way and why the permissible
-        // stress is as high as it is. Load it in the opening direction and those
-        // residuals add to the applied stress instead, so EN 13906-3 does not
-        // allow the same figure. 0,55 Rm is a conservative practice value for
-        // that case - the standard's own reduction needs its text, so it is
-        // stated on the page as our own assumption rather than as the standard's.
-        if (AllowableBendingStress <= 0)
-        {
-            AllowableBendingStress = (LoadDirection == "Opening" ? 0.55 : 0.70) * TensileStrength;
-        }
-        AllowableStressReducedForOpening = LoadDirection == "Opening";
+        // EN 13906-3: 0,70·Rm for a static load, whichever way it turns the coil. What an
+        // opening load changes is the STRESS: the curvature factor q has to be used, which
+        // a static closing load does not need. (A 0,55·Rm limit was used here for opening;
+        // it was a practice value of ours, not the standard's.)
+        AllowableBendingStress = 0.70 * TensileStrength;
+        StaticStressFactor = LoadDirection == "Opening" ? StressCorrectionFactor : 1.0;
 
         // Maximum values based on allowable stress
-        // σ = (32 × M × q) / (π × d³)
-        // M = σ × π × d³ / (32 × q)
+        // σ = 32 × M / (π × d³), times q for an opening load
         double sectionModulus = Math.PI * Math.Pow(WireDiameter, 3) / 32;
-        MaxTorque = AllowableBendingStress * sectionModulus / StressCorrectionFactor;
+        MaxTorque = AllowableBendingStress * sectionModulus / StaticStressFactor;
         MaxDeflection = MaxTorque / SpringRate;
         MaxBendingStress = AllowableBendingStress;
     }
 
     private void CalculateWorkingConditions()
     {
+        // Start from nothing: the page reuses one engine, so a cleared input would
+        // otherwise keep the last run's torque.
+        Angle1 = Angle2 = Torque1 = Torque2 = 0;
+
         // Calculate from angle input (primary method)
         if (Angle1Input > 0 || Angle2Input > 0)
         {
@@ -342,100 +351,47 @@ public class TorsionSpringEngine
 
     private void CalculateStresses()
     {
-        // Bending stress formula:
-        // σ = (32 × M × q) / (π × d³)
-        double stressConstant = (32 * StressCorrectionFactor) / (Math.PI * Math.Pow(WireDiameter, 3));
+        // σ = 32 × M / (π × d³). Always assigned, for the same reason as the torques.
+        double perTorque = 32 / (Math.PI * Math.Pow(WireDiameter, 3));
 
-        if (Torque1 > 0)
-        {
-            BendingStress1 = stressConstant * Torque1;
-        }
+        BendingStress1 = StaticStressFactor * perTorque * Torque1;
+        BendingStress2 = StaticStressFactor * perTorque * Torque2;
 
-        if (Torque2 > 0)
-        {
-            BendingStress2 = stressConstant * Torque2;
-        }
+        CorrectedStress1 = StressCorrectionFactor * perTorque * Torque1;
+        CorrectedStress2 = StressCorrectionFactor * perTorque * Torque2;
+        StressRange = Math.Abs(CorrectedStress2 - CorrectedStress1);
     }
 
     private void CalculateSafety()
     {
-        // Safety factor at position 1
-        if (BendingStress1 > 0)
-        {
-            SafetyFactorPosition1 = AllowableBendingStress / BendingStress1;
-        }
-        else
-        {
-            SafetyFactorPosition1 = 999;
-        }
+        // 0 where there is no load: a position that was not entered has no safety to show.
+        SafetyFactorPosition1 = BendingStress1 > 0 ? AllowableBendingStress / BendingStress1 : 0;
+        SafetyFactorPosition2 = BendingStress2 > 0 ? AllowableBendingStress / BendingStress2 : 0;
 
-        // Safety factor at position 2
-        if (BendingStress2 > 0)
-        {
-            SafetyFactorPosition2 = AllowableBendingStress / BendingStress2;
-        }
-        else
-        {
-            SafetyFactorPosition2 = 999;
-        }
-
-        // Static safety factor (based on higher stress position)
-        double maxOperatingStress = Math.Max(BendingStress1, BendingStress2);
-        if (maxOperatingStress > 0)
-        {
-            SafetyFactorStatic = AllowableBendingStress / maxOperatingStress;
-        }
-        else
-        {
-            SafetyFactorStatic = 999;
-        }
+        double highest = Math.Max(BendingStress1, BendingStress2);
+        SafetyFactorStatic = highest > 0 ? AllowableBendingStress / highest : 0;
     }
 
     private void CalculateFatigue()
     {
-        // Mean stress and amplitude
-        FatigueMeanStress = (BendingStress1 + BendingStress2) / 2;
-        FatigueStressAmplitude = Math.Abs(BendingStress2 - BendingStress1) / 2;
+        FatigueLine = null;
+        FatigueUpperLimit = 0;
+        FatigueRangeLimit = 0;
+        SafetyFactorFatigue = null;
+        FatigueNote = "";
 
-        if (BendingStress2 > 0)
-        {
-            FatigueStressRatio = BendingStress1 / BendingStress2;
-        }
+        // Both positions are needed: a range cannot be judged from one of them.
+        if (Torque1 <= 0 || Torque2 <= 0) return;
 
-        // Endurance limit estimation for bending (approximately 0.35 × Rm)
-        FatigueEnduranceLimit = 0.35 * TensileStrength;
+        FatigueLine = SpringWire.TorsionLine(MaterialGrade, WireDiameter, LoadDirection != "Opening", out string note);
+        FatigueNote = note;
+        if (FatigueLine == null) return;
 
-        // Ultimate bending strength estimation
-        double ultimateBending = 0.85 * TensileStrength;
-
-        if (FatigueStressAmplitude > 0)
-        {
-            // Goodman relation for fatigue safety factor
-            double goodmanValue = (FatigueStressAmplitude / FatigueEnduranceLimit) +
-                                  (FatigueMeanStress / ultimateBending);
-            FatigueSafetyFactor = 1.0 / goodmanValue;
-        }
-        else
-        {
-            FatigueSafetyFactor = 999;
-        }
-
-        // Estimate cycles to failure
-        if (FatigueStressAmplitude < FatigueEnduranceLimit * 0.3)
-        {
-            FatigueEstimatedCycles = double.PositiveInfinity;
-        }
-        else if (FatigueStressAmplitude < FatigueEnduranceLimit)
-        {
-            double ratio = FatigueStressAmplitude / FatigueEnduranceLimit;
-            FatigueEstimatedCycles = Math.Pow(10, 7 - 3 * (ratio - 0.3) / 0.7);
-        }
-        else
-        {
-            double ratio = FatigueStressAmplitude / FatigueEnduranceLimit;
-            FatigueEstimatedCycles = Math.Pow(10, 6 - 4 * (ratio - 1));
-            if (FatigueEstimatedCycles < 1000) FatigueEstimatedCycles = 1000;
-        }
+        double lower = Math.Min(CorrectedStress1, CorrectedStress2);
+        double upper = Math.Max(CorrectedStress1, CorrectedStress2);
+        FatigueUpperLimit = FatigueLine.UpperStress(lower);
+        FatigueRangeLimit = Math.Max(FatigueUpperLimit - lower, 0);
+        SafetyFactorFatigue = FatigueLine.SafetyFactor(lower, upper);
     }
 
     // Natural frequency intentionally NOT calculated.
@@ -471,13 +427,13 @@ public class TorsionSpringEngine
         if (Leg1Length <= 0 || Leg2Length <= 0)
             errors.Add("Leg lengths must be positive");
 
-        if (Angle2 > MaxDeflection)
-            errors.Add($"Working angle {Angle2:F1}° exceeds maximum {MaxDeflection:F1}°");
+        if (Math.Max(Angle1, Angle2) > MaxDeflection)
+            errors.Add($"Working angle {Math.Max(Angle1, Angle2):F1}° exceeds maximum {MaxDeflection:F1}°");
 
         if (InnerDiameterAtAngle2 < WireDiameter * 2)
             errors.Add($"Inner diameter at position 2 ({InnerDiameterAtAngle2:F1}mm) too small - may bind on mandrel");
 
-        if (SafetyFactorStatic < 1.0)
+        if (HasWorkingPosition && SafetyFactorStatic < 1.0)
             errors.Add($"Safety factor {SafetyFactorStatic:F2} is below 1.0 - UNSAFE DESIGN");
 
         return errors;

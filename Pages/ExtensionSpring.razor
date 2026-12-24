@@ -10,7 +10,7 @@
         <ModuleIcon Type="extension" Size="large" Style="transparent" CustomStyle="margin-right: 12px;" />
         Helical Extension Spring Calculator
     </h1>
-    <p>Extension spring design according to EN 13906-2</p>
+    <p>Extension spring design based on EN 13906-2</p>
 </div>
 
 <SharedCalculationLoader Module="extension-spring" OnRestore="ApplyShareState" />
@@ -29,7 +29,7 @@
             <div class="form-group">
                 <label for="wire-diameter-d">Wire Diameter (d)</label>
                 <div class="input-group">
-                    <select id="wire-diameter-d" @bind="engine.WireDiameter" style="flex: 1; padding: 10px; border: 1px solid #ced4da; border-radius: 8px 0 0 8px;">
+                    <select id="wire-diameter-d" @bind="engine.WireDiameter" @bind:after="ApplyAutomaticStrength" style="flex: 1; padding: 10px; border: 1px solid #ced4da; border-radius: 8px 0 0 8px;">
                         <option value="0">-- Select --</option>
                         @foreach (var d in ExtensionSpringEngine.StandardWireDiameters)
                         {
@@ -175,9 +175,11 @@
             <div class="form-group">
                 <label for="tensile-strength-rm">Tensile Strength (Rm)</label>
                 <div class="input-group">
-                    <input id="tensile-strength-rm" type="number" step="10" @bind="engine.TensileStrength" />
+                    <input id="tensile-strength-rm" type="number" step="10" @bind="engine.TensileStrength" @bind:after="() => tensileStrengthIsAutomatic = false" />
                     <span class="unit">MPa</span>
                 </div>
+                <TensileStrengthHint Grade="@selectedMaterial" WireDiameter="@engine.WireDiameter"
+                                     IsAutomatic="@tensileStrengthIsAutomatic" OnReset="UseAutomaticStrength" />
             </div>
         </div>
 
@@ -195,10 +197,19 @@
             <div class="form-group">
                 <label for="initial-tension-f">Initial Tension (F₀)</label>
                 <div class="input-group">
-                    <input id="initial-tension-f" type="number" step="0.1" @bind="engine.InitialTension" placeholder="0 = auto" />
+                    <input id="initial-tension-f" type="number" step="0.1" @bind="engine.InitialTensionInput" placeholder="0 = auto" />
                     <span class="unit">N</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">Built-in preload when coils touch (0 = auto per EN 13906-2)</small>
+                <small style="color: #6c757d; font-size: 12px;">Built-in preload while the coils touch. 0 = the most that EN 13906-2 gives for the winding method below.</small>
+            </div>
+
+            <div class="form-group">
+                <label for="coiling-method">Winding Method</label>
+                <select id="coiling-method" @bind="engine.CoilingMethod">
+                    <option value="@ExtensionSpringEngine.CoilingAutomatic">Automatic coiler</option>
+                    <option value="@ExtensionSpringEngine.CoilingBench">Winding bench</option>
+                </select>
+                <small style="color: #6c757d; font-size: 12px;">Decides how much initial tension can be wound in: about twice as much on a bench.</small>
             </div>
             
             <div class="form-group">
@@ -373,16 +384,17 @@ else
                 <tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr>
             </thead>
             <tbody>
-                <tr class="highlight"><td>Initial Tension</td><td>F<sub>0</sub></td><td>@(engine.InitialTension.ToString("F1"))</td><td>N</td></tr>
+                <tr class="@(engine.InitialTensionTooHigh ? "warning" : "highlight")"><td>Initial Tension (@(engine.InitialTensionInput > 0 ? "entered" : "worked out"))</td><td>F<sub>0</sub></td><td>@(engine.InitialTension.ToString("F1"))</td><td>N</td></tr>
                 <tr><td>Initial Stress</td><td>τ<sub>0</sub></td><td>@(engine.InitialStress.ToString("F0"))</td><td>MPa</td></tr>
-                <tr><td>F₀ Min (recommended)</td><td>F<sub>0,min</sub></td><td>@(engine.InitialTensionMin.ToString("F1"))</td><td>N</td></tr>
-                <tr><td>F₀ Max (recommended)</td><td>F<sub>0,max</sub></td><td>@(engine.InitialTensionMax.ToString("F1"))</td><td>N</td></tr>
+                <tr><td>Achievable Initial Tension (@CoilingMethodName)</td><td>F<sub>0,max</sub></td><td>@(engine.InitialTensionMax.ToString("F1"))</td><td>N</td></tr>
             </tbody>
         </table>
 
         <div class="info-box" style="margin-top: 16px; padding: 12px; background: #e8f4fc; border-radius: 8px; font-size: 13px;">
             <strong>Note:</strong> Initial tension is the built-in preload when coils are touching.
-            The spring won't deflect until applied force exceeds F₀. Per EN 13906-2, τ₀ typically ranges from 0.05×Rm to 0.20×Rm.
+            The spring won't deflect until the applied force exceeds F₀. The achievable value comes from
+            EN 13906-2: τ₀ = (0.135 − 0.00625·w)·Rm on a winding bench and (0.075 − 0.00375·w)·Rm on an automatic
+            coiler. The standard gives it for patented drawn wire and oil tempered FD wire@(InitialTensionRuleApplies ? "" : "; for the grade chosen here it is only an estimate").
         </div>
     </div>
 
@@ -398,7 +410,6 @@ else
             </thead>
             <tbody>
                 <tr class="highlight"><td>Spring Rate</td><td>R</td><td>@(engine.SpringRateCalculated.ToString("F3"))</td><td>N/mm</td></tr>
-                <tr><td>Wahl Factor</td><td>k</td><td>@(engine.WahlFactor.ToString("F3"))</td><td>-</td></tr>
                 <tr class="highlight"><td>Max Force &mdash; limited by the @engine.MaxForceLimitedBy</td><td>F<sub>n</sub></td><td>@(engine.MaxForce.ToString("F1"))</td><td>N</td></tr>
                 <tr><td>&nbsp;&nbsp;body alone would allow</td><td>-</td><td>@(engine.MaxForceBody.ToString("F1"))</td><td>N</td></tr>
                 @if (!double.IsPositiveInfinity(engine.MaxForceHook))
@@ -469,15 +480,25 @@ else
                 }
                 @if (engine.Deflection1Input > 0 && engine.Deflection2Input > 0)
                 {
-                    <tr class="highlight"><td>Stress Range</td><td>Δτ</td><td>@(engine.StressRange.ToString("F1"))</td><td>MPa</td></tr>
+                    <tr><td>Stress Range</td><td>Δτ</td><td>@(engine.StressRange.ToString("F1"))</td><td>MPa</td></tr>
                 }
-                <tr class="highlight"><td>Corrected Stress (with Wahl factor)</td><td>τ<sub>k</sub></td><td>@(engine.Deflection2Input > 0 ? engine.ShearStress2Corrected.ToString("F0") : (engine.WahlFactor * engine.ShearStressMax).ToString("F0"))</td><td>MPa</td></tr>
-                <tr><td>Allowable Stress</td><td>τ<sub>zul</sub></td><td>@(engine.AllowableShearStress.ToString("F0"))</td><td>MPa</td></tr>
+                @if (!engine.HasWorkingPosition)
+                {
+                    <tr class="highlight"><td>Stress at the Max Force F<sub>n</sub></td><td>τ<sub>n</sub></td><td>@(engine.ShearStressMax.ToString("F1"))</td><td>MPa</td></tr>
+                }
+                <tr><td>Tensile Strength Used@(tensileStrengthIsAutomatic ? "" : " (entered)")</td><td>R<sub>m</sub></td><td>@engine.TensileStrength.ToString("F0")</td><td>MPa</td></tr>
+                <tr><td>Allowable Stress (0.45×R<sub>m</sub>)</td><td>τ<sub>zul</sub></td><td>@(engine.AllowableShearStress.ToString("F0"))</td><td>MPa</td></tr>
             </tbody>
         </table>
 
         <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
-            Tensile strength is one value per wire grade here; EN 10270 lets R<sub>m</sub> fall as the wire gets thicker, so a thick wire is credited with more strength than the standard allows and a thin one with less.
+            EN 13906-2 compares the stress of a statically loaded spring <em>without</em> the correction for
+            the curvature of the wire with 0,45&middot;R<sub>m</sub>.
+            @if (!SpringWire.HasSizeDependentStrength(selectedMaterial) && tensileStrengthIsAutomatic)
+            {
+                <text>R<sub>m</sub> is one typical value for this grade, but thick wire is weaker than thin
+                wire. Enter the minimum from your wire data sheet.</text>
+            }
         </p>
 
         <h4 style="margin: 24px 0 12px; color: #495057;">Hook Stresses</h4>
@@ -499,15 +520,19 @@ else
                     <tr><td>Bending Moment Arm (loop radius)</td><td>a</td><td>@(engine.HookBendingMomentArm.ToString("F1"))</td><td>mm</td></tr>
                     <tr><td>Bending Concentration (from the loop radius)</td><td>K<sub>1</sub></td><td>@(engine.HookBendingFactor.ToString("F3"))</td><td>-</td></tr>
                     <tr><td>Torsional Concentration (from the bend radius)</td><td>K<sub>2</sub></td><td>@(engine.HookShearFactor.ToString("F3"))</td><td>-</td></tr>
-                    <tr class="@(engine.HookBendingStress > 0.7 * engine.TensileStrength ? "danger" : "highlight")"><td>Hook Bending Stress</td><td>σ<sub>B</sub></td><td>@(engine.HookBendingStress.ToString("F0"))</td><td>MPa</td></tr>
-                    @* τH used to be printed here and compared against nothing. EN 13906-2
-                       checks the hook in bending AND in torsion/shear; both now feed the
-                       hook safety factor. *@
-                    <tr class="@(engine.HookShearStress > engine.AllowableShearStress ? "danger" : "")"><td>Hook Shear Stress</td><td>τ<sub>H</sub></td><td>@(engine.HookShearStress.ToString("F0"))</td><td>MPa</td></tr>
+                    <tr class="@(engine.HookBendingStress > 0.70001 * engine.TensileStrength ? "danger" : "highlight")"><td>Hook Bending Stress</td><td>σ<sub>B</sub></td><td>@(engine.HookBendingStress.ToString("F0"))</td><td>MPa</td></tr>
+                    <tr class="@(engine.HookShearStress > 1.00001 * engine.AllowableShearStress ? "danger" : "")"><td>Hook Shear Stress</td><td>τ<sub>H</sub></td><td>@(engine.HookShearStress.ToString("F0"))</td><td>MPa</td></tr>
                     <tr><td>Allowable Bending</td><td>0.7×R<sub>m</sub></td><td>@((0.7 * engine.TensileStrength).ToString("F0"))</td><td>MPa</td></tr>
                     <tr><td>Allowable Shear</td><td>τ<sub>zul</sub></td><td>@(engine.AllowableShearStress.ToString("F0"))</td><td>MPa</td></tr>
                 </tbody>
             </table>
+            <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+                <strong>The hook check goes further than EN 13906-2.</strong> The standard has set its limit for the
+                body low enough to cover bent loops and asks for no separate hook stress. This check is common
+                practice and the stricter of the two, so it decides the maximum force. It keeps a spring that
+                passes here inside the standard, but a "FAIL" at the hook alone is not a fail to EN 13906-2.
+                @(engine.HasWorkingPosition ? "" : "No working position was entered, so the values are for the largest force Fn.")
+            </p>
         }
 
         @*
@@ -517,7 +542,7 @@ else
             with a SHORTER arm than the current one are worth naming; when none is left,
             the remedy is a threaded insert or geometry.
         *@
-        @if (engine.SafetyFactorHook < engine.SafetyFactorBody && engine.HookType != "Threaded")
+        @if (engine.HasWorkingPosition && engine.SafetyFactorHook < engine.SafetyFactorBody && engine.HookType != "Threaded")
         {
             double currentArm = ExtensionSpringEngine.HookTypes.GetValueOrDefault(engine.HookType)?.MomentArmFactor ?? 1.0;
             var lowerStressLoops = ExtensionSpringEngine.HookTypes
@@ -550,75 +575,62 @@ else
             <ModuleIcon Type="safety" Size="medium" Style="solid" />
             <h2>Safety Factors</h2>
         </div>
-        <table class="results-table">
-            <thead>
-                <tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr>
-            </thead>
-            <tbody>
-                <tr class="@(GetSafetyRowClass(engine.SafetyFactorBody))"><td>Body Safety Factor</td><td>SF<sub>body</sub></td><td>@(engine.SafetyFactorBody.ToString("F2"))</td><td>@(GetSafetyStatus(engine.SafetyFactorBody))</td></tr>
-                @if (engine.HookType != "Threaded")
-                {
-                    @* Broken out so it is visible WHICH hook check governs - the two can
-                       differ substantially, and the shear one was previously invisible. *@
-                    <tr class="@(GetSafetyRowClass(engine.SafetyFactorHookBending))"><td>Hook — Bending (σ<sub>B</sub> vs 0.7×R<sub>m</sub>)</td><td>SF<sub>hook,b</sub></td><td>@(engine.SafetyFactorHookBending.ToString("F2"))</td><td>@(GetSafetyStatus(engine.SafetyFactorHookBending))</td></tr>
-                    <tr class="@(GetSafetyRowClass(engine.SafetyFactorHookShear))"><td>Hook — Shear (τ<sub>H</sub> vs τ<sub>zul</sub>)</td><td>SF<sub>hook,τ</sub></td><td>@(engine.SafetyFactorHookShear.ToString("F2"))</td><td>@(GetSafetyStatus(engine.SafetyFactorHookShear))</td></tr>
-                    <tr class="@(GetSafetyRowClass(engine.SafetyFactorHook))"><td>Hook Safety Factor (governing: @engine.HookCriticalMode)</td><td>SF<sub>hook</sub></td><td>@(engine.SafetyFactorHook.ToString("F2"))</td><td>@(GetSafetyStatus(engine.SafetyFactorHook))</td></tr>
-                }
-            </tbody>
-        </table>
+        @if (!engine.HasWorkingPosition)
+        {
+            <div class="alert alert-info">No working position was entered, so there is no load to judge. Enter s₁ or s₂ for the safety factors.</div>
+        }
+        else
+        {
+            <table class="results-table">
+                <thead>
+                    <tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                    <tr class="@(GetSafetyRowClass(engine.SafetyFactorBody))"><td>Body Safety Factor (EN 13906-2)</td><td>SF<sub>body</sub></td><td>@(engine.SafetyFactorBody.ToString("F2"))</td><td>@(GetSafetyStatus(engine.SafetyFactorBody))</td></tr>
+                    @if (engine.HookType != "Threaded")
+                    {
+                        @* Broken out so it is visible WHICH hook check governs - the two can
+                           differ substantially, and the shear one was previously invisible. *@
+                        <tr class="@(GetSafetyRowClass(engine.SafetyFactorHookBending))"><td>Hook — Bending (σ<sub>B</sub> vs 0.7×R<sub>m</sub>)</td><td>SF<sub>hook,b</sub></td><td>@(engine.SafetyFactorHookBending.ToString("F2"))</td><td>@(GetSafetyStatus(engine.SafetyFactorHookBending))</td></tr>
+                        <tr class="@(GetSafetyRowClass(engine.SafetyFactorHookShear))"><td>Hook — Shear (τ<sub>H</sub> vs τ<sub>zul</sub>)</td><td>SF<sub>hook,τ</sub></td><td>@(engine.SafetyFactorHookShear.ToString("F2"))</td><td>@(GetSafetyStatus(engine.SafetyFactorHookShear))</td></tr>
+                        <tr class="@(GetSafetyRowClass(engine.SafetyFactorHook))"><td>Hook Safety Factor (governing: @engine.HookCriticalMode)</td><td>SF<sub>hook</sub></td><td>@(engine.SafetyFactorHook.ToString("F2"))</td><td>@(GetSafetyStatus(engine.SafetyFactorHook))</td></tr>
+                    }
+                </tbody>
+            </table>
+            <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+                Body: EN 13906-2. Hook: extra check, see above. Both at the larger working force,
+                @engine.WorkingForce.ToString("F1") N. Below 1,00 is a FAIL, below 1,50 is marginal.
+            </p>
+        }
     </div>
 
-    <!-- Fatigue Analysis -->
-    @if (engine.Deflection1Input > 0 && engine.Deflection2Input > 0 && engine.Deflection1Input != engine.Deflection2Input)
+    <!-- Dynamic loading -->
+    @if (engine.HasWorkingPosition && engine.Force1 != engine.Force2)
     {
         <div class="card">
             <div class="card-header">
                 <ModuleIcon Type="loading" Size="medium" Style="solid" />
-                <h2>Fatigue Analysis</h2>
+                <h2>If the Load Changes Often</h2>
             </div>
             <table class="results-table">
                 <thead>
                     <tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr>
                 </thead>
                 <tbody>
-                    <tr><td>Mean Stress</td><td>τ<sub>m</sub></td><td>@engine.FatigueMeanStress.ToString("F0")</td><td>MPa</td></tr>
-                    <tr><td>Stress Amplitude</td><td>τ<sub>a</sub></td><td>@engine.FatigueStressAmplitude.ToString("F0")</td><td>MPa</td></tr>
-                    <tr><td>Stress Ratio</td><td>R</td><td>@engine.FatigueStressRatio.ToString("F2")</td><td>-</td></tr>
-                    <tr><td>Endurance Limit</td><td>τ<sub>e</sub></td><td>@engine.FatigueEnduranceLimit.ToString("F0")</td><td>MPa</td></tr>
-                    <tr><td>Fatigue Safety &mdash; body (corrected stress)</td><td>SF<sub>body</sub></td><td>@engine.FatigueSafetyFactor.ToString("F2")</td><td>-</td></tr>
-                    @if (engine.FatigueHookSafetyFactor < 900)
-                    {
-                        <tr><td>Fatigue Safety &mdash; hook</td><td>SF<sub>hook</sub></td><td>@engine.FatigueHookSafetyFactor.ToString("F2")</td><td>-</td></tr>
-                    }
-                    <tr class="highlight @(engine.FatigueGoverningSafetyFactor < 1.5 ? "warning" : "")"><td><strong>Governing &mdash; the @engine.FatigueGoverningSite</strong></td><td>SF<sub>fatigue</sub></td><td>@engine.FatigueGoverningSafetyFactor.ToString("F2")</td><td>-</td></tr>
-                    @* "Expected Cycles (body) - infinite" sat under a governing hook safety
-                       of 2,27 and read as the spring's life. The note under the table says
-                       otherwise, but the row has to say it too. *@
-                    <tr><td>Expected Cycles (body)@(engine.FatigueGoverningSite == "body" ? "" : " — no estimate for the hook")</td><td>N</td><td>@GetFatigueLifeText()</td><td>cycles</td></tr>
+                    <tr><td>Stress Correction Factor (Bergstr&auml;sser)</td><td>k</td><td>@engine.CorrectionFactor.ToString("F3")</td><td>-</td></tr>
+                    <tr><td>Corrected Stress, Smallest</td><td>τ<sub>k1</sub></td><td>@Math.Min(engine.ShearStress1Corrected, engine.ShearStress2Corrected).ToString("F0")</td><td>MPa</td></tr>
+                    <tr><td>Corrected Stress, Largest</td><td>τ<sub>k2</sub></td><td>@Math.Max(engine.ShearStress1Corrected, engine.ShearStress2Corrected).ToString("F0")</td><td>MPa</td></tr>
+                    <tr class="highlight"><td>Stress Range in the Body</td><td>τ<sub>kh</sub></td><td>@engine.CorrectedStressRange.ToString("F0")</td><td>MPa</td></tr>
                 </tbody>
             </table>
-
-            <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
-                Both sites are checked. The body runs on the <strong>corrected</strong> stress, as
-                EN 13906-2 requires for a dynamically loaded spring &mdash; using the uncorrected stress
-                was 18 % optimistic and inconsistent with the static check beside it. The hook is included
-                because <strong>that is where extension springs break</strong>, and it is judged on its
-                bending stress against a bending endurance limit. The cycle estimate is a simplified S&ndash;N
-                curve for the body only; do not read an "infinite" life there as covering the hook.
-            </p>
-
-            @if (engine.FatigueGoverningSafetyFactor < 1.5)
-            {
-                <div class="alert alert-warning" style="margin-top: 16px;">
-                    <ModuleIcon Type="warning" Size="small" Style="default" />
-                    <div>
-                        <strong>Low Fatigue Safety at the @engine.FatigueGoverningSite:</strong>
-                        @(engine.FatigueGoverningSite == "hook"
-                            ? "a larger bend radius, a raised hook, or a threaded insert moves the load line closer to the body axis. Shot peening helps here too."
-                            : "consider shot peening, reducing the stroke, or a higher grade of wire (DH or VDSiCr).")
-                    </div>
-                </div>
-            }
+            <div class="alert alert-warning" style="margin-top: 16px;">
+                ⚠️ <strong>No fatigue safety is given, and that is on purpose.</strong>
+                EN 13906-2 has no generally valid fatigue values for extension springs: how long one lasts depends
+                on how its ends are formed.
+                @(engine.HookType == "Threaded"
+                    ? "Screwed-in ends like these are what the standard advises for a load that changes often. Show the life by a test with the real spring."
+                    : "The standard advises against bent loops for a load that changes often. Use rolled-in or screwed-in ends, or a compression spring, and show the life by a test with the real spring.")
+            </div>
         </div>
     }
 
@@ -631,15 +643,18 @@ else
         <div class="info-box" style="padding: 16px; background: #f8f9fa; border-radius: 8px;">
             <ul style="margin: 0; padding-left: 20px; line-height: 1.8;">
                 <li><strong>Spring Index:</strong> Recommended range 4-12. Current: @(engine.SpringIndex.ToString("F1")) 
-                    @(engine.SpringIndex < 4 ? "⚠️ Too low - difficult to manufacture" : engine.SpringIndex > 12 ? "⚠️ Too high - may tangle" : "✅")</li>
+                    @(engine.SpringIndex < 4 ? "⚠️ Too low - difficult to manufacture" : engine.SpringIndex > 12 ? "⚠️ Too high - may tangle" : "✓")</li>
                 <li><strong>Active Coils:</strong> Minimum 3 recommended for extension springs. Current: @(engine.ActiveCoils.ToString("F1"))
-                    @(engine.ActiveCoils < 3 ? "⚠️" : "✅")</li>
+                    @(engine.ActiveCoils < 3 ? "⚠️" : "✓")</li>
                 <li><strong>Hook Type:</strong> @(ExtensionSpringEngine.HookTypes.GetValueOrDefault(engine.HookType)?.DisplayName ?? engine.HookType) - 
                     @(ExtensionSpringEngine.HookTypes.GetValueOrDefault(engine.HookType)?.Description ?? "")</li>
                 <li><strong>Initial Tension:</strong> @(engine.InitialTension.ToString("F1"))N 
-                    @(engine.InitialTension >= engine.InitialTensionMin && engine.InitialTension <= engine.InitialTensionMax ? "✅ Within range" : "⚠️ Outside recommended range")</li>
-                <li><strong>Critical Location:</strong> @(engine.CriticalLocation) 
-                    @(engine.CriticalLocation == "Hook" && engine.HookType != "Threaded" ? "- Consider Raised Hook or Threaded Insert" : "")</li>
+                    @(engine.InitialTensionTooHigh ? $"⚠️ More than the {engine.InitialTensionMax:F1} N given for {CoilingMethodName}" : $"✓ Within the {engine.InitialTensionMax:F1} N given for {CoilingMethodName}")</li>
+                @if (engine.HasWorkingPosition)
+                {
+                    <li><strong>Critical Location:</strong> @(engine.CriticalLocation)
+                        @(engine.CriticalLocation == "Hook" && engine.HookType != "Threaded" ? "- Consider Raised Hook or Threaded Insert" : "")</li>
+                }
             </ul>
         </div>
     </div>
@@ -663,6 +678,16 @@ else
     /// <summary>Missing inputs that stopped Calculate, shown by <see cref="ValidationAlert"/>.</summary>
     private List<string> validationMessages = new();
     private ModuleInfo moduleInfo = new();
+    /// <summary>
+    /// True while Rm follows the grade and the wire diameter; false once a value was typed in.
+    /// </summary>
+    private bool tensileStrengthIsAutomatic = true;
+
+    private string CoilingMethodName =>
+        engine.CoilingMethod == ExtensionSpringEngine.CoilingBench ? "a winding bench" : "an automatic coiler";
+
+    /// <summary>EN 13906-2 states its initial tension equations for EN 10270-1 wire (and FD).</summary>
+    private bool InitialTensionRuleApplies => selectedMaterial is "SL" or "SM" or "SH" or "DH";
 
     protected override async Task OnInitializedAsync()
     {
@@ -677,7 +702,7 @@ else
         engine.MaterialGrade = "SH";
         engine.ShearModulus = 81500;
         engine.ElasticModulus = 206000;
-        engine.TensileStrength = 1700;
+        ApplyAutomaticStrength();
         engine.HookType = "German";
         selectedHookType = "German";
 
@@ -694,11 +719,21 @@ else
         {
             engine.ShearModulus = mat.G;
             engine.ElasticModulus = mat.E;
-            engine.TensileStrength = mat.Rm;
             engine.MaterialGrade = selectedMaterial;
-            // Reset allowable shear stress so it will be recalculated with new Rm
-            engine.AllowableShearStress = 0;
+            UseAutomaticStrength();
         }
+    }
+
+    private void UseAutomaticStrength()
+    {
+        tensileStrengthIsAutomatic = true;
+        ApplyAutomaticStrength();
+    }
+
+    private void ApplyAutomaticStrength()
+    {
+        if (tensileStrengthIsAutomatic && ExtensionSpringEngine.Materials.TryGetValue(selectedMaterial, out var mat))
+            engine.TensileStrength = SpringWire.TensileStrength(selectedMaterial, engine.WireDiameter, mat.Rm);
     }
 
     private void OnHookTypeChanged()
@@ -730,6 +765,11 @@ else
         if (engine.WireDiameter <= 0) validationMessages.Add("Select a wire diameter (d).");
         if (engine.MeanCoilDiameter <= 0) validationMessages.Add("Mean coil diameter (Dm) must be greater than 0.");
         if (engine.ActiveCoils <= 0) validationMessages.Add("Active coils (n) must be greater than 0.");
+        if (!(engine.TensileStrength > 0)) validationMessages.Add("Tensile strength (Rm) must be greater than 0.");
+        if (engine.WireDiameter > 0 && engine.MeanCoilDiameter > 0 && engine.MeanCoilDiameter <= engine.WireDiameter)
+            validationMessages.Add($"The mean coil diameter (Dm) must be larger than the wire diameter (d = {engine.WireDiameter:0.##} mm).");
+        if (engine.InitialTensionInput < 0 || engine.Deflection1Input < 0 || engine.Deflection2Input < 0)
+            validationMessages.Add("Initial tension and deflections cannot be negative.");
 
         if (validationMessages.Count > 0)
         {
@@ -753,23 +793,6 @@ else
         await Analytics.TrackCalculationCompleted("extension-spring");
     }
     
-    private string GetFatigueLifeText()
-    {
-        if (double.IsPositiveInfinity(engine.FatigueEstimatedCycles))
-            return "∞ (Infinite Life)";
-        else if (engine.FatigueEstimatedCycles >= 1e7)
-            return $">{engine.FatigueEstimatedCycles/1e6:F0}M cycles";
-        // The $ prefix was missing on these three, so they printed the template
-        // source instead of the number. Only the >= 1e7 branch above was correct,
-        // which is why it went unnoticed on infinite-life springs.
-        else if (engine.FatigueEstimatedCycles >= 1e6)
-            return $"~{engine.FatigueEstimatedCycles / 1e6:F1}M cycles";
-        else if (engine.FatigueEstimatedCycles >= 1e5)
-            return $"~{engine.FatigueEstimatedCycles / 1e3:F0}k cycles";
-        else
-            return $"~{engine.FatigueEstimatedCycles:F0} cycles";
-    }
-
     private string GetSafetyRowClass(double sf) =>
         sf < 1.0 ? "danger" : sf < 1.5 ? "warning" : "success";
 
@@ -793,11 +816,11 @@ else
             MaterialGrade = "SH",
             ShearModulus = 81500,
             ElasticModulus = 206000,
-            TensileStrength = 1700,
             HookType = "German"
         };
         selectedMaterial = "SH";
         selectedHookType = "German";
+        UseAutomaticStrength();
         validationErrors = new();
         validationMessages.Clear();
         showResults = false;
@@ -822,7 +845,9 @@ else
         .Set("mat", selectedMaterial)
         .Set("G", engine.ShearModulus)
         .Set("Rm", engine.TensileStrength)
-        .Set("F0", engine.InitialTension)
+        .Set("rma", tensileStrengthIsAutomatic)
+        .Set("F0", engine.InitialTensionInput)
+        .Set("coil", engine.CoilingMethod)
         .Set("s1", engine.Deflection1Input)
         .Set("s2", engine.Deflection2Input);
 
@@ -854,9 +879,16 @@ else
         selectedMaterial = ExtensionSpringEngine.Materials.ContainsKey(mat) ? mat : selectedMaterial;
         OnMaterialChanged();
         engine.ShearModulus = state.GetDouble("G", engine.ShearModulus);
-        engine.TensileStrength = state.GetDouble("Rm", engine.TensileStrength);
+        // An automatic Rm is worked out again rather than read, so an old link gets the
+        // strength for its wire diameter; a typed-in one is kept.
+        tensileStrengthIsAutomatic = SpringWire.IsAutomaticInLink(state, selectedMaterial, ExtensionSpringEngine.Materials[selectedMaterial].Rm);
+        if (!tensileStrengthIsAutomatic)
+            engine.TensileStrength = state.GetDouble("Rm", engine.TensileStrength);
 
-        engine.InitialTension = state.GetDouble("F0", engine.InitialTension);
+        engine.InitialTensionInput = state.GetDouble("F0", engine.InitialTensionInput);
+        var coiling = state.GetString("coil", engine.CoilingMethod);
+        if (coiling is ExtensionSpringEngine.CoilingAutomatic or ExtensionSpringEngine.CoilingBench)
+            engine.CoilingMethod = coiling;
         engine.Deflection1Input = state.GetDouble("s1", engine.Deflection1Input);
         engine.Deflection2Input = state.GetDouble("s2", engine.Deflection2Input);
 

@@ -11,7 +11,7 @@
         <ModuleIcon Type="compression" Size="large" Style="transparent" CustomStyle="margin-right: 12px;" />
         Helical Compression Spring Calculator
     </h1>
-    <p>Compression spring design according to EN 13906-1</p>
+    <p>Compression spring design based on EN 13906-1</p>
 </div>
 
 <SharedCalculationLoader Module="compression-spring" OnRestore="ApplyShareState" />
@@ -41,7 +41,7 @@
             <div class="form-group">
                 <label for="wire-diameter-d">Wire Diameter (d)</label>
                 <div class="input-group">
-                    <select id="wire-diameter-d" @bind="engine.WireDiameter" style="flex: 1; padding: 10px; border: 1px solid #ced4da; border-radius: 8px 0 0 8px;">
+                    <select id="wire-diameter-d" @bind="engine.WireDiameter" @bind:after="ApplyAutomaticStrength" style="flex: 1; padding: 10px; border: 1px solid #ced4da; border-radius: 8px 0 0 8px;">
                         <option value="0">-- Select --</option>
                         @foreach (var d in SpringEngine.StandardWireDiameters)
                         {
@@ -131,9 +131,11 @@
             <div class="form-group">
                 <label for="tensile-strength-rm">Tensile Strength (Rm)</label>
                 <div class="input-group">
-                    <input id="tensile-strength-rm" type="number" step="10" @bind="engine.TensileStrength" />
+                    <input id="tensile-strength-rm" type="number" step="10" @bind="engine.TensileStrength" @bind:after="() => tensileStrengthIsAutomatic = false" />
                     <span class="unit">MPa</span>
                 </div>
+                <TensileStrengthHint Grade="@selectedMaterial" WireDiameter="@engine.WireDiameter"
+                                     IsAutomatic="@tensileStrengthIsAutomatic" OnReset="UseAutomaticStrength" />
             </div>
 
             <div class="form-group">
@@ -146,9 +148,9 @@
                         <input type="checkbox" aria-label="Shot peening" @bind="engine.ShotPeened" />
                         <span class="toggle-slider"></span>
                     </label>
-                    <span class="toggle-label">@(engine.ShotPeened ? "Yes — fatigue limit +27% (τe = 0.38 × Rm)" : "No — standard fatigue limit (τe = 0.30 × Rm)")</span>
+                    <span class="toggle-label">@(engine.ShotPeened ? "Yes — EN 13906-1 diagram for shot peened wire" : "No — EN 13906-1 diagram for wire that is not shot peened")</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">Shot peening increases surface compressive stress, improving fatigue life</small>
+                <small style="color: #6c757d; font-size: 12px;">Affects the fatigue check of a dynamic load only. It works for d &gt; 1 mm, w &lt; 15 and a gap between the coils larger than d.</small>
             </div>
         </div>
 
@@ -418,8 +420,8 @@ else
                 {
                     @if (assembledLength > 0)
                     {
-                        <tr class="@(shearStress1 > engine.AllowableShearStress ? "warning" : "highlight")">
-                            <td>At Working Length L₁</td><td>τ<sub>1</sub></td><td>@shearStress1.ToString("F0")</td><td>MPa</td>
+                        <tr class="@(engine.ShearStress1 > engine.AllowableShearStress ? "danger" : "highlight")">
+                            <td>At Working Length L₁</td><td>τ<sub>1</sub></td><td>@engine.ShearStress1.ToString("F0")</td><td>MPa</td>
                         </tr>
                     }
                 }
@@ -427,41 +429,34 @@ else
                 {
                     @if (assembledLength > 0)
                     {
-                        <tr><td>At Assembled Length L₁ (min)</td><td>τ<sub>1</sub></td><td>@shearStress1.ToString("F0")</td><td>MPa</td></tr>
+                        <tr><td>At Assembled Length L₁ (min)</td><td>τ<sub>1</sub></td><td>@engine.ShearStress1.ToString("F0")</td><td>MPa</td></tr>
                     }
                     @if (compressedLength > 0)
                     {
-                        <tr class="@(shearStress2 > engine.AllowableShearStress ? "warning" : "highlight")">
-                            <td>At Compressed Length L₂ (max)</td><td>τ<sub>2</sub></td><td>@shearStress2.ToString("F0")</td><td>MPa</td>
+                        <tr class="@(engine.ShearStress2 > engine.AllowableShearStress ? "danger" : "highlight")">
+                            <td>At Compressed Length L₂ (max)</td><td>τ<sub>2</sub></td><td>@engine.ShearStress2.ToString("F0")</td><td>MPa</td>
                         </tr>
                     }
                 }
-                <tr class="@(engine.ShearStressMax > engine.AllowableShearStress ? "warning" : "")"><td>At Solid Length</td><td>τ<sub>c</sub></td><td>@engine.ShearStressMax.ToString("F0")</td><td>MPa</td></tr>
-                <tr><td>Allowable Shear Stress (0.45×R<sub>m</sub>)</td><td>τ<sub>zul</sub></td><td>@engine.AllowableShearStress.ToString("F0")</td><td>MPa</td></tr>
-                <tr><td>Correction Factor &mdash; Bergstr&auml;sser, as EN 13906-1 uses</td><td>k<sub>B</sub></td><td>@engine.BergstrasserFactor.ToString("F3")</td><td>-</td></tr>
+                <tr class="@(engine.ShearStressMax > engine.AllowableShearStress ? "danger" : "")"><td>At Solid Length</td><td>τ<sub>c</sub></td><td>@engine.ShearStressMax.ToString("F0")</td><td>MPa</td></tr>
+                <tr><td>Tensile Strength Used@(tensileStrengthIsAutomatic ? "" : " (entered)")</td><td>R<sub>m</sub></td><td>@engine.TensileStrength.ToString("F0")</td><td>MPa</td></tr>
+                <tr><td>Allowable Shear Stress (0.56×R<sub>m</sub>)</td><td>τ<sub>zul</sub></td><td>@engine.AllowableShearStress.ToString("F0")</td><td>MPa</td></tr>
             </tbody>
         </table>
 
         <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
-            <strong>This static check is a conservative simplification of EN 13906-1, not the standard's own
-            method.</strong> The stresses above are <em>corrected</em> (Wahl k) and compared against
-            0,45&middot;R<sub>m</sub>. The standard checks a statically loaded spring on the
-            <em>uncorrected</em> stress against roughly 0,5&middot;R<sub>m</sub>, and applies the correction
-            factor only to a dynamically loaded one &mdash; using Bergstr&auml;sser's form rather than
-            Wahl's. On the default spring that is a safety factor of 1,53 here against about 2,01 the
-            standard's way: roughly 1,3 times conservative. R<sub>m</sub> is also taken as a single value
-            per wire grade, where EN 10270 makes it fall with increasing wire diameter, so a thick wire is
-            given more strength than the standard allows and a thin one less.
+            <strong>Static check to EN 13906-1.</strong> These stresses are <em>not</em> corrected for the
+            curvature of the wire, because the limit of 0,56&middot;R<sub>m</sub> is set for the uncorrected
+            stress. The standard states it for a cold coiled spring at its solid length, and wants every
+            spring to survive being pressed solid. For the working position it sets no strength limit of its
+            own: there the question is how much force the spring may lose with time (relaxation), which is
+            not calculated here. A high working stress, or a warm place, means more loss.
+            @if (!SpringWire.HasSizeDependentStrength(selectedMaterial) && tensileStrengthIsAutomatic)
+            {
+                <text>R<sub>m</sub> is one typical value for this grade, but thick wire is weaker than thin
+                wire. Enter the minimum from your wire data sheet.</text>
+            }
         </p>
-
-        <h4 style="color: #34495e; margin: 20px 0 12px 0; padding-left: 8px; border-left: 3px solid #3498db;">Correction Factors</h4>
-        <table class="results-table">
-            <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
-            <tbody>
-                <tr class="highlight"><td>Wahl Correction Factor</td><td>k</td><td>@engine.WahlFactor.ToString("F3")</td><td>-</td></tr>
-                <tr><td>Spring Index (D<sub>m</sub>/d)</td><td>w</td><td>@engine.SpringIndex.ToString("F2")</td><td>-</td></tr>
-            </tbody>
-        </table>
     </div>
 
     <!-- Safety & Stability -->
@@ -473,25 +468,23 @@ else
         <table class="results-table">
             <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
             <tbody>
-                <tr class="@(staticSafetyFactor < 1.0 ? "danger" : staticSafetyFactor < 1.2 ? "warning" : "success")">
+                <tr class="@GetBandClass(engine.SafetyFactorStatic, 1.2)">
                     <td>Static Safety Factor</td>
                     <td>SF<sub>static</sub></td>
-                    <td>@staticSafetyFactor.ToString("F2")</td>
-                    <td>@(staticSafetyFactor < 1.0 ? "❌ FAIL" : staticSafetyFactor < 1.2 ? "⚠️ Low" : "✓ OK")</td>
+                    <td>@engine.SafetyFactorStatic.ToString("F2")</td>
+                    <td>@GetBandStatus(engine.SafetyFactorStatic, 1.2)</td>
                 </tr>
-                @* EN 13906-1 requires the spring to survive being pressed solid without
-                   taking a permanent set (τc ≤ τzul). The engine has always computed this
-                   but the page never showed it, so a spring that would yield at block
-                   read "✓ OK" purely on its working-point stress.
+                @* EN 13906-1 wants the spring to survive being pressed solid (τc ≤ τzul),
+                   whatever its working position is.
 
                    Kept as its OWN row rather than folded into SF_static: the two answer
                    different questions, and merging them is what made SF_static confusing
                    before it was moved to the operating point. *@
-                <tr class="@(engine.SafetyFactorSolid < 1.0 ? "danger" : engine.SafetyFactorSolid < 1.2 ? "warning" : "success")">
+                <tr class="@GetBandClass(engine.SafetyFactorSolid, 1.1)">
                     <td>Solid Length Safety Factor (if fully compressed)</td>
                     <td>SF<sub>c</sub></td>
                     <td>@engine.SafetyFactorSolid.ToString("F2")</td>
-                    <td>@(engine.SafetyFactorSolid < 1.0 ? "❌ FAIL" : engine.SafetyFactorSolid < 1.2 ? "⚠️ Low" : "✓ OK")</td>
+                    <td>@GetBandStatus(engine.SafetyFactorSolid, 1.1)</td>
                 </tr>
                 <tr>
                     <td>Load Type</td>
@@ -565,7 +558,11 @@ else
             <br />
             <strong>Coil clearance.</strong> S<sub>a</sub> = (0,0015·D<sub>m</sub>²/d + 0,1·d)·n is the sum
             of the gaps that must remain between the coils at the largest working force, so the spring never
-            runs solid in service. A clearance above zero is not enough on its own.
+            runs solid in service. A dynamic load needs 1,5 times that@(loadType == "Dynamic" ? ", which is the value above" : "").
+            A clearance above zero is not enough on its own.
+            <br />
+            <strong>Status.</strong> Below 1,00 is a FAIL. "Low" starts below 1,20 at the working position and
+            below 1,10 at the solid length.
         </p>
 
         @* Per-section warning banners removed: the Design Guidelines card at the
@@ -578,40 +575,60 @@ else
         <div class="card">
             <div class="card-header">
                 <ModuleIcon Type="loading" Size="medium" Style="solid" />
-                <h2>Fatigue Analysis (Goodman)</h2>
+                <h2>Fatigue Strength (EN 13906-1)</h2>
             </div>
 
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
-                    <tr><td>Minimum Stress</td><td>τ<sub>1</sub></td><td>@shearStress1.ToString("F0")</td><td>MPa</td></tr>
-                    <tr><td>Maximum Stress</td><td>τ<sub>2</sub></td><td>@shearStress2.ToString("F0")</td><td>MPa</td></tr>
-                    <tr class="highlight"><td>Mean Stress</td><td>τ<sub>m</sub></td><td>@meanStress.ToString("F0")</td><td>MPa</td></tr>
-                    <tr class="highlight"><td>Stress Amplitude</td><td>τ<sub>a</sub></td><td>@stressAmplitude.ToString("F0")</td><td>MPa</td></tr>
-                    <tr><td>Stress Ratio (τ₁/τ₂)</td><td>R</td><td>@stressRatio.ToString("F2")</td><td>-</td></tr>
-                    <tr><td>Endurance Limit (@(engine.ShotPeened ? "peened, 0.38×Rm" : "unpeened, 0.30×Rm"))</td><td>τ<sub>e</sub></td><td>@fatigueEnduranceLimit.ToString("F0")</td><td>MPa</td></tr>
+                    <tr><td>Stress Correction Factor (Bergstr&auml;sser)</td><td>k</td><td>@engine.BergstrasserFactor.ToString("F3")</td><td>-</td></tr>
+                    <tr><td>Corrected Stress, Smallest</td><td>τ<sub>k1</sub></td><td>@Math.Min(engine.CorrectedStress1, engine.CorrectedStress2).ToString("F0")</td><td>MPa</td></tr>
+                    <tr><td>Corrected Stress, Largest</td><td>τ<sub>k2</sub></td><td>@Math.Max(engine.CorrectedStress1, engine.CorrectedStress2).ToString("F0")</td><td>MPa</td></tr>
+                    <tr class="highlight"><td>Stress Range</td><td>τ<sub>kh</sub></td><td>@engine.StressRange.ToString("F0")</td><td>MPa</td></tr>
+                    @if (engine.FatigueLine != null)
+                    {
+                        <tr><td>Largest Stress Allowed at 10⁷ Cycles</td><td>τ<sub>k2,max</sub></td><td>@engine.FatigueUpperLimit.ToString("F0")</td><td>MPa</td></tr>
+                        <tr class="highlight"><td>Stress Range Allowed at 10⁷ Cycles</td><td>τ<sub>kH</sub></td><td>@engine.FatigueRangeLimit.ToString("F0")</td><td>MPa</td></tr>
+                    }
                 </tbody>
             </table>
 
-            <h4 style="color: #34495e; margin: 20px 0 12px 0; padding-left: 8px; border-left: 3px solid #3498db;">Fatigue Safety</h4>
-            <table class="results-table">
-                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
-                <tbody>
-                    <tr class="@(fatigueSafetyFactor < 1.0 ? "danger" : fatigueSafetyFactor < 1.5 ? "warning" : "success")">
-                        <td>Fatigue Safety Factor</td>
-                        <td>SF<sub>fatigue</sub></td>
-                        <td>@fatigueSafetyFactor.ToString("F2")</td>
-                        <td>@(fatigueSafetyFactor < 1.0 ? "❌ FAIL" : fatigueSafetyFactor < 1.5 ? "⚠️ Low" : "✓ OK")</td>
-                    </tr>
-                    <tr class="@(GetFatigueLifeClass())">
-                        <td>Expected Cycles</td>
-                        <td>N</td>
-                        <td>@GetFatigueLifeText()</td>
-                        <td>-</td>
-                    </tr>
-                </tbody>
-            </table>
-
+            @if (engine.SafetyFactorFatigue is double fatigue)
+            {
+                <h4 style="color: #34495e; margin: 20px 0 12px 0; padding-left: 8px; border-left: 3px solid #3498db;">Fatigue Safety</h4>
+                <table class="results-table">
+                    <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
+                    <tbody>
+                        <tr class="@GetBandClass(fatigue, 1.2)">
+                            <td>Fatigue Safety Factor (allowed range / actual range)</td>
+                            <td>SF<sub>fatigue</sub></td>
+                            <td>@fatigue.ToString("F2")</td>
+                            <td>@GetBandStatus(fatigue, 1.2)</td>
+                        </tr>
+                        <tr class="@(fatigue >= 1 ? "success" : "danger")">
+                            <td>Expected Life</td>
+                            <td>N</td>
+                            <td>@(fatigue >= 1 ? "≥ 10⁷ cycles" : "< 10⁷ cycles")</td>
+                            <td>-</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+                    <strong>Limit:</strong> straight-line fit to @engine.FatigueLine!.Source, kept at or just
+                    below the printed lines. It holds for 10⁷ cycles; the standard gives no life beyond that and
+                    none for a spring that does not reach it, so no other number of cycles is stated. Corrosion,
+                    wear and high temperature shorten the life. "Low" starts below 1,20.
+                    @engine.FatigueNote
+                </p>
+            }
+            else if (engine.FatigueLine != null)
+            {
+                <div class="alert alert-info" style="margin-top: 16px;">L₁ and L₂ are the same length, so the stress does not change and there is no fatigue load to check.</div>
+            }
+            else
+            {
+                <div class="alert alert-warning" style="margin-top: 16px;">⚠️ <strong>No fatigue check.</strong> @engine.FatigueNote</div>
+            }
         </div>
     }
 
@@ -714,16 +731,16 @@ else
                 }
                 @* The clearance row above says whether the spring REACHES solid; this one
                    says whether it would survive getting there. Both matter: a spring with
-                   generous clearance today still yields the first time anything
+                   generous clearance today still sets the first time anything
                    over-travels, and EN 13906-1 asks for τc ≤ τzul regardless. *@
-                <tr class="@(engine.ShearStressMax > engine.AllowableShearStress ? "danger" : engine.SafetyFactorSolid < 1.2 ? "warning" : "success")">
+                <tr class="@GetBandClass(engine.SafetyFactorSolid, 1.1)">
                     <td>Stress at Solid Length (τ<sub>c</sub> vs τ<sub>zul</sub>)</td>
                     <td>@engine.ShearStressMax.ToString("F0") / @engine.AllowableShearStress.ToString("F0") MPa</td>
-                    <td>@(engine.ShearStressMax > engine.AllowableShearStress ? "❌ FAIL" : engine.SafetyFactorSolid < 1.2 ? "⚠️ Tight" : "✓ OK")</td>
+                    <td>@GetBandStatus(engine.SafetyFactorSolid, 1.1)</td>
                     <td>
-                        @(engine.ShearStressMax > engine.AllowableShearStress
-                            ? "Spring takes a permanent set if pressed solid — increase d, reduce Dm, or add coils"
-                            : engine.SafetyFactorSolid < 1.2
+                        @(engine.SafetyFactorSolid < 1.0
+                            ? "Above the EN 13906-1 limit if pressed solid — increase d, reduce Dm, shorten L₀, or fit a stop"
+                            : engine.SafetyFactorSolid < 1.1
                                 ? "Little margin against being pressed solid"
                                 : "Safe to compress to solid length (EN 13906-1)")
                     </td>
@@ -1177,19 +1194,11 @@ else
     private double deflection2 = 0;
     private double force1 = 0;
     private double force2 = 0;
-    private double shearStress1 = 0;
-    private double shearStress2 = 0;
 
-    // Safety factors
-    private double staticSafetyFactor = 0;
-
-    // Fatigue analysis
-    private double meanStress = 0;
-    private double stressAmplitude = 0;
-    private double stressRatio = 0;
-    private double fatigueSafetyFactor = 0;
-    private double fatigueEnduranceLimit = 0;
-    private double estimatedCycles = 0;
+    /// <summary>
+    /// True while Rm follows the grade and the wire diameter; false once a value was typed in.
+    /// </summary>
+    private bool tensileStrengthIsAutomatic = true;
 
     // Module metadata for SEO and analytics
     private ModuleInfo moduleInfo = new();
@@ -1198,7 +1207,7 @@ else
     {
         engine.MaterialGrade = "SH";
         engine.ShearModulus = 81500;
-        engine.TensileStrength = 1700;
+        ApplyAutomaticStrength();
         engine.EndType = "ClosedGround";
         engine.EndCondition = "BothFlat";
         engine.ShotPeened = false;
@@ -1213,12 +1222,25 @@ else
         if (SpringEngine.Materials.TryGetValue(selectedMaterial, out var mat))
         {
             engine.ShearModulus = mat.G;
-            engine.TensileStrength = mat.Rm;
             engine.MaterialGrade = selectedMaterial;
-            // Reset allowable shear stress so it will be recalculated with new Rm
-            engine.AllowableShearStress = 0;
+            UseAutomaticStrength();
         }
     }
+
+    private void UseAutomaticStrength()
+    {
+        tensileStrengthIsAutomatic = true;
+        ApplyAutomaticStrength();
+    }
+
+    private void ApplyAutomaticStrength()
+    {
+        if (tensileStrengthIsAutomatic && SpringEngine.Materials.TryGetValue(selectedMaterial, out var mat))
+            engine.TensileStrength = SpringWire.TensileStrength(selectedMaterial, engine.WireDiameter, mat.Rm);
+    }
+
+    private static string GetBandClass(double sf, double low) => sf < 1.0 ? "danger" : sf < low ? "warning" : "success";
+    private static string GetBandStatus(double sf, double low) => sf < 1.0 ? "❌ FAIL" : sf < low ? "⚠️ Low" : "✓ OK";
 
     private void OnLoadTypeChanged()
     {
@@ -1235,6 +1257,7 @@ else
         if (engine.WireDiameter <= 0) validationMessages.Add("Select a wire diameter (d).");
         if (engine.MeanCoilDiameter <= 0) validationMessages.Add("Mean coil diameter (Dm) must be greater than 0.");
         if (engine.FreeLength <= 0) validationMessages.Add("Free length (L₀) must be greater than 0.");
+        if (!(engine.TensileStrength > 0)) validationMessages.Add("Tensile strength (Rm) must be greater than 0.");
         if (engine.ActiveCoils <= 0) validationMessages.Add("Active coils (n) must be greater than 0.");
         if (engine.WireDiameter > 0 && engine.MeanCoilDiameter > 0)
         {
@@ -1301,65 +1324,19 @@ else
         StateHasChanged();
         await Task.Delay(350); // let the spinner render + feel responsive
 
-        // The page keeps the working lengths in its own fields and computes the
-        // stresses itself, so the engine never saw them. That left
-        // MaxWorkingDeflection at 0, and the buckling and coil-clearance checks
-        // fell back to the SOLID-length deflection - conservative, but not what
-        // the "largest working deflection" row claims, and it flags a
-        // short-stroke spring as buckling when it does not.
+        // The page keeps the working lengths in its own fields. The engine needs them for
+        // the working forces and stresses, the buckling and clearance checks and fatigue.
+        engine.DynamicLoad = loadType == "Dynamic";
+        if (!engine.DynamicLoad) compressedLength = 0; // L2 is not used by a static load
         engine.Length1 = assembledLength;
-        engine.Length2 = loadType == "Dynamic" ? compressedLength : 0;
+        engine.Length2 = compressedLength;
 
         engine.Calculate();
 
-        double stressConstant = (8 * engine.MeanCoilDiameter) / (Math.PI * Math.Pow(engine.WireDiameter, 3));
-
-        if (loadType == "Static")
-        {
-            // Static: user enters only L1 (the single working position)
-            // L1 is the compressed/working length → stress is calculated here
-            if (assembledLength > 0)
-            {
-                deflection1 = engine.FreeLength - assembledLength;
-                force1 = engine.SpringRateCalculated * deflection1;
-                shearStress1 = engine.WahlFactor * stressConstant * force1;
-            }
-            // L2 is not used in static mode — clear it
-            compressedLength = 0;
-            deflection2 = 0; force2 = 0; shearStress2 = 0;
-
-            // Safety factor: against the working stress (L1), or solid length if L1 not given
-            staticSafetyFactor = shearStress1 > 0
-                ? engine.AllowableShearStress / shearStress1
-                : engine.AllowableShearStress / engine.ShearStressMax;
-        }
-        else
-        {
-            // Dynamic: spring oscillates between L1 (preload) and L2 (max compression)
-            if (assembledLength > 0)
-            {
-                deflection1 = engine.FreeLength - assembledLength;
-                force1 = engine.SpringRateCalculated * deflection1;
-                shearStress1 = engine.WahlFactor * stressConstant * force1;
-            }
-            if (compressedLength > 0)
-            {
-                deflection2 = engine.FreeLength - compressedLength;
-                force2 = engine.SpringRateCalculated * deflection2;
-                shearStress2 = engine.WahlFactor * stressConstant * force2;
-            }
-
-            // Safety factor: against max stress at L2
-            staticSafetyFactor = shearStress2 > 0
-                ? engine.AllowableShearStress / shearStress2
-                : engine.AllowableShearStress / engine.ShearStressMax;
-
-            // Fatigue analysis — both L1 and L2 required
-            if (assembledLength > 0 && compressedLength > 0 && shearStress1 > 0 && shearStress2 > 0)
-            {
-                CalculateFatigue();
-            }
-        }
+        deflection1 = assembledLength > 0 ? engine.FreeLength - assembledLength : 0;
+        deflection2 = compressedLength > 0 ? engine.FreeLength - compressedLength : 0;
+        force1 = engine.WorkingForce1;
+        force2 = engine.WorkingForce2;
 
         isCalculating = false;
         showResults = true;
@@ -1368,88 +1345,6 @@ else
         await Analytics.TrackCalculationCompleted("compression-spring");
     }
     
-    private void CalculateFatigue()
-    {
-        // Mean stress and amplitude (Goodman diagram)
-        meanStress = (shearStress1 + shearStress2) / 2;
-        stressAmplitude = (shearStress2 - shearStress1) / 2;
-        stressRatio = shearStress1 / shearStress2;
-
-        // Endurance limit — factor set by engine based on shot peening state:
-        //   Unpeened: τe = 0.30 × Rm   (EN 13906-1 conservative)
-        //   Peened:   τe = 0.38 × Rm   (+27% improvement)
-        fatigueEnduranceLimit = engine.FatigueEnduranceFactor * engine.TensileStrength;
-
-        // Goodman criterion: τa/τe + τm/τu = 1/SF
-        // where τu = 0.65 × Rm (ultimate shear strength)
-        double ultimateShear = 0.65 * engine.TensileStrength;
-
-        // Safety factor from Goodman equation
-        if (stressAmplitude > 0)
-        {
-            double goodmanValue = (stressAmplitude / fatigueEnduranceLimit) + (meanStress / ultimateShear);
-            fatigueSafetyFactor = 1.0 / goodmanValue;
-        }
-        else
-        {
-            fatigueSafetyFactor = 999;
-        }
-
-        // Estimate fatigue life using simplified S-N curve
-        // Infinite life threshold: τa < 30% of τe
-        if (stressAmplitude < fatigueEnduranceLimit * 0.3)
-        {
-            estimatedCycles = double.PositiveInfinity;
-        }
-        else if (stressAmplitude < fatigueEnduranceLimit)
-        {
-            // High cycle fatigue region (~10⁶–10⁷ cycles)
-            double ratio = stressAmplitude / fatigueEnduranceLimit;
-            estimatedCycles = Math.Pow(10, 7 - 3 * (ratio - 0.3) / 0.7);
-        }
-        else
-        {
-            // Low cycle fatigue region
-            double ratio = stressAmplitude / fatigueEnduranceLimit;
-            estimatedCycles = Math.Pow(10, 6 - 4 * (ratio - 1));
-            if (estimatedCycles < 1000) estimatedCycles = 1000;
-        }
-    }
-    
-    private string GetFatigueLifeText()
-    {
-        if (double.IsPositiveInfinity(estimatedCycles))
-            return "∞ (Infinite Life)";
-        else if (estimatedCycles >= 1e7)
-            return $">{estimatedCycles/1e6:F0}M cycles";
-        else if (estimatedCycles >= 1e6)
-            return $"~{estimatedCycles/1e6:F1}M cycles";
-        else if (estimatedCycles >= 1e5)
-            return $"~{estimatedCycles/1e3:F0}k cycles";
-        else
-            return $"~{estimatedCycles:F0} cycles";
-    }
-    
-    private string GetFatigueLifeClass()
-    {
-        if (double.IsPositiveInfinity(estimatedCycles) || estimatedCycles >= 1e6)
-            return "success";
-        else if (estimatedCycles >= 1e5)
-            return "";
-        else
-            return "warning";
-    }
-    
-    private string GetSafetyColor(double safetyFactor)
-    {
-        if (safetyFactor < 1.0)
-            return "#dc3545 0%, #a71d2a 100%";
-        else if (safetyFactor < 1.5)
-            return "#ffc107 0%, #d39e00 100%";
-        else
-            return "#28a745 0%, #1e7e34 100%";
-    }
-
     private void BackToInput()
     {
         // Leaving the results means the next Calculate is the visitor's own, even if
@@ -1467,12 +1362,12 @@ else
         {
             MaterialGrade = "SH",
             ShearModulus = 81500,
-            TensileStrength = 1700,
             EndType = "ClosedGround",
             EndCondition = "BothFlat",
             ShotPeened = false
         };
         selectedMaterial = "SH";
+        UseAutomaticStrength();
         loadType = "Static";
         assembledLength = 0;
         compressedLength = 0;
@@ -1480,15 +1375,6 @@ else
         deflection2 = 0;
         force1 = 0;
         force2 = 0;
-        shearStress1 = 0;
-        shearStress2 = 0;
-        staticSafetyFactor = 0;
-        meanStress = 0;
-        stressAmplitude = 0;
-        stressRatio = 0;
-        fatigueSafetyFactor = 0;
-        fatigueEnduranceLimit = 0;
-        estimatedCycles = 0;
         showResults = false;
         openedFromSharedLink = false;
     }
@@ -1511,6 +1397,7 @@ else
         .Set("mat", selectedMaterial)
         .Set("G", engine.ShearModulus)
         .Set("Rm", engine.TensileStrength)
+        .Set("rma", tensileStrengthIsAutomatic)
         .Set("peen", engine.ShotPeened)
         .Set("lt", loadType)
         .Set("ec", engine.EndCondition)
@@ -1548,7 +1435,11 @@ else
         selectedMaterial = SpringEngine.Materials.ContainsKey(mat) ? mat : selectedMaterial;
         OnMaterialChanged();
         engine.ShearModulus = state.GetDouble("G", engine.ShearModulus);
-        engine.TensileStrength = state.GetDouble("Rm", engine.TensileStrength);
+        // An automatic Rm is worked out again rather than read, so an old link gets the
+        // strength for its wire diameter; a typed-in one is kept.
+        tensileStrengthIsAutomatic = SpringWire.IsAutomaticInLink(state, selectedMaterial, SpringEngine.Materials[selectedMaterial].Rm);
+        if (!tensileStrengthIsAutomatic)
+            engine.TensileStrength = state.GetDouble("Rm", engine.TensileStrength);
 
         // Load type first: its handler clears the length fields, so the stored working
         // lengths must be applied afterwards.

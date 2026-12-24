@@ -325,18 +325,14 @@ public class ModuleMetadataService
                 Route = "/compression-spring",
                 Category = "Springs",
                 Icon = "🌀",
-                Description = "Helical compression spring design based on EN 13906-1: spring rate, solid length, stresses, buckling stability and fatigue life. The static check is a conservative simplification of the standard's own method.",
+                Description = "Helical compression spring design based on EN 13906-1: spring rate, solid length, stresses, buckling stability, coil clearance and fatigue strength at 10⁷ cycles.",
                 Keywords = "compression spring, helical spring, spring design, spring rate, coil spring, buckling, EN 13906",
                 RelatedModules = new[] { "extension-spring", "torsion-spring", "materials" },
-                // NOT verified, and the description says so rather than claiming the
-                // standard. Two deviations are documented on the page itself: the static
-                // check compares the Wahl-CORRECTED stress against 0,45*Rm, where
-                // EN 13906-1 checks the uncorrected stress against about 0,5*Rm (1,53
-                // against about 2,01 on the page's own example, i.e. conservative); and
-                // Rm is a single value per wire grade rather than EN 10270's
-                // diameter-dependent curve, which is NOT conservative for thick wire.
-                // Promote this only once the standard's own static method and the
-                // EN 10270 Rm table are implemented - both wait on the standards.
+                // NOT verified. The static and fatigue checks follow EN 13906-1 since Dec 2026,
+                // but Rm follows the wire diameter for SH and DH only (one typical value for
+                // every other grade, not conservative for thick wire), the fatigue limits are
+                // straight lines fitted to the standard's diagrams, and relaxation is not
+                // calculated.
                 IsVerified = false,
                 VerificationStandards = new[] { "EN 13906-1", "DIN 2089" },
                 HasVideo = false
@@ -349,13 +345,12 @@ public class ModuleMetadataService
                 Route = "/extension-spring",
                 Category = "Springs",
                 Icon = "🔗",
-                Description = "Helical extension spring design with hooks, based on EN 13906-2: spring rate, initial tension, hook bending and shear stresses, deflection and fatigue life.",
+                Description = "Helical extension spring design with hooks, based on EN 13906-2: spring rate, initial tension, hook bending and shear stresses, and deflection.",
                 Keywords = "extension spring, tension spring, spring design, spring calculation, spring rate, hook stress",
                 RelatedModules = new[] { "compression-spring", "torsion-spring", "materials" },
-                // NOT verified: Rm is a single value per wire grade rather than
-                // EN 10270's diameter-dependent curve (not conservative for thick
-                // wire), and EN 13906-2's own initial-tension band is a practice
-                // range here. The results page states the Rm limitation.
+                // NOT verified: Rm follows the wire diameter for SH and DH only, and the hook
+                // check is common practice rather than EN 13906-2, which has none. The
+                // standard gives no fatigue values, so the page gives none either.
                 IsVerified = false,
                 VerificationStandards = new[] { "EN 13906-2", "DIN 2089" },
                 HasVideo = false
@@ -368,14 +363,12 @@ public class ModuleMetadataService
                 Route = "/torsion-spring",
                 Category = "Springs",
                 Icon = "🔄",
-                Description = "Helical torsion spring design based on EN 13906-3: torque-angle rate, bending stress, bore and mandrel clearance, and fatigue life.",
+                Description = "Helical torsion spring design based on EN 13906-3: torque-angle rate, bending stress, bore and mandrel clearance, and fatigue strength of DH wire.",
                 Keywords = "torsion spring, rotational spring, spring torque, angular deflection, bending stress, EN 13906",
                 RelatedModules = new[] { "compression-spring", "extension-spring", "materials" },
-                // NOT verified: Rm is a single value per wire grade rather than
-                // EN 10270's diameter-dependent curve (not conservative for thick
-                // wire), and the reduction applied to the allowable stress for an
-                // opening load is a practice figure, not EN 13906-3's own. The
-                // results page states the Rm limitation.
+                // NOT verified: Rm follows the wire diameter for SH and DH only, the fatigue
+                // limit is a straight-line fit to the standard's one diagram, and the stress
+                // in a leg bend is not calculated.
                 IsVerified = false,
                 VerificationStandards = new[] { "EN 13906-3", "DIN 2089" },
                 HasVideo = false
@@ -388,26 +381,15 @@ public class ModuleMetadataService
                 Route = "/disc-spring",
                 Category = "Springs",
                 Icon = "🔵",
-                Description = "Design disc springs (Belleville washers) and disc spring stacks according to DIN 2092, with the thickness groups and dimension series of DIN 2093. Force-deflection characteristic, the four corner stresses, the snap-through limit and stack geometry.",
+                Description = "Design disc springs (Belleville washers) and disc spring stacks based on DIN 2092, with the groups, series and permissible stresses of DIN 2093. Force-deflection characteristic, stresses, static and fatigue safety, the snap-through limit and stack geometry.",
                 Keywords = "disc spring, Belleville washer, Tellerfeder, conical spring washer, DIN 2092, DIN 2093, disc spring stack, spring characteristic, snap through, Almen Laszlo",
                 RelatedModules = new[] { "compression-spring", "extension-spring", "torsion-spring" },
-                // NOT verified. The DIN 2092 equation chain is implemented and each part
-                // of it is anchored in Tests/DiscSpringTests.cs by an identity rather than
-                // by a golden value - K4 = 1 exactly at t' = t for any l0/t, the rate as
-                // the derivative of the force, the energy as its integral, the exact
-                // sigma_III - sigma_IV = (sigma_II - sigma_I)/delta that follows from the
-                // Almen-Laszlo -z/r stress field, and a tangent rate of exactly zero at
-                // K4.h0/t' = sqrt(2). What is missing before this can be promoted:
-                //  - no reference report or catalogue row has been diffed against it.
-                //  - sigma_OM, DIN 2092's reference stress at the cross-section centre, is
-                //    NOT implemented: its location could not be reconstructed from the
-                //    corner formulas, and a number nobody can check does not belong next
-                //    to ones that are anchored.
-                //  - the 2600 MPa static figure is applied to |sigma_I| at the flat
-                //    position. That is the attribution in common use, but whether DIN 2093
-                //    states it for sigma_I or for sigma_OM needs the standard's own words.
-                //  - the DIN 2093 fatigue diagrams are not digitised, so sigma_O,zul is an
-                //    input and the results say where it has to come from.
+                // NOT verified. Forces and stresses agree with the 54 discs of the DIN 2093:2006
+                // tables and with SPIROL's design guide; Tests/DiscSpringTests.cs keeps some of
+                // those values beside the identities. What is missing:
+                //  - DIN 2092 itself, the calculation standard, has not been to hand.
+                //  - the fatigue limits are straight-line fits to DIN 2093 Figures 5 to 7, not
+                //    the standard's own numbers.
                 //  - the DIN 2093 size tables are not embedded (see CLAUDE.md on quoting
                 //    standards); dimensions are entered freely and the series shown is a
                 //    resemblance test on h0/t'.

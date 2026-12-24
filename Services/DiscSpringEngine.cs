@@ -3,8 +3,8 @@ namespace MechanicalCalculatorWeb.Services;
 /// <summary>
 /// Disc spring (Tellerfeder) calculation engine.
 ///
-/// Method: DIN 2092 (calculation), with the dimension series, groups and the
-/// static stress practice limit of DIN 2093. The underlying theory is
+/// Method: DIN 2092 (calculation), with the dimension series, the groups and the
+/// permissible stresses of DIN 2093:2006-03. The underlying theory is
 /// Almen-Laszlo: the cross-section is treated as rigid and rotating about a
 /// neutral point, so the tangential stress at a material point varies as -z/r.
 /// That single statement explains the whole shape of the equations below:
@@ -19,16 +19,22 @@ namespace MechanicalCalculatorWeb.Services;
 ///   - the magnitude falls as 1/r, which is where the 1/delta on the outer-edge
 ///     points comes from.
 ///
-/// Both of those are asserted in Tests/DiscSpringTests.cs rather than left as
-/// prose, because they are the cheapest check that the four stress formulas have
-/// not been transcribed wrongly.
+/// Both are asserted in Tests/DiscSpringTests.cs, but they cannot see everything: the
+/// identity holds just as well when the common term of BOTH outer-edge stresses has the
+/// wrong sign. That is how sigma_III and sigma_IV were wrong here until December 2026
+/// (sigma_III up to four times too small on a series C disc). The values that settle it
+/// are the calculated stresses printed in the DIN 2093 tables and in SPIROL's design
+/// guide, and the tests now carry some of them.
 ///
 /// Notation, all in the DIN 2092 symbols:
 ///   De, Di   outer / inner diameter, mm
 ///   t        material thickness, mm
 ///   t'       reduced thickness of a spring WITH contact surfaces, mm
 ///   l0       free overall height, mm
-///   h0       free cone height = l0 - t' , mm (= the deflection to flat)
+///   h0       free cone height = l0 - t, mm. DIN 2093 states its travel limit
+///            (0,75 h0) and its smallest preload (0,15 h0) on this one
+///   h0'      l0 - t', mm: the cone height the equations use, and the travel to flat.
+///            The two differ only for a spring with contact surfaces
 ///   s        deflection of a SINGLE disc, mm
 ///   delta    De/Di
 /// </summary>
@@ -52,8 +58,7 @@ public class DiscSpringEngine
 
     /// <summary>
     /// t' (mm), the reduced thickness. Only read when <see cref="HasContactSurfaces"/>
-    /// is set. 0 means "use the usual 0,94 t", which is the ratio the Group 3 sizes
-    /// of DIN 2093 are built around.
+    /// is set. 0 means "use the DIN 2093 ratio", see <see cref="ReducedThicknessRatio"/>.
     /// </summary>
     public double ReducedThickness { get; set; }
 
@@ -64,21 +69,36 @@ public class DiscSpringEngine
     public string MaterialGrade { get; set; } = "51CrV4";
 
     /// <summary>
-    /// Permissible value for the CALCULATED stress at point I at the flat position,
-    /// MPa. 2600 is the DIN 2093 practice figure for spring steel; it is far above
-    /// the yield strength on purpose - sigma_I is a theoretical edge stress that a
-    /// real disc relieves by local yielding (setting) on its first few strokes.
-    /// Editable, because it is a material property and the module takes other
-    /// materials.
+    /// The DIN 2093 limit for |sigma_OM| at the largest deflection, for a load that stands
+    /// still or seldom changes (11.1). It is stated for spring steel to DIN EN 10089 and
+    /// DIN EN 10132-4 only. Above it the spring loses more of its force with time.
     /// </summary>
-    public double PermissibleStaticStress { get; set; } = 2600;
+    public const double SpringSteelStaticLimit = 1600;
 
     /// <summary>
-    /// sigma_O,zul (MPa) - the permissible UPPER stress for a fatigue application,
-    /// read off the DIN 2093 fatigue diagram for the spring's group at the actual
-    /// lower stress. 0 means "not supplied", and the fatigue rows then say so
-    /// instead of inventing a limit. The diagrams themselves are not digitised -
-    /// see the note on this in CLAUDE.md.
+    /// The user's own limit for |sigma_OM|, MPa. Null means the DIN 2093 figure where there
+    /// is one. Kept apart from <see cref="PermissibleStaticStress"/>, so an automatic value
+    /// is never written back into its own input.
+    /// </summary>
+    public double? PermissibleStaticStressInput { get; set; }
+
+    /// <summary>The limit used, MPa. 0 when the standard has none for this material.</summary>
+    public double PermissibleStaticStress =>
+        PermissibleStaticStressInput is double own ? own
+        : IsDin2093SpringSteel ? SpringSteelStaticLimit
+        : 0;
+
+    public bool StaticLimitKnown => PermissibleStaticStress > 0;
+
+    /// <summary>True for the steel DIN 2093's permissible stresses are written for.</summary>
+    public bool IsDin2093SpringSteel => MaterialGrade == "51CrV4";
+
+    /// <summary>What the spring has to survive. Decides which fatigue line is the required one.</summary>
+    public DiscSpringDuty Duty { get; set; } = DiscSpringDuty.Static;
+
+    /// <summary>
+    /// sigma_O,zul (MPa) - the user's own permissible UPPER stress, for example a maker's
+    /// figure for shot peened discs. 0 means "use the lines of DIN 2093".
     /// </summary>
     public double PermissibleUpperStress { get; set; }
 
@@ -105,7 +125,8 @@ public class DiscSpringEngine
     public double DiameterRatio { get; set; }        // delta = De/Di
     public double CalcThickness { get; set; }        // t' used in the equations (= t when plain)
     public double ThicknessRatio { get; set; }       // t'/t
-    public double ConeHeight { get; set; }           // h0 = l0 - t'
+    public double ConeHeight { get; set; }           // h0' = l0 - t', what the equations use
+    public double NominalConeHeight { get; set; }    // h0 = l0 - t, what DIN 2093's 0,75 h0 and 0,15 h0 mean
     public double FlatDeflection { get; set; }       // sc = h0
     public double H0OverT { get; set; }              // h0/t' - the shape number
     public double DeOverT { get; set; }              // De/t
@@ -121,7 +142,7 @@ public class DiscSpringEngine
     /// <summary>True when K4 had to be forced to 1 because the t'/t, l0/t pair is out of range.</summary>
     public bool K4FellBack { get; set; }
 
-    /// <summary>DIN 2093 thickness group: 1 (t &lt;= 1,25), 2 (&lt;= 6), 3 (&lt;= 14), 0 outside.</summary>
+    /// <summary>DIN 2093 thickness group: 1 (t &lt; 1,25), 2 (&lt;= 6), 3 (&lt;= 14), 0 outside.</summary>
     public int ThicknessGroup { get; set; }
     /// <summary>Which DIN 2093 series the shape number h0/t resembles: "A", "B", "C" or "" .</summary>
     public string SeriesMatch { get; set; } = "";
@@ -130,9 +151,9 @@ public class DiscSpringEngine
 
     public DiscSpringPoint Position1 { get; set; } = new();
     public DiscSpringPoint Position2 { get; set; } = new();
-    /// <summary>The DIN 2092 recommended travel limit, s = 0,75 h0.</summary>
+    /// <summary>The recommended travel limit, s = 0,75 h0 with h0 = l0 - t.</summary>
     public DiscSpringPoint RecommendedLimit { get; set; } = new();
-    /// <summary>Flat, s = h0. F here is Fc.</summary>
+    /// <summary>Flat, s = h0'. F here is Fc.</summary>
     public DiscSpringPoint Flat { get; set; } = new();
     /// <summary>s/h0 = 0,25 / 0,50 / 0,75 / 1,00, for the characteristic table.</summary>
     public List<DiscSpringPoint> Curve { get; set; } = new();
@@ -161,36 +182,51 @@ public class DiscSpringEngine
 
     // ============ CALCULATED - STRENGTH ============
 
-    /// <summary>|sigma_I| at the flat position - the figure DIN 2093's limit is stated at.</summary>
+    /// <summary>|sigma_OM| at the flat position.</summary>
     public double StaticStressAtFlat { get; set; }
-    /// <summary>Permissible / |sigma_I| at FLAT. Answers "may this disc ever be fully compressed".</summary>
+    /// <summary>Permissible / |sigma_OM| at FLAT. Answers "may this disc ever be fully compressed".</summary>
     public double SafetyFactorStatic { get; set; }
 
-    /// <summary>|sigma_I| at the upper working position s2.</summary>
+    /// <summary>|sigma_OM| at the upper working position s2.</summary>
     public double StaticStressAtPosition2 { get; set; }
     /// <summary>
-    /// Permissible / |sigma_I| at s2 - the static check that governs the design AS
-    /// SPECIFIED, and the one to read first.
-    ///
-    /// Both exist because reporting only the flat-position factor marks a perfectly
-    /// usable design as a failure. DIN 2093 states its 2600 MPa figure at s = h0, so
-    /// that is where it has to be evaluated - but a series A disc is already past it
-    /// at flat (2680 MPa on the module's own worked example) while sitting at 2086 MPa
-    /// at the 0,75 h0 travel limit. One number cannot say both things, and a red FAIL
-    /// on a design that never approaches flat is the interface bug this repo's
-    /// November 2026 review kept finding.
+    /// Permissible / |sigma_OM| at s2 - the check DIN 2093 asks for, because it states its
+    /// figure at the largest deflection the spring sees. The flat position is reported
+    /// beside it as a separate question: is a stop needed?
+    /// Both factors are 0 when there is no limit for the material.
     /// </summary>
     public double SafetyFactorAtPosition2 { get; set; }
     /// <summary>True when s2 reaches the flat position, so the flat-position check is the live one.</summary>
     public bool WorksToFlat { get; set; }
 
-    /// <summary>"II" or "III" - the tensile point with the larger stress at position 2.</summary>
+    /// <summary>
+    /// "II" or "III" - the tensile point that limits the fatigue strength: the one with the
+    /// smaller safety where a DIN 2093 line applies, otherwise the one with the larger
+    /// stress at position 2.
+    /// </summary>
     public string GoverningFatiguePoint { get; set; } = "";
     public double UpperStress { get; set; }          // sigma_o, at s2 (MPa)
     public double LowerStress { get; set; }          // sigma_u, at s1 (MPa)
     public double StressRange { get; set; }          // sigma_h = sigma_o - sigma_u (MPa)
-    public bool FatigueLimitSupplied { get; set; }
-    public double SafetyFactorFatigue { get; set; }
+
+    /// <summary>True when the user entered an own permissible upper stress.</summary>
+    public bool FatigueLimitSupplied => PermissibleUpperStress > 0;
+    /// <summary>True when the load is meant to change often, so fatigue has to be judged.</summary>
+    public bool IsCyclic => Duty != DiscSpringDuty.Static || FatigueLimitSupplied;
+
+    /// <summary>The three DIN 2093 lines at this lower stress. Empty when they do not apply.</summary>
+    public List<DiscSpringFatigueLimit> FatigueLimits { get; set; } = new();
+    /// <summary>Why the DIN 2093 diagrams do not cover this case. Empty when they do.</summary>
+    public List<string> FatigueNotes { get; set; } = new();
+    /// <summary>The upper stress the fatigue check was made against, MPa. 0 when there was no check.</summary>
+    public double FatigueUpperLimit { get; set; }
+    /// <summary>
+    /// Allowed stress range / actual stress range, for the chosen duty or the user's own
+    /// limit. Null when the load is static, when nothing moves, or when there is no limit.
+    /// </summary>
+    public double? SafetyFactorFatigue { get; set; }
+    /// <summary>Between which of the three DIN 2093 lines the spring falls. Empty without them.</summary>
+    public string ExpectedLife { get; set; } = "";
 
     // ============ REFERENCE DATA ============
 
@@ -223,6 +259,34 @@ public class DiscSpringEngine
         ("C", 1.30, 40, "soft, long travel - close to the turn-over limit"),
     };
 
+    /// <summary>
+    /// The fatigue lines of DIN 2093:2006-03, Figures 5 to 7: permissible upper stress over
+    /// lower stress for discs that are NOT shot peened, 99 % survival. Straight-line fits
+    /// to values read off the figures, rounded down so they stay at or just below the
+    /// printed lines (within 1 %). They are not the standard's own numbers.
+    ///
+    /// Figures 5 (t &lt; 1,25) and 6 (up to 6 mm) share one set. Their upper lines start at
+    /// the same stress; Figure 6 only looks steeper because its horizontal axis is drawn
+    /// slightly out of scale, which its own sigma_U diagonal shows (1042 at 1000).
+    /// </summary>
+    public static SpringFatigueLine FatigueLine(double thickness, DiscSpringDuty duty)
+    {
+        bool thick = thickness > 6.0;
+        double slope = thick ? 0.48 : 0.50;
+        double plateau = thick ? 1200 : 1300;
+        string source = thickness < 1.25 ? "DIN 2093 Figure 5 (t below 1.25 mm)"
+            : thick ? "DIN 2093 Figure 7 (t above 6 mm, up to 14 mm)"
+            : "DIN 2093 Figure 6 (t from 1.25 to 6 mm)";
+
+        double start = duty switch
+        {
+            DiscSpringDuty.Cycles1e5 => thick ? 780 : 980,
+            DiscSpringDuty.Cycles5e5 => thick ? 715 : 840,
+            _ => thick ? 650 : 740,
+        };
+        return new SpringFatigueLine(start, slope, plateau, source);
+    }
+
     // ============ SHARED WITH THE PAGE ============
 
     /// <summary>
@@ -230,11 +294,39 @@ public class DiscSpringEngine
     /// to validate h0 = l0 - t' &gt; 0 BEFORE Calculate runs, and a second copy of
     /// this rule in the page is exactly the drift this repo keeps being bitten by.
     /// </summary>
-    public static double EffectiveThickness(double thickness, bool hasContactSurfaces, double reducedThickness)
+    public static double EffectiveThickness(double thickness, bool hasContactSurfaces, double reducedThickness, double freeHeight)
     {
         if (!hasContactSurfaces) return thickness;
-        double t = reducedThickness > 0 ? reducedThickness : 0.94 * thickness;
+        double t = reducedThickness > 0 ? reducedThickness : ReducedThicknessRatio(thickness, freeHeight) * thickness;
         return t > thickness ? thickness : t;
+    }
+
+    /// <summary>
+    /// t'/t when the user enters no t': 0,96 for series C, 0,94 for A and B (DIN 2093,
+    /// note a under its tables). The dividing line is ours: the discs with contact surfaces
+    /// in those tables have h0/t up to 0,81 in series B and from 1,09 in series C, and
+    /// 0,95 is halfway.
+    /// </summary>
+    public static double ReducedThicknessRatio(double thickness, double freeHeight) =>
+        thickness > 0 && (freeHeight - thickness) / thickness >= 0.95 ? 0.96 : 0.94;
+
+    /// <summary>
+    /// The DIN 2093 series a shape resembles, or "" when it sits between two. Judged on
+    /// h0/t with h0 = l0 - t, which is how the standard defines its series. A window of
+    /// 0,12 around the nominal ratio, and not more: at 0,20 nothing between A and B could
+    /// ever come back unmatched. Series C reaches down to 1,05, because its own thickest
+    /// discs have 1,09 and 1,11.
+    /// </summary>
+    public static string SeriesFor(double thickness, double freeHeight)
+    {
+        if (thickness <= 0 || freeHeight <= thickness) return "";
+        double shape = (freeHeight - thickness) / thickness;
+        foreach (var g in SeriesGuide)
+        {
+            double low = g.Series == "C" ? 1.05 : g.H0OverT - 0.12;
+            if (shape >= low - 1e-9 && shape <= g.H0OverT + 0.12 + 1e-9) return g.Series;
+        }
+        return "";
     }
 
     // ============ MAIN CALCULATION ============
@@ -258,13 +350,14 @@ public class DiscSpringEngine
 
         // t' = t for a spring without contact surfaces, which is what collapses K4
         // to 1 and every formula below to its plain form.
-        CalcThickness = EffectiveThickness(Thickness, HasContactSurfaces, ReducedThickness);
+        CalcThickness = EffectiveThickness(Thickness, HasContactSurfaces, ReducedThickness, FreeHeight);
         ThicknessRatio = SafeDivide(CalcThickness, Thickness);
 
         // h0 is measured with the thickness the equations use, so a Group 3 spring
         // of the same free height has a slightly LARGER cone height than its
         // nominal thickness would suggest.
         ConeHeight = FreeHeight - CalcThickness;
+        NominalConeHeight = FreeHeight - Thickness;
         FlatDeflection = ConeHeight;
 
         H0OverT = SafeDivide(ConeHeight, CalcThickness);
@@ -279,22 +372,12 @@ public class DiscSpringEngine
         Mass = area * Thickness * Density;
 
         ThicknessGroup = Thickness <= 0 ? 0
-            : Thickness <= 1.25 ? 1
+            : Thickness < 1.25 ? 1
             : Thickness <= 6.0 ? 2
             : Thickness <= 14.0 ? 3
             : 0;
 
-        SeriesMatch = "";
-        if (H0OverT > 0)
-        {
-            var best = SeriesGuide.OrderBy(g => Math.Abs(g.H0OverT - H0OverT)).First();
-            // Only claim a resemblance when it is one. A spring halfway between two
-            // series is not series A because A happens to be marginally nearer.
-            // 0,12 and not 0,20: the A-B gap is 0,35, so a 0,20 window overlaps the
-            // midpoint and NOTHING can ever come back unmatched - the guard would be
-            // decoration. A test pins that an in-between shape is reported as such.
-            if (Math.Abs(best.H0OverT - H0OverT) <= 0.12) SeriesMatch = best.Series;
-        }
+        SeriesMatch = SeriesFor(Thickness, FreeHeight);
     }
 
     private void CalculateFactors()
@@ -390,7 +473,7 @@ public class DiscSpringEngine
     {
         Position1 = PointAt(Deflection1);
         Position2 = PointAt(Deflection2);
-        RecommendedLimit = PointAt(0.75 * ConeHeight);
+        RecommendedLimit = PointAt(0.75 * NominalConeHeight);
         Flat = PointAt(ConeHeight);
 
         Curve.Clear();
@@ -418,40 +501,120 @@ public class DiscSpringEngine
         StackRate = Position2.Rate * n / i;
     }
 
+    /// <summary>
+    /// Half the last digit a deflection is printed to. Two deflections that print the same
+    /// are the same: a limit typed as 0.675 must not count as past a computed 0.75 x 0.9.
+    /// </summary>
+    public double DeflectionTolerance => Math.Max(5e-4, ConeHeight * 1e-9);
+
     private void CalculateStrength()
     {
-        StaticStressAtFlat = Math.Abs(Flat.StressI);
+        StaticStressAtFlat = Math.Abs(Flat.StressOM);
         SafetyFactorStatic = SafeDivide(PermissibleStaticStress, StaticStressAtFlat);
 
-        StaticStressAtPosition2 = Math.Abs(Position2.StressI);
+        StaticStressAtPosition2 = Math.Abs(Position2.StressOM);
         SafetyFactorAtPosition2 = SafeDivide(PermissibleStaticStress, StaticStressAtPosition2);
 
         WorksToFlat = ConeHeight > 0 && Deflection2 >= ConeHeight - ConeHeight * 1e-9;
 
-        // DIN 2093 assesses fatigue on sigma_II or sigma_III, whichever is the
-        // larger. Which one that is depends on the shape number, so it is decided
-        // at the UPPER position and then the lower stress is read at the SAME
-        // point - a range taken between two different points is not a range.
-        if (Position2.StressII >= Position2.StressIII)
+        CalculateFatigue();
+    }
+
+    private void CalculateFatigue()
+    {
+        FatigueLimits.Clear();
+        ExpectedLife = "";
+        FatigueUpperLimit = 0;
+        SafetyFactorFatigue = null;
+        FatigueNotes = FindFatigueNotes();
+
+        var ii = (Lower: Position1.StressII, Upper: Position2.StressII);
+        var iii = (Lower: Position1.StressIII, Upper: Position2.StressIII);
+
+        // DIN 2093 looks at the larger tensile stress. The lower stress counts too, though,
+        // so where a line applies both points are held against it and the weaker one
+        // governs. Both stresses are then read at that ONE point.
+        bool pointII = ii.Upper >= iii.Upper;
+        if (FatigueNotes.Count == 0 && !FatigueLimitSupplied)
         {
-            GoverningFatiguePoint = "II";
-            UpperStress = Position2.StressII;
-            LowerStress = Position1.StressII;
-        }
-        else
-        {
-            GoverningFatiguePoint = "III";
-            UpperStress = Position2.StressIII;
-            LowerStress = Position1.StressIII;
+            var line = FatigueLine(Thickness, Duty == DiscSpringDuty.Static ? DiscSpringDuty.Endurance : Duty);
+            if (line.SafetyFactor(ii.Lower, ii.Upper) is double sII
+                && line.SafetyFactor(iii.Lower, iii.Upper) is double sIII)
+                pointII = sII <= sIII;
         }
 
+        GoverningFatiguePoint = pointII ? "II" : "III";
+        (LowerStress, UpperStress) = pointII ? ii : iii;
         StressRange = UpperStress - LowerStress;
 
-        FatigueLimitSupplied = PermissibleUpperStress > 0;
-        SafetyFactorFatigue = FatigueLimitSupplied
-            ? SafeDivide(PermissibleUpperStress, UpperStress)
-            : 0;
+        // The figures start at a lower stress of zero.
+        if (FatigueNotes.Count == 0 && LowerStress < 0)
+            FatigueNotes.Add($"point {GoverningFatiguePoint} is still in compression at position 1 " +
+                             $"({LowerStress:F0} MPa), and the figures start at a lower stress of 0");
+
+        if (FatigueNotes.Count == 0)
+        {
+            foreach (var duty in new[] { DiscSpringDuty.Cycles1e5, DiscSpringDuty.Cycles5e5, DiscSpringDuty.Endurance })
+            {
+                var line = FatigueLine(Thickness, duty);
+                FatigueLimits.Add(new DiscSpringFatigueLimit(duty, line.UpperStress(LowerStress),
+                    line.SafetyFactor(LowerStress, UpperStress)));
+            }
+
+            if (StressRange > 0)
+                ExpectedLife = FatigueLimits[2].Safety >= 1 ? "≥ 2·10⁶"
+                    : FatigueLimits[1].Safety >= 1 ? "5·10⁵ to 2·10⁶"
+                    : FatigueLimits[0].Safety >= 1 ? "10⁵ to 5·10⁵"
+                    : "< 10⁵";
+        }
+
+        if (StressRange <= 0) return;
+
+        if (FatigueLimitSupplied)
+        {
+            FatigueUpperLimit = PermissibleUpperStress;
+            SafetyFactorFatigue = Math.Max(PermissibleUpperStress - LowerStress, 0) / StressRange;
+        }
+        else if (Duty != DiscSpringDuty.Static && FatigueLimits.Find(l => l.Duty == Duty) is { } required)
+        {
+            FatigueUpperLimit = required.UpperStress;
+            SafetyFactorFatigue = required.Safety;
+        }
     }
+
+    /// <summary>
+    /// The conditions DIN 2093 puts on its fatigue figures (11.2.1). Outside them the
+    /// standard says there are no sufficient values, so none is made up.
+    /// </summary>
+    private List<string> FindFatigueNotes()
+    {
+        var notes = new List<string>();
+
+        if (!IsDin2093SpringSteel)
+            notes.Add("the figures are for spring steel, not for this material");
+        if (ThicknessGroup == 0)
+            notes.Add("the figures end at a thickness of 14 mm");
+        if (ParallelCount > 1)
+            notes.Add("the figures are for single discs or discs stacked in series, not for discs nested in parallel");
+        if (SeriesCount > 10)
+            notes.Add("the figures cover at most 10 discs in series");
+        if (Deflection1 < SmallestPreload - DeflectionTolerance)
+            notes.Add($"the figures need a preload of at least 0.15 h₀ = {SmallestPreload:F3} mm");
+        if (Deflection2 > ConeHeight + DeflectionTolerance)
+            notes.Add("the disc is pressed past flat");
+
+        return notes;
+    }
+
+    /// <summary>
+    /// 0,15 h0 (mm). DIN 2093 (11.2) wants a spring under a changing load to be preloaded by
+    /// at least 0,15 to 0,20 h0: presetting leaves tensile residual stress at point I, and
+    /// without the preload cracks start there.
+    /// </summary>
+    public double SmallestPreload => 0.15 * NominalConeHeight;
+
+    /// <summary>A changing load without that preload.</summary>
+    public bool PreloadTooSmall => IsCyclic && Deflection1 < SmallestPreload - DeflectionTolerance;
 
     // ============ THE EQUATIONS ============
 
@@ -520,15 +683,16 @@ public class DiscSpringEngine
     /// on the upper face (compressive), II and III on the lower face (tensile);
     /// I and II are at the inner edge, III and IV at the outer edge, which is where
     /// the 1/delta comes from.
+    ///
+    /// Mind the sign of the (K2 - 2 K3) term at the outer edge. It is negative for every
+    /// ordinary delta, so it ADDS to the tension at point III.
     /// </summary>
     public (double I, double II, double III, double IV) StressesAt(double s)
     {
         if (CalcThickness <= 0 || K1 <= 0 || OuterDiameter <= 0 || DiameterRatio <= 1)
             return (0, 0, 0, 0);
 
-        // The common factor: 4E/(1-nu^2) . t'^2/(K1 De^2) . s/t'  =  4E t' s / ((1-nu^2) K1 De^2)
-        double c = 4.0 * ElasticModulus / (1.0 - PoissonRatio * PoissonRatio)
-                   * CalcThickness * s / (K1 * OuterDiameter * OuterDiameter);
+        double c = StressScale(s);
 
         double x = H0OverT - s / (2.0 * CalcThickness);   // h0/t' - s/(2t')
         double inner = K4 * K2 * x;
@@ -537,11 +701,29 @@ public class DiscSpringEngine
 
         double sI = -c * K4 * (inner + K3);
         double sII = -c * K4 * (inner - K3);
-        double sIII = c * K4 * invDelta * (outer + K3);
-        double sIV = c * K4 * invDelta * (outer - K3);
+        double sIII = c * K4 * invDelta * (K3 - outer);
+        double sIV = -c * K4 * invDelta * (K3 + outer);
 
         return (sI, sII, sIII, sIV);
     }
+
+    /// <summary>
+    /// The common stress factor: 4E/(1-nu^2) . t'^2/(K1 De^2) . s/t'
+    /// = 4E t' s / ((1-nu^2) K1 De^2).
+    /// </summary>
+    private double StressScale(double s) =>
+        4.0 * ElasticModulus / (1.0 - PoissonRatio * PoissonRatio)
+        * CalcThickness * s / (K1 * OuterDiameter * OuterDiameter);
+
+    /// <summary>
+    /// sigma_OM, the calculated stress at the middle of the section, MPa: -(3/pi) . c . K4.
+    /// It is proportional to the deflection. DIN 2093 states its static limit on this one
+    /// and its tables print it, which is what the tests compare it with.
+    /// </summary>
+    public double StressOMAt(double s) =>
+        CalcThickness <= 0 || K1 <= 0 || OuterDiameter <= 0 || DiameterRatio <= 1
+            ? 0
+            : -3.0 / Math.PI * StressScale(s) * K4;
 
     private DiscSpringPoint PointAt(double s)
     {
@@ -554,6 +736,7 @@ public class DiscSpringEngine
         {
             Deflection = s,
             DeflectionRatio = SafeDivide(s, ConeHeight),
+            NominalRatio = SafeDivide(s, NominalConeHeight),
             Force = f,
             Rate = RateAt(s),
             Energy = EnergyAt(s),
@@ -561,6 +744,7 @@ public class DiscSpringEngine
             StressII = sII,
             StressIII = sIII,
             StressIV = sIV,
+            StressOM = StressOMAt(s),
             StackForce = f * n,
             StackDeflection = s * i,
             StackLength = StackFreeLengthFor(s),
@@ -628,18 +812,19 @@ public class DiscSpringEngine
         // 0.75 x 0.9 differ in the last bit of a double, which fired the warning AT
         // the recommended limit - and printed "0.68 mm is above 0.68 mm".
         //
-        // It is half of the last digit a deflection is PRINTED to (0.001 mm), not a
-        // machine epsilon: re-entering the force the results show, which carries one
+        // DeflectionTolerance is half of the last digit a deflection is PRINTED to
+        // (0.001 mm), not a machine epsilon: re-entering the force the results show, which carries one
         // decimal, inverts to an s about 1e-6 mm past the limit - a thousand times
         // the epsilon, and indistinguishable from the limit on screen.
-        double tol = Math.Max(5e-4, ConeHeight * 1e-9);
+        double tol = DeflectionTolerance;
+        double limit = 0.75 * NominalConeHeight;
 
         if (Deflection2 > ConeHeight + tol)
-            w.Add($"Deflection s₂ = {Deflection2:F3} mm exceeds the flat position h₀ = {ConeHeight:F3} mm. " +
+            w.Add($"Deflection s₂ = {Deflection2:F3} mm exceeds the flat position at {ConeHeight:F3} mm. " +
                   "Past flat the disc bears on its edges and none of these equations apply.");
-        else if (Deflection2 > 0.75 * ConeHeight + tol)
-            w.Add($"Deflection s₂ = {Deflection2:F3} mm is above the 0.75 h₀ = {0.75 * ConeHeight:F3} mm " +
-                  "that DIN 2092 recommends as the travel limit. The characteristic and the stresses are both " +
+        else if (Deflection2 > limit + tol)
+            w.Add($"Deflection s₂ = {Deflection2:F3} mm is above 0.75 h₀ = {limit:F3} mm, " +
+                  "the recommended travel limit. The characteristic and the stresses are both " +
                   "least reliable in the last quarter of the travel.");
 
         if (CharacteristicTurnsOver)
@@ -649,26 +834,36 @@ public class DiscSpringEngine
 
         if (ThicknessGroup == 0 && Thickness > 0)
             w.Add($"Thickness t = {Thickness:F2} mm is outside the DIN 2093 range (up to 14 mm), so the group, the " +
-                  "contact-surface construction and the 2600 MPa static figure are all extrapolations.");
+                  "contact-surface construction and the DIN 2093 stress limits do not cover it.");
 
         if (ThicknessGroup == 3 && !HasContactSurfaces)
             w.Add("Group 3 thickness (above 6 mm) without contact surfaces. DIN 2093 gives this group reduced-thickness " +
-                  "contact surfaces; without them the load is carried on a sharp edge and K4 = 1 overstates the force.");
+                  "contact surfaces. If your disc has them, switch them on: the stresses and the force near flat change.");
 
         // Two different statements, and conflating them marks a usable design as a
         // failure. The first is about the design; the second is about the disc.
-        if (SafetyFactorAtPosition2 > 0 && SafetyFactorAtPosition2 < 1.0)
-            w.Add($"Calculated stress at point I at the working position is {StaticStressAtPosition2:F0} MPa " +
-                  $"against a permissible {PermissibleStaticStress:F0} MPa. This design is overstressed as specified.");
+        if (!StaticLimitKnown)
+            w.Add("DIN 2093 has a static stress limit for spring steel only. Enter your spring maker's limit for " +
+                  "σ_OM to have this material judged.");
+        else if (SafetyFactorAtPosition2 > 0 && SafetyFactorAtPosition2 < 1.0)
+            w.Add($"The calculated stress σ_OM at the working position is {StaticStressAtPosition2:F0} MPa against a " +
+                  $"permissible {PermissibleStaticStress:F0} MPa. This design is overstressed as specified and will " +
+                  "lose more of its force with time.");
         else if (SafetyFactorStatic > 0 && SafetyFactorStatic < 1.0 && !WorksToFlat)
             w.Add($"At the working position the disc is within the permissible stress, but at the FLAT position " +
-                  $"point I would reach {StaticStressAtFlat:F0} MPa against a permissible " +
-                  $"{PermissibleStaticStress:F0} MPa. Nothing must be able to compress it that far - fit a stop. " +
-                  "This is normal for a series A shape and is most of the reason DIN 2092 limits the travel.");
+                  $"σ_OM would reach {StaticStressAtFlat:F0} MPa against a permissible " +
+                  $"{PermissibleStaticStress:F0} MPa. Nothing must be able to compress it that far - fit a stop.");
 
-        if (Deflection1 > 0 && Deflection1 < 0.15 * ConeHeight - tol)
-            w.Add($"Lower position s₁ = {Deflection1:F3} mm is under 0.15 h₀. A fatigue-loaded stack is usually " +
-                  "preloaded past that point, both to keep the discs seated and to lift the whole cycle away from zero stress.");
+        if (PreloadTooSmall)
+            w.Add($"Lower position s₁ = {Deflection1:F3} mm is under 0.15 h₀ = {SmallestPreload:F3} mm. DIN 2093 wants a " +
+                  "spring under a changing load to be preloaded by at least 0.15 to 0.20 h₀: below that, cracks can " +
+                  "start at point I, where presetting leaves tensile residual stress.");
+
+        if (SafetyFactorFatigue is double fatigue && fatigue < 1.0)
+            w.Add($"Point {GoverningFatiguePoint} reaches {UpperStress:F0} MPa from a lower stress of {LowerStress:F0} MPa, " +
+                  $"where {FatigueUpperLimit:F0} MPa is allowed for the life asked for.");
+        else if (Duty != DiscSpringDuty.Static && SafetyFactorFatigue is null && StressRange > 0)
+            w.Add($"No fatigue check was possible: {string.Join("; ", FatigueNotes)}.");
 
         if (ParallelCount > 4)
             w.Add($"{ParallelCount} discs in parallel. Friction between nested discs is not modelled here, and it grows " +
@@ -687,11 +882,27 @@ public enum DiscSpringLoadInput
     Force
 }
 
+/// <summary>
+/// How the load changes over the life. The three numbers of cycles are the ones DIN 2093
+/// draws a line for; "seldom changing" loads count as static.
+/// </summary>
+public enum DiscSpringDuty
+{
+    Static,
+    Cycles1e5,
+    Cycles5e5,
+    Endurance
+}
+
+/// <summary>One DIN 2093 fatigue line at the spring's lower stress. Safety is null when nothing moves.</summary>
+public record DiscSpringFatigueLimit(DiscSpringDuty Duty, double UpperStress, double? Safety);
+
 /// <summary>One point on the characteristic: a deflection and everything that follows from it.</summary>
 public class DiscSpringPoint
 {
     public double Deflection { get; set; }       // s, one disc (mm)
-    public double DeflectionRatio { get; set; }  // s/h0
+    public double DeflectionRatio { get; set; }  // s/h0', share of the travel to flat
+    public double NominalRatio { get; set; }     // s/h0, what the 0,75 h0 limit is stated on
     public double Force { get; set; }            // F, one disc (N)
     public double Rate { get; set; }             // dF/ds, one disc (N/mm)
     public double Energy { get; set; }           // W, one disc (Nmm)
@@ -700,6 +911,7 @@ public class DiscSpringPoint
     public double StressII { get; set; }         // MPa, lower face at Di  (tensile)
     public double StressIII { get; set; }        // MPa, lower face at De  (tensile)
     public double StressIV { get; set; }         // MPa, upper face at De  (compressive)
+    public double StressOM { get; set; }         // MPa, middle of the section (compressive)
 
     public double StackForce { get; set; }       // N
     public double StackDeflection { get; set; }  // mm

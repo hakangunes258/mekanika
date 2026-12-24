@@ -21,11 +21,23 @@ public class ExtensionSpringEngine
     public double ShearModulus { get; set; } = 81500; // G (MPa)
     public double ElasticModulus { get; set; } = 206000; // E (MPa)
     public double TensileStrength { get; set; } = 1700; // Rm (MPa)
-    public double AllowableShearStress { get; set; }  // τzul (MPa)
+    /// <summary>
+    /// τzul = 0,45·Rm (MPa), EN 13906-2, for the uncorrected stress. Always derived from
+    /// the current Rm, so a changed Rm cannot keep the first calculation's limit.
+    /// </summary>
+    public double AllowableShearStress { get; private set; }
     public string MaterialGrade { get; set; } = "SH";
 
     // Input Parameters - Loading (deflection-based)
-    public double InitialTension { get; set; }        // F0 - initial tension (N)
+    /// <summary>F0 as entered (N); 0 means "work it out".</summary>
+    public double InitialTensionInput { get; set; }
+    /// <summary>
+    /// How the spring is wound. It decides how much initial tension can be wound in:
+    /// more on a winding bench than on an automatic coiler.
+    /// </summary>
+    public string CoilingMethod { get; set; } = CoilingAutomatic;
+    public const string CoilingAutomatic = "Automatic";
+    public const string CoilingBench = "WindingBench";
     public double Deflection1Input { get; set; }      // s1 - deflection at position 1 (mm)
     public double Deflection2Input { get; set; }      // s2 - deflection at position 2 (mm)
 
@@ -63,19 +75,27 @@ public class ExtensionSpringEngine
     public double MaxLength { get; set; }             // Lmax = L0 + smax (mm)
 
     // Calculated Values - Initial Tension
-    public double InitialTensionMin { get; set; }     // F0 min (N)
-    public double InitialTensionMax { get; set; }     // F0 max (N)
+    /// <summary>
+    /// F0 used in the calculation (N): the entered value, or the achievable one. Kept
+    /// apart from the input, because writing it back there froze the first automatic
+    /// value and every later run used it, whatever the wire diameter had become.
+    /// </summary>
+    public double InitialTension { get; private set; }
+    /// <summary>F0 that can be wound in, EN 13906-2 Eq. (13) and (14) (N).</summary>
+    public double InitialTensionMax { get; private set; }
     public double InitialStress { get; set; }         // τ0 (MPa)
 
-    // Calculated Values - Body Stress (uncorrected - without Wahl factor for display)
-    public double WahlFactor { get; set; }            // k (stress correction factor)
+    // Calculated Values - Body Stress. The static check runs on the uncorrected stress.
+    /// <summary>k by Bergstraesser, (w + 0,5)/(w - 0,75), for the dynamic stresses only.</summary>
+    public double CorrectionFactor { get; private set; }
     public double ShearStress0 { get; set; }          // τ0 at F0 (MPa) - uncorrected
     public double ShearStress1 { get; set; }          // τ1 at F1 (MPa) - uncorrected
     public double ShearStress2 { get; set; }          // τ2 at F2 (MPa) - uncorrected
     public double ShearStressMax { get; set; }        // τn at Fn (MPa) - uncorrected
-    public double ShearStress1Corrected { get; set; } // τk1 at F1 (MPa) - with Wahl factor
-    public double ShearStress2Corrected { get; set; } // τk2 at F2 (MPa) - with Wahl factor for safety calc
-    public double StressRange { get; set; }           // τkh = τ2 - τ1 (MPa)
+    public double ShearStress1Corrected { get; set; } // τk1 at F1 (MPa)
+    public double ShearStress2Corrected { get; set; } // τk2 at F2 (MPa)
+    public double StressRange { get; set; }           // τ2 - τ1 (MPa) - uncorrected
+    public double CorrectedStressRange { get; private set; } // τkh (MPa)
 
     // Calculated Values - Hook Stress
     public double HookBendingStress { get; set; }     // σB (MPa)
@@ -89,7 +109,13 @@ public class ExtensionSpringEngine
     /// <summary>K2, torsional concentration from the bend radius. Never below 1.</summary>
     public double HookShearFactor { get; set; }
 
-    // Calculated Values - Safety (based on Position 2 or Max if no position defined)
+    /// <summary>True when at least one working deflection was given. Without one there is
+    /// no load to judge, so the safety factors stay 0 and the page does not show them.</summary>
+    public bool HasWorkingPosition => Deflection1Input > 0 || Deflection2Input > 0;
+    /// <summary>The larger of F1 and F2 (N), whichever position was entered first.</summary>
+    public double WorkingForce { get; private set; }
+
+    // Calculated Values - Safety at the working force
     public double SafetyFactorBody { get; set; }      // νs body
     public double SafetyFactorHook { get; set; }      // νs hook - the lower of the two below
     public double SafetyFactorHookBending { get; set; } // σB against 0.70·Rm
@@ -97,23 +123,6 @@ public class ExtensionSpringEngine
     public string HookCriticalMode { get; set; } = ""; // "Bending" or "Shear" - which governs the hook
     public string CriticalLocation { get; set; } = "Body"; // "Body" or "Hook"
     public double CriticalSafetyFactor { get; set; } // The lower of body/hook
-
-    // Calculated Values - Fatigue Analysis
-    public double FatigueMeanStress { get; set; }
-    public double FatigueStressAmplitude { get; set; }
-    public double FatigueStressRatio { get; set; }
-    public double FatigueEnduranceLimit { get; set; }
-    public double FatigueSafetyFactor { get; set; }
-    public double FatigueEstimatedCycles { get; set; }
-    /// <summary>
-    /// Fatigue safety at the HOOK, which is where extension springs break. The
-    /// check used to cover the body only, while the page's own text said so.
-    /// </summary>
-    public double FatigueHookSafetyFactor { get; set; }
-    /// <summary>The lower of the body and hook fatigue safeties.</summary>
-    public double FatigueGoverningSafetyFactor { get; set; }
-    /// <summary>"body" or "hook", whichever produced the governing safety.</summary>
-    public string FatigueGoverningSite { get; set; } = "";
 
     // Calculated Values - Natural Frequency
     public double NaturalFrequency { get; set; }      // fe (Hz)
@@ -193,93 +202,6 @@ public class ExtensionSpringEngine
         ApplyHookForceLimit();
         CalculateSafety();
         CalculateNaturalFrequency();
-        
-        // Perform fatigue analysis only if there is a stress cycle
-        if (Deflection1Input > 0 && Deflection2Input > 0 && Deflection1Input != Deflection2Input)
-        {
-            CalculateFatigue();
-        }
-    }
-
-    private void CalculateFatigue()
-    {
-        // On the CORRECTED body stress. EN 13906-2 applies the stress correction
-        // factor k to a dynamically loaded spring; running fatigue on the
-        // uncorrected stress took the safety factor from 2,98 to 3,53 on the
-        // default spring - 18 % optimistic, and inconsistent with the static
-        // check beside it, which did correct.
-        FatigueMeanStress = (ShearStress1Corrected + ShearStress2Corrected) / 2;
-        FatigueStressAmplitude = Math.Abs(ShearStress2Corrected - ShearStress1Corrected) / 2;
-
-        if (ShearStress2Corrected > 0)
-        {
-            FatigueStressRatio = ShearStress1Corrected / ShearStress2Corrected;
-        }
-
-        // Endurance limit estimation
-        FatigueEnduranceLimit = 0.30 * TensileStrength;
-
-        // Ultimate shear strength estimation
-        double ultimateShear = 0.65 * TensileStrength;
-
-        if (FatigueStressAmplitude > 0)
-        {
-            // Goodman relation for fatigue safety factor
-            double goodmanValue = (FatigueStressAmplitude / FatigueEnduranceLimit) + (FatigueMeanStress / ultimateShear);
-            FatigueSafetyFactor = 1.0 / goodmanValue;
-        }
-        else
-        {
-            FatigueSafetyFactor = 999;
-        }
-
-        // ---- The hook, which is where extension springs actually break ----
-        //
-        // The body was the only thing checked, while the page's own text says the
-        // hook is the failure site. The hook stresses scale with the force, so
-        // the two working positions give the amplitude and mean directly.
-        FatigueHookSafetyFactor = 999;
-        if (Force2 > 0 && HookType != "Threaded")
-        {
-            double hookAtF2 = Math.Max(HookBendingStress, HookShearStress);
-            if (hookAtF2 > 0 && Force2 > Force1)
-            {
-                double hookAtF1 = hookAtF2 * Force1 / Force2;
-                double hookMean = (hookAtF1 + hookAtF2) / 2;
-                double hookAmplitude = (hookAtF2 - hookAtF1) / 2;
-
-                // Bending governs at the hook, so it is judged against a bending
-                // endurance limit rather than a shear one.
-                double hookEndurance = 0.40 * TensileStrength;
-                double hookUltimate = TensileStrength;
-
-                if (hookAmplitude > 0)
-                {
-                    double g = hookAmplitude / hookEndurance + hookMean / hookUltimate;
-                    FatigueHookSafetyFactor = g > 0 ? 1.0 / g : 999;
-                }
-            }
-        }
-
-        FatigueGoverningSafetyFactor = Math.Min(FatigueSafetyFactor, FatigueHookSafetyFactor);
-        FatigueGoverningSite = FatigueHookSafetyFactor < FatigueSafetyFactor ? "hook" : "body";
-        
-        // Estimate cycles to failure (simplified S-N curve)
-        if (FatigueStressAmplitude < FatigueEnduranceLimit * 0.3)
-        {
-            FatigueEstimatedCycles = double.PositiveInfinity;
-        }
-        else if (FatigueStressAmplitude < FatigueEnduranceLimit)
-        {
-            double ratio = FatigueStressAmplitude / FatigueEnduranceLimit;
-            FatigueEstimatedCycles = Math.Pow(10, 7 - 3 * (ratio - 0.3) / 0.7);
-        }
-        else
-        {
-            double ratio = FatigueStressAmplitude / FatigueEnduranceLimit;
-            FatigueEstimatedCycles = Math.Pow(10, 6 - 4 * (ratio - 1));
-            if (FatigueEstimatedCycles < 1000) FatigueEstimatedCycles = 1000;
-        }
     }
 
     private void CalculateGeometry()
@@ -355,30 +277,19 @@ public class ExtensionSpringEngine
 
     private void CalculateInitialTension()
     {
-        // Initial tension range per EN 13906-2: τ0 = 0.05 to 0.20 × Rm
-        double tau0Min = 0.05 * TensileStrength;
-        double tau0Max = 0.20 * TensileStrength;
-        
-        // Adjust based on spring index
-        if (SpringIndex > 8)
-        {
-            tau0Max *= 0.8;
-        }
-        else if (SpringIndex < 5)
-        {
-            tau0Min *= 1.2;
-        }
+        // The initial stress that can be wound in, EN 13906-2 Eq. (13) and (14). It falls
+        // with the spring index, because a slack coil cannot be pressed against its
+        // neighbour. The equations are given for patented drawn wire and for oil tempered
+        // FD wire; for other grades they are an estimate, and the page says so.
+        double achievable = CoilingMethod == CoilingBench
+            ? (0.135 - 0.00625 * SpringIndex) * TensileStrength
+            : (0.075 - 0.00375 * SpringIndex) * TensileStrength;
 
         // Convert stress to force: F0 = τ0 × π × d³ / (8 × Dm)
         double forceConstant = (Math.PI * Math.Pow(WireDiameter, 3)) / (8 * MeanCoilDiameter);
-        InitialTensionMin = tau0Min * forceConstant;
-        InitialTensionMax = tau0Max * forceConstant;
+        InitialTensionMax = Math.Max(achievable, 0) * forceConstant;
 
-        // Use provided initial tension or calculate default
-        if (InitialTension <= 0)
-        {
-            InitialTension = (InitialTensionMin + InitialTensionMax) / 2;
-        }
+        InitialTension = InitialTensionInput > 0 ? InitialTensionInput : InitialTensionMax;
 
         // Calculate actual initial stress
         InitialStress = InitialTension / forceConstant;
@@ -392,31 +303,25 @@ public class ExtensionSpringEngine
 
         SpringRate = SpringRateCalculated;
 
-        // Wahl correction factor (for safety calculations only)
-        double c = SpringIndex;
-        WahlFactor = (4 * c - 1) / (4 * c - 4) + 0.615 / c;
+        CorrectionFactor = SpringIndex > 0.75 ? (SpringIndex + 0.5) / (SpringIndex - 0.75) : 1;
 
-        // Allowable shear stress (0.45 × Rm for static)
-        if (AllowableShearStress <= 0)
-        {
-            AllowableShearStress = 0.45 * TensileStrength;
-        }
-        
+        // EN 13906-2: 0,45·Rm for a statically loaded spring, on the UNCORRECTED stress.
+        AllowableShearStress = 0.45 * TensileStrength;
+
         // Maximum force and deflection (theoretical limits)
         // τmax = (8 × F × Dm) / (π × d³) → F = τmax × π × d³ / (8 × Dm)
         double stressConstant = (8 * MeanCoilDiameter) / (Math.PI * Math.Pow(WireDiameter, 3));
         MaxForceBody = AllowableShearStress / stressConstant;
         MaxForce = MaxForceBody;
         MaxForceLimitedBy = "body";
-        MaxDeflection = (MaxForce - InitialTension) / SpringRate;
+        MaxDeflection = SpringRate > 0 ? Math.Max((MaxForce - InitialTension) / SpringRate, 0) : 0;
         MaxLength = FreeLength + MaxDeflection;
     }
 
     /// <summary>
     /// The maximum force was taken from the BODY alone, and on this spring the
-    /// hook reaches its limit first: at the 150,2 N the body allows, the hook
-    /// shear stress is 974 MPa against an allowable 765, a safety of 0,79. The
-    /// stated maximum extension was therefore not a safe one.
+    /// hook can reach its limit first, so the stated maximum extension was not a
+    /// safe one.
     ///
     /// Both hook stresses are linear in the force, so each limit is found by
     /// scaling from the design force the hook stresses were computed at. Runs
@@ -427,7 +332,7 @@ public class ExtensionSpringEngine
         MaxForceHook = double.PositiveInfinity;
         if (HookType == "Threaded") return;
 
-        double designForce = (Deflection2 > 0 && Force2 > InitialTension) ? Force2 : MaxForceBody;
+        double designForce = HasWorkingPosition ? WorkingForce : MaxForceBody;
         if (designForce <= 0) return;
 
         double allowableBending = 0.70 * TensileStrength;
@@ -444,6 +349,16 @@ public class ExtensionSpringEngine
             MaxDeflection = SpringRate > 0 ? (MaxForce - InitialTension) / SpringRate : 0;
             if (MaxDeflection < 0) MaxDeflection = 0;
             MaxLength = FreeLength + MaxDeflection;
+        }
+
+        // Without a working position the stresses are shown at the largest force. They were
+        // worked out at the force the body allows, which the hook may not reach.
+        if (!HasWorkingPosition && MaxForceBody > 0)
+        {
+            double share = MaxForce / MaxForceBody;
+            HookBendingStress *= share;
+            HookShearStress *= share;
+            ShearStressMax *= share;
         }
     }
 
@@ -474,12 +389,13 @@ public class ExtensionSpringEngine
             Length2 = Length1;
         }
 
+        WorkingForce = Math.Max(Force1, Force2);
         StrokeLength = Math.Abs(Deflection2 - Deflection1);
     }
 
     private void CalculateBodyStresses()
     {
-        // Shear stress formula (UNCORRECTED - without Wahl factor):
+        // Shear stress formula, uncorrected:
         // τ = (8 × F × Dm) / (π × d³)
         double stressConstant = (8 * MeanCoilDiameter) / (Math.PI * Math.Pow(WireDiameter, 3));
 
@@ -506,16 +422,14 @@ public class ExtensionSpringEngine
             ShearStress2 = ShearStress1;
         }
 
-        // Corrected stresses (with the Wahl factor), used by the safety and the
-        // fatigue checks. Position 1 was never corrected, so the fatigue check
-        // ran on a mixed pair.
-        ShearStress1Corrected = WahlFactor * ShearStress1;
-        ShearStress2Corrected = WahlFactor * ShearStress2;
+        // Corrected for the curvature of the wire. Only a dynamic load needs these.
+        ShearStress1Corrected = CorrectionFactor * ShearStress1;
+        ShearStress2Corrected = CorrectionFactor * ShearStress2;
+        CorrectedStressRange = Math.Abs(ShearStress2Corrected - ShearStress1Corrected);
 
         // Maximum stress (uncorrected)
         ShearStressMax = stressConstant * MaxForce;
 
-        // Stress range (for fatigue)
         StressRange = Math.Abs(ShearStress2 - ShearStress1);
     }
 
@@ -529,6 +443,7 @@ public class ExtensionSpringEngine
             HookShearStress = 0;
             HookStressFactor = 0;
             HookRadius = 0;
+            HookBendingMomentArm = 0;
             return;
         }
 
@@ -581,8 +496,8 @@ public class ExtensionSpringEngine
         // Reported as the governing one of the two, for the single-value row.
         HookStressFactor = Math.Max(HookBendingFactor, HookShearFactor);
 
-        // Design force: use Position 2 force if defined, otherwise use max force
-        double designForce = (Deflection2 > 0 && Force2 > InitialTension) ? Force2 : MaxForce;
+        // At the working force, or at the force the body allows when none was given.
+        double designForce = HasWorkingPosition ? WorkingForce : MaxForce;
 
         // Hook bending stress, moment arm D/2 reduced by the hook type: a raised
         // hook brings the load line closer to the body axis, which is the real
@@ -599,38 +514,23 @@ public class ExtensionSpringEngine
 
     private void CalculateSafety()
     {
-        // Body safety factor based on Position 2 (or max if no position defined)
-        // Using corrected stress (with Wahl factor) for safety calculation
-        double bodyStressForSafety;
-        
-        if (Deflection2 > 0)
-        {
-            // Use Position 2 corrected stress
-            bodyStressForSafety = ShearStress2Corrected;
-        }
-        else
-        {
-            // No position defined, use max stress with Wahl correction
-            bodyStressForSafety = WahlFactor * ShearStressMax;
-        }
+        SafetyFactorBody = SafetyFactorHook = SafetyFactorHookBending = SafetyFactorHookShear = 0;
+        CriticalSafetyFactor = 0;
+        CriticalLocation = "";
+        HookCriticalMode = "";
+        if (!HasWorkingPosition) return;
 
-        if (bodyStressForSafety > 0)
-        {
-            SafetyFactorBody = AllowableShearStress / bodyStressForSafety;
-        }
-        else
-        {
-            SafetyFactorBody = 999;
-        }
+        // EN 13906-2 compares the UNCORRECTED stress with 0,45·Rm.
+        double bodyStress = Math.Max(ShearStress1, ShearStress2);
+        SafetyFactorBody = bodyStress > 0 ? AllowableShearStress / bodyStress : 0;
 
         // Hook safety factor.
         //
-        // EN 13906-2 checks the hook in TWO places: bending at the transition from
-        // the body into the hook, and torsion/shear in the hook bend itself. The
-        // shear stress was being computed and displayed but compared against
-        // nothing, so a hook that was critical in shear reported the (higher)
-        // bending safety factor and the summary named the wrong critical location -
-        // optimistic, on the unsafe side.
+        // This is an extra check, not one of EN 13906-2: the standard has set its limit for
+        // the body low enough to cover the bent loops and asks for no separate loop stress.
+        // It is common practice all the same, and it is the stricter of the two here, so it
+        // stays and governs. The hook is checked in bending at the transition from the body
+        // and in torsion in the bend itself.
         if (HookType == "Threaded")
         {
             // A threaded insert has no hook bend to check.
@@ -676,6 +576,10 @@ public class ExtensionSpringEngine
                           Math.Sqrt(ShearModulus * 1e6 / (8 * rho));
     }
 
+    /// <summary>True when more initial tension was entered than can be wound in. The
+    /// tolerance is the last digit the forces are printed to.</summary>
+    public bool InitialTensionTooHigh => InitialTension > InitialTensionMax + 0.05;
+
     public List<string> Validate()
     {
         var errors = new List<string>();
@@ -692,20 +596,21 @@ public class ExtensionSpringEngine
         if (ActiveCoils < 3)
             errors.Add("Minimum 3 active coils recommended for extension springs");
         
-        if (InitialTension < InitialTensionMin * 0.5)
-            errors.Add($"Initial tension {InitialTension:F1}N is very low (min recommended: {InitialTensionMin:F1}N)");
-        
-        if (InitialTension > InitialTensionMax * 1.5)
-            errors.Add($"Initial tension {InitialTension:F1}N is very high (max recommended: {InitialTensionMax:F1}N)");
+        if (InitialTensionTooHigh)
+            errors.Add($"Initial tension {InitialTension:F1} N is more than the {InitialTensionMax:F1} N that EN 13906-2 gives for {(CoilingMethod == CoilingBench ? "a winding bench" : "an automatic coiler")}. Ask your spring maker before relying on it. ");
 
-        if (Deflection2 > MaxDeflection)
-            errors.Add($"Working deflection {Deflection2:F1}mm exceeds maximum {MaxDeflection:F1}mm");
+        if (InitialTension > MaxForce)
+            errors.Add($"Initial tension {InitialTension:F1} N is already above the largest force the spring allows, {MaxForce:F1} N. ");
 
-        if (CriticalSafetyFactor < 1.0)
-            errors.Add($"Safety factor {CriticalSafetyFactor:F2} is below 1.0 - UNSAFE DESIGN");
+        double largestDeflection = Math.Max(Deflection1, Deflection2);
+        if (largestDeflection > MaxDeflection)
+            errors.Add($"Working deflection {largestDeflection:F1} mm exceeds the maximum {MaxDeflection:F1} mm. ");
 
-        if (SafetyFactorHook < 1.2 && HookType != "Threaded")
-            errors.Add($"Hook safety factor {SafetyFactorHook:F2} is low - consider Raised Hook or Threaded Insert");
+        if (HasWorkingPosition && CriticalSafetyFactor < 1.0)
+            errors.Add($"Safety factor {CriticalSafetyFactor:F2} is below 1.0 - UNSAFE DESIGN. ");
+
+        if (HasWorkingPosition && SafetyFactorHook < 1.2 && HookType != "Threaded")
+            errors.Add($"Hook safety factor {SafetyFactorHook:F2} is low - consider Raised Hook or Threaded Insert. ");
 
         return errors;
     }

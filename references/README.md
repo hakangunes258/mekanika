@@ -43,23 +43,15 @@ without the source. Everything else in the review has been done.
   against the spring index and the winding method.
 
 ### disc-spring — DIN 2092, DIN 2093
-The module is new (Nov 2026) and `IsVerified = false`. Four things need the
-standards, and the first two decide whether what is on screen is right:
+DIN 2093:2006-03 is here and was used in December 2026: static limit on σ_OM, fatigue lines,
+smallest preload, and the table values as a check. `IsVerified = false` still. Missing:
 
-- **DIN 2092's definition of σ_OM**, the reference stress at the cross-section
-  centre. It is not implemented, because its location could not be reconstructed
-  from the four corner formulas — the mean of σ_I and σ_II does not agree with the
-  −(3/π) form, so one of the two is wrong and there is no way to tell which.
-- **Which stress DIN 2093 states the 2600 N/mm² static figure for** — σ_I or σ_OM.
-  The engine applies it to |σ_I| at the flat position, which is the attribution in
-  common use. If it belongs to σ_OM, the static rows are measuring the wrong thing.
-- **The DIN 2093 fatigue diagrams** (permissible upper stress against lower stress,
-  per thickness group and life). σ_O,zul is an input today and the results say where
-  it has to come from.
+- **DIN 2092**, the calculation itself. The formulas agree with every disc in the DIN 2093 tables,
+  but the standard has not been read.
 - **The DIN 2093 dimension tables** (series A, B, C, De 8–250). Not embedded on
   purpose — see the note on quoting standards in CLAUDE.md, and note that wrong
   dimensional data here would feed every number downstream. The series shown on the
-  page is a resemblance test on h₀/t', which is derived rather than reproduced.
+  page is a resemblance test on h₀/t, which is derived rather than reproduced.
 
 Also worth a reference run when one is available: a manufacturer catalogue row
 (Schnorr, Mubea, Christian Bauer) diffed the way the three KISSsoft gear reports
@@ -121,12 +113,6 @@ and the module is built from it. Two things it cannot settle:
 - **Shaft ef above 18 up to 30 mm.** 286-1:2010 prints −25 in Table 4 and +28 for EF in
   Table 2; −28 is used (see `Iso286.cs`). ISO 286-2's ef column, or a corrigendum to 286-1,
   would confirm it.
-### o-ring — ISO 3601-2
-- **ISO 3601-2** (housing dimensions): the permissible squeeze, stretch and gland fill, which it
-  splits by cross-section and diameter. The page uses the ranges manufacturers publish for it.
-- **ISO 3601-1** in full, for its own class A and B tables. Class B was checked on the pages that
-  can be read freely.
-
 
 ### tolerance-stack-up — the new ISO 2768, a reference report
 - **The new edition of ISO 2768.** `Services/Iso2768.cs` carries Table 1 of ISO 2768-1:1989,
@@ -134,6 +120,12 @@ and the module is built from it. Two things it cannot settle:
   it; compare its linear dimension table and its rejection rule (clause 6 of the 1989 edition).
 - A worked stack-up from a commercial tool, with a mean shift and a temperature change.
   `IsVerified = false` until one has been compared.
+
+### o-ring — ISO 3601-2
+- **ISO 3601-2** (housing dimensions): the permissible squeeze, stretch and gland fill, which it
+  splits by cross-section and diameter. The page uses the ranges manufacturers publish for it.
+- **ISO 3601-1** in full, for its own class A and B tables. Class B was checked on the pages that
+  can be read freely.
 
 ### shaft — a reference report; DIN 743 only if it is ever wanted
 The module follows Shigley (Dec 2026) and needs no further standard. `IsVerified = false` until a

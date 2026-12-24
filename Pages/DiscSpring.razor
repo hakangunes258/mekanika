@@ -6,7 +6,7 @@
 
 <div class="page-header">
     <h1><ModuleIcon Type="disc-spring" Size="large" Style="transparent" CustomStyle="margin-right: 12px;" /> Disc Spring Calculator</h1>
-    <p>Disc spring (Belleville washer) design according to DIN 2092, with the groups and series of DIN 2093</p>
+    <p>Disc spring (Belleville washer) design based on DIN 2092, with the groups, series and permissible stresses of DIN 2093</p>
 </div>
 
 <SharedCalculationLoader Module="disc-spring" OnRestore="ApplyShareState" />
@@ -54,7 +54,7 @@
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">
                     The whole free height of the disc, thickness included &mdash; not the cone height.
-                    The cone height h&#8320; = l&#8320; &minus; t' is what the disc can deflect.
+                    The cone height h&#8320; = l&#8320; &minus; t is what the disc can deflect.
                 </small>
             </div>
 
@@ -103,14 +103,15 @@
                 <div class="form-group">
                     <label for="reduced-thickness-t">Reduced Thickness (t')</label>
                     <div class="input-group">
-                        <input id="reduced-thickness-t" type="number" step="0.01" @bind="engine.ReducedThickness" placeholder="blank = 0.94 t" />
+                        <input id="reduced-thickness-t" type="number" step="0.01" @bind="engine.ReducedThickness" placeholder="blank = @AutoThicknessRatio.ToString("F2") t" />
                         <span class="unit">mm</span>
                     </div>
                     <small style="color: #6c757d; font-size: 12px;">
-                        Leave blank for 0.94&nbsp;t, the ratio the DIN 2093 Group 3 sizes are built around.
-                        @if (engine.Thickness > 0)
+                        Leave blank for the DIN 2093 ratio: 0.94&nbsp;t for series A and B, 0.96&nbsp;t for the
+                        tall series C (h&#8320;/t from 0.95). Your maker's value is better if you have it.
+                        @if (engine.Thickness > 0 && engine.FreeHeight > engine.Thickness)
                         {
-                            <text> At t = @engine.Thickness.ToString("F2") mm that is @((0.94 * engine.Thickness).ToString("F2")) mm.</text>
+                            <text> For this disc that is @AutoThicknessRatio.ToString("F2")&nbsp;t = @((AutoThicknessRatio * engine.Thickness).ToString("F2")) mm.</text>
                         }
                     </small>
                 </div>
@@ -173,15 +174,23 @@
             </div>
 
             <div class="form-group">
-                <label for="permissible-static-stress-at-point-i">Permissible Static Stress at Point I</label>
+                <label for="permissible-static-stress-om">Permissible Static Stress (|&sigma;<sub>OM</sub>|)</label>
                 <div class="input-group">
-                    <input id="permissible-static-stress-at-point-i" type="number" step="50" @bind="engine.PermissibleStaticStress" />
+                    <input id="permissible-static-stress-om" type="number" step="50" @bind="engine.PermissibleStaticStressInput"
+                           placeholder="@(engine.IsDin2093SpringSteel ? "blank = 1600" : "from your spring maker")" />
                     <span class="unit">MPa</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">
-                    2600 MPa is the DIN 2093 practice figure for spring steel. It sits far above the yield
-                    strength on purpose: &sigma;<sub>I</sub> is a theoretical edge stress that a real disc
-                    relieves by local yielding on its first strokes.
+                    @if (engine.IsDin2093SpringSteel)
+                    {
+                        <text>Leave blank for 1600 MPa, the DIN 2093 limit for spring steel. It is set for the stress
+                        at the middle of the section, &sigma;<sub>OM</sub>, at the largest deflection.</text>
+                    }
+                    else
+                    {
+                        <text>DIN 2093 has no limit for this material. Without your maker's value the stress is
+                        shown but not judged.</text>
+                    }
                 </small>
             </div>
         </div>
@@ -221,8 +230,8 @@
                     @if (PreviewConeHeight > 0)
                     {
                         <small style="color: #6c757d; font-size: 12px;">
-                            0.75&nbsp;h&#8320; = @((0.75 * PreviewConeHeight).ToString("F3")) mm is the DIN 2092
-                            travel limit; flat is @PreviewConeHeight.ToString("F3") mm.
+                            0.75&nbsp;h&#8320; = @((0.75 * (engine.FreeHeight - engine.Thickness)).ToString("F3")) mm is the
+                            recommended travel limit; flat is @PreviewConeHeight.ToString("F3") mm.
                         </small>
                     }
                 </div>
@@ -251,17 +260,34 @@
                 </div>
             }
 
+            @* String-backed for the same reason as the other two selects. *@
             <div class="form-group">
-                <label for="permissible-upper-stress-o-zul">Permissible Upper Stress (&sigma;<sub>O,zul</sub>)</label>
+                <label for="load-over-life">Load over the Life</label>
+                <select id="load-over-life" @bind="dutyMode" @bind:after="OnDutyChanged">
+                    <option value="static">Stands still or seldom changes</option>
+                    <option value="1e5">Changing, 100 000 cycles</option>
+                    <option value="5e5">Changing, 500 000 cycles</option>
+                    <option value="2e6">Changing, 2 million cycles or more</option>
+                </select>
+                <small style="color: #6c757d; font-size: 12px;">
+                    A changing load is checked for fatigue between position 1 and position 2.
+                    @if (engine.IsCyclic && engine.Thickness > 0 && engine.FreeHeight > engine.Thickness)
+                    {
+                        <text>It needs a preload: s&#8321; at least 0.15&nbsp;h&#8320; =
+                        @((0.15 * (engine.FreeHeight - engine.Thickness)).ToString("F3")) mm.</text>
+                    }
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label for="permissible-upper-stress-o-zul">Own Fatigue Limit, Upper Stress (&sigma;<sub>O,zul</sub>)</label>
                 <div class="input-group">
                     <input id="permissible-upper-stress-o-zul" type="number" step="50" @bind="engine.PermissibleUpperStress" placeholder="optional" />
                     <span class="unit">MPa</span>
                 </div>
                 <small style="color: #6c757d; font-size: 12px;">
-                    For a fatigue application only. Read it off the DIN 2093 fatigue diagram for your
-                    group, at the lower stress the results report. Left blank, the fatigue rows give the
-                    stresses and say the limit has to come from the standard &mdash; the diagrams are not
-                    reproduced here.
+                    Leave at 0 to use the DIN 2093 fatigue lines. Enter your maker's value for shot peened
+                    discs, for another material or for discs in parallel.
                 </small>
             </div>
         </div>
@@ -362,10 +388,14 @@ else
                         <td>@engine.CalcThickness.ToString("F3")</td><td>mm</td>
                     </tr>
                     <tr><td>Free Overall Height</td><td>l<sub>0</sub></td><td>@engine.FreeHeight.ToString("F3")</td><td>mm</td></tr>
-                    <tr class="highlight"><td>Free Cone Height = Travel to Flat</td><td>h<sub>0</sub></td><td>@engine.ConeHeight.ToString("F3")</td><td>mm</td></tr>
+                    <tr class="highlight"><td>Free Cone Height, l<sub>0</sub> &minus; t</td><td>h<sub>0</sub></td><td>@engine.NominalConeHeight.ToString("F3")</td><td>mm</td></tr>
+                    @if (engine.HasContactSurfaces)
+                    {
+                        <tr class="highlight"><td>Travel to Flat, l<sub>0</sub> &minus; t'</td><td>h<sub>0</sub>'</td><td>@engine.ConeHeight.ToString("F3")</td><td>mm</td></tr>
+                    }
                     <tr><td>Cone Angle, Free</td><td>&phi;</td><td>@engine.ConeAngle.ToString("F2")</td><td>&deg;</td></tr>
                     <tr class="highlight"><td>Diameter Ratio</td><td>&delta;</td><td>@engine.DiameterRatio.ToString("F3")</td><td>-</td></tr>
-                    <tr class="highlight"><td>Shape Number</td><td>h<sub>0</sub>/t'</td><td>@engine.H0OverT.ToString("F3")</td><td>-</td></tr>
+                    <tr class="highlight"><td>Shape Number</td><td>@FlatSymbol/t'</td><td>@engine.H0OverT.ToString("F3")</td><td>-</td></tr>
                     <tr><td>Slenderness</td><td>D<sub>e</sub>/t</td><td>@engine.DeOverT.ToString("F2")</td><td>-</td></tr>
                     <tr><td>Height Ratio</td><td>l<sub>0</sub>/t</td><td>@engine.L0OverT.ToString("F3")</td><td>-</td></tr>
                     <tr><td>Mass, One Disc</td><td>m</td><td>@engine.Mass.ToString("F2")</td><td>g</td></tr>
@@ -382,7 +412,7 @@ else
                 </tbody>
             </table>
             <p style="font-size: 13px; color: #6c757d; margin: 12px 0 0 0;">
-                The series is a resemblance test on the shape number h<sub>0</sub>/t' &mdash; A is about 0.40,
+                The series is a resemblance test on h<sub>0</sub>/t &mdash; A is about 0.40,
                 B 0.75 and C 1.30. The DIN 2093 size tables themselves are not reproduced here, so these are
                 your own dimensions throughout.
             </p>
@@ -430,11 +460,11 @@ else
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
                     <tr><td>Deflection per Disc, Position 1</td><td>s<sub>1</sub></td><td>@engine.Position1.Deflection.ToString("F3")</td><td>mm</td></tr>
-                    <tr><td>&hellip; as a fraction of h<sub>0</sub></td><td>s<sub>1</sub>/h<sub>0</sub></td><td>@engine.Position1.DeflectionRatio.ToString("F3")</td><td>-</td></tr>
+                    <tr><td>&hellip; as a fraction of h<sub>0</sub></td><td>s<sub>1</sub>/h<sub>0</sub></td><td>@engine.Position1.NominalRatio.ToString("F3")</td><td>-</td></tr>
                     <tr><td>Deflection per Disc, Position 2</td><td>s<sub>2</sub></td><td>@engine.Position2.Deflection.ToString("F3")</td><td>mm</td></tr>
-                    <tr class="@(engine.Position2.DeflectionRatio > 0.75 ? "warning" : "")">
+                    <tr class="@(PastTravelLimit ? "warning" : "")">
                         <td>&hellip; as a fraction of h<sub>0</sub></td><td>s<sub>2</sub>/h<sub>0</sub></td>
-                        <td>@engine.Position2.DeflectionRatio.ToString("F3")</td><td>-</td>
+                        <td>@engine.Position2.NominalRatio.ToString("F3")</td><td>-</td>
                     </tr>
                     <tr><td>Working Stroke per Disc</td><td>&Delta;s</td><td>@engine.WorkingStroke.ToString("F3")</td><td>mm</td></tr>
                     <tr><td>Force per Disc, Position 1</td><td>F<sub>1</sub></td><td>@engine.Position1.Force.ToString("F1")</td><td>N</td></tr>
@@ -468,8 +498,8 @@ else
                     @foreach (var p in engine.Curve)
                     {
                         <tr class="@(Math.Abs(p.DeflectionRatio - 0.75) < 0.001 ? "highlight" : "")">
-                            <td>Stack Force at @((p.DeflectionRatio * 100).ToString("F0")) % of h<sub>0</sub></td>
-                            <td>F(@p.DeflectionRatio.ToString("F2") h<sub>0</sub>)</td>
+                            <td>Stack Force at @((p.DeflectionRatio * 100).ToString("F0")) % of the Travel to Flat</td>
+                            <td>F(@p.DeflectionRatio.ToString("F2") @FlatSymbol)</td>
                             <td>@p.StackForce.ToString("F1")</td>
                             <td>N</td>
                         </tr>
@@ -477,7 +507,7 @@ else
                     @foreach (var p in engine.Curve)
                     {
                         <tr>
-                            <td>Tangent Rate per Disc at @((p.DeflectionRatio * 100).ToString("F0")) % of h<sub>0</sub></td>
+                            <td>Tangent Rate per Disc at @((p.DeflectionRatio * 100).ToString("F0")) % of the Travel to Flat</td>
                             <td>dF/ds</td>
                             <td>@p.Rate.ToString("F0")</td>
                             <td>N/mm</td>
@@ -498,22 +528,24 @@ else
         <div class="card">
             <div class="card-header">
                 <ModuleIcon Type="stress" Size="medium" Style="solid" />
-                <h2>Stresses at the Four Corner Points</h2>
+                <h2>Stresses in the Section</h2>
             </div>
 
             <p style="font-size: 13px; color: #495057; margin: 0 0 12px 0;">
                 Points I and II sit at the inner edge, III and IV at the outer edge; I and IV are on the
                 upper face, II and III on the lower one. In the normal working range the upper face is in
-                compression and the lower face in tension. <strong>Point I governs static strength</strong>
-                (it is the largest in magnitude) and <strong>points II and III govern fatigue</strong>
-                (they are the tensile ones).
+                compression and the lower face in tension. &sigma;<sub>OM</sub> is the calculated stress at
+                the middle of the section. <strong>&sigma;<sub>OM</sub> decides the static strength</strong>
+                and <strong>points II and III decide fatigue</strong>, because they are the ones in tension.
+                Point I is the largest number in the table, but DIN 2093 sets no limit for it.
             </p>
 
             <p style="font-weight: 600; margin: 16px 0 8px 0;">At the upper working position s<sub>2</sub> = @engine.Position2.Deflection.ToString("F3") mm</p>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
-                    <tr class="danger"><td>Upper Face, Inner Edge</td><td>&sigma;<sub>I</sub></td><td>@engine.Position2.StressI.ToString("F1")</td><td>MPa</td></tr>
+                    <tr class="@(engine.StaticLimitKnown ? GetBandClass(engine.SafetyFactorAtPosition2) : "highlight")"><td>Middle of the Section</td><td>&sigma;<sub>OM</sub></td><td>@engine.Position2.StressOM.ToString("F1")</td><td>MPa</td></tr>
+                    <tr><td>Upper Face, Inner Edge</td><td>&sigma;<sub>I</sub></td><td>@engine.Position2.StressI.ToString("F1")</td><td>MPa</td></tr>
                     <tr class="@(engine.GoverningFatiguePoint == "II" ? "highlight" : "")"><td>Lower Face, Inner Edge</td><td>&sigma;<sub>II</sub></td><td>@engine.Position2.StressII.ToString("F1")</td><td>MPa</td></tr>
                     <tr class="@(engine.GoverningFatiguePoint == "III" ? "highlight" : "")"><td>Lower Face, Outer Edge</td><td>&sigma;<sub>III</sub></td><td>@engine.Position2.StressIII.ToString("F1")</td><td>MPa</td></tr>
                     <tr><td>Upper Face, Outer Edge</td><td>&sigma;<sub>IV</sub></td><td>@engine.Position2.StressIV.ToString("F1")</td><td>MPa</td></tr>
@@ -524,6 +556,7 @@ else
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
+                    <tr><td>Middle of the Section</td><td>&sigma;<sub>OM</sub></td><td>@engine.Position1.StressOM.ToString("F1")</td><td>MPa</td></tr>
                     <tr><td>Upper Face, Inner Edge</td><td>&sigma;<sub>I</sub></td><td>@engine.Position1.StressI.ToString("F1")</td><td>MPa</td></tr>
                     <tr class="@(engine.GoverningFatiguePoint == "II" ? "highlight" : "")"><td>Lower Face, Inner Edge</td><td>&sigma;<sub>II</sub></td><td>@engine.Position1.StressII.ToString("F1")</td><td>MPa</td></tr>
                     <tr class="@(engine.GoverningFatiguePoint == "III" ? "highlight" : "")"><td>Lower Face, Outer Edge</td><td>&sigma;<sub>III</sub></td><td>@engine.Position1.StressIII.ToString("F1")</td><td>MPa</td></tr>
@@ -531,22 +564,23 @@ else
                 </tbody>
             </table>
 
-            <p style="font-weight: 600; margin: 24px 0 8px 0;">At the flat position s = h<sub>0</sub> = @engine.ConeHeight.ToString("F3") mm</p>
+            <p style="font-weight: 600; margin: 24px 0 8px 0;">At the flat position s = @FlatSymbol = @engine.ConeHeight.ToString("F3") mm</p>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
                     @* Only red when the design actually goes to flat; otherwise this is the
                        "if it ever got there" figure and amber is the honest colour. *@
-                    <tr class="@(engine.WorksToFlat ? GetBandClass(engine.SafetyFactorStatic) : (engine.SafetyFactorStatic < 1.0 ? "warning" : ""))"><td>Upper Face, Inner Edge</td><td>&sigma;<sub>I</sub></td><td>@engine.Flat.StressI.ToString("F1")</td><td>MPa</td></tr>
+                    <tr class="@FlatRowClass"><td>Middle of the Section</td><td>&sigma;<sub>OM</sub></td><td>@engine.Flat.StressOM.ToString("F1")</td><td>MPa</td></tr>
+                    <tr><td>Upper Face, Inner Edge</td><td>&sigma;<sub>I</sub></td><td>@engine.Flat.StressI.ToString("F1")</td><td>MPa</td></tr>
                     <tr><td>Lower Face, Inner Edge</td><td>&sigma;<sub>II</sub></td><td>@engine.Flat.StressII.ToString("F1")</td><td>MPa</td></tr>
                     <tr><td>Lower Face, Outer Edge</td><td>&sigma;<sub>III</sub></td><td>@engine.Flat.StressIII.ToString("F1")</td><td>MPa</td></tr>
                     <tr><td>Upper Face, Outer Edge</td><td>&sigma;<sub>IV</sub></td><td>@engine.Flat.StressIV.ToString("F1")</td><td>MPa</td></tr>
                 </tbody>
             </table>
             <p style="font-size: 13px; color: #6c757d; margin: 12px 0 0 0;">
-                The stress carries a factor s but multiplies a bracket that <em>grows</em> as the deflection
-                falls, so the curve is concave: at half the travel the stress is more than half. Backing a
-                disc spring off does not buy as much as a linear spring would suggest.
+                &sigma;<sub>OM</sub> grows in proportion to the deflection. The edge stresses do not: at half
+                the travel &sigma;<sub>I</sub> and &sigma;<sub>III</sub> are still above half of their value
+                at flat.
             </p>
         </div>
 
@@ -559,109 +593,142 @@ else
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
                 <tbody>
-                    @* The governing static check: point I at the deflection actually asked
-                       for. The flat-position row below answers a different question and is
-                       only a FAIL when the design reaches flat - reporting the flat figure
-                       alone marked a perfectly usable series A design as failed. *@
-                    <tr class="@GetBandClass(engine.SafetyFactorAtPosition2)">
-                        <td>Static, |&sigma;<sub>I</sub>| at s<sub>2</sub> vs Permissible</td>
-                        <td>S<sub>stat</sub></td>
-                        <td>@engine.SafetyFactorAtPosition2.ToString("F2")</td>
-                        <td>@GetBandStatus(engine.SafetyFactorAtPosition2)</td>
-                    </tr>
-                    <tr class="@(engine.WorksToFlat ? GetBandClass(engine.SafetyFactorStatic) : (engine.SafetyFactorStatic < 1.0 ? "warning" : ""))">
-                        <td>Static, |&sigma;<sub>I</sub>| at Flat vs Permissible</td>
-                        <td>S<sub>stat,c</sub></td>
-                        <td>@engine.SafetyFactorStatic.ToString("F2")</td>
-                        <td>
-                            @if (engine.WorksToFlat)
-                            {
-                                @GetBandStatus(engine.SafetyFactorStatic)
-                            }
-                            else if (engine.SafetyFactorStatic < 1.0)
-                            {
-                                <text>⚠️ needs a stop</text>
-                            }
-                            else
-                            {
-                                <text>not reached</text>
-                            }
-                        </td>
-                    </tr>
-                    @if (engine.FatigueLimitSupplied)
+                    @* DIN 2093 states its limit at the largest deflection of the spring, so the
+                       first row judges the design. The flat row answers a different question
+                       (does it need a stop?) and is only a FAIL when the design reaches flat. *@
+                    @if (engine.StaticLimitKnown)
                     {
-                        <tr class="@GetBandClass(engine.SafetyFactorFatigue)">
-                            <td>Fatigue, &sigma;<sub>O,zul</sub> vs &sigma;<sub>o</sub> at Point @engine.GoverningFatiguePoint</td>
-                            <td>S<sub>fat</sub></td>
-                            <td>@engine.SafetyFactorFatigue.ToString("F2")</td>
-                            <td>@GetBandStatus(engine.SafetyFactorFatigue)</td>
+                        <tr class="@GetBandClass(engine.SafetyFactorAtPosition2)">
+                            <td>Static, |&sigma;<sub>OM</sub>| at s<sub>2</sub> vs Permissible</td>
+                            <td>S<sub>stat</sub></td>
+                            <td>@engine.SafetyFactorAtPosition2.ToString("F2")</td>
+                            <td>@GetBandStatus(engine.SafetyFactorAtPosition2)</td>
+                        </tr>
+                        <tr class="@FlatRowClass">
+                            <td>Static, |&sigma;<sub>OM</sub>| at Flat vs Permissible</td>
+                            <td>S<sub>stat,c</sub></td>
+                            <td>@engine.SafetyFactorStatic.ToString("F2")</td>
+                            <td>@(engine.WorksToFlat ? GetBandStatus(engine.SafetyFactorStatic) : engine.SafetyFactorStatic < BandFail ? "⚠️ needs a stop" : "not reached")</td>
                         </tr>
                     }
                     else
                     {
-                        <tr>
-                            <td>Fatigue, &sigma;<sub>O,zul</sub> vs &sigma;<sub>o</sub></td>
+                        <tr class="warning">
+                            <td>Static, |&sigma;<sub>OM</sub>| at s<sub>2</sub> vs Permissible</td>
+                            <td>S<sub>stat</sub></td>
+                            <td>&mdash;</td>
+                            <td>no limit known</td>
+                        </tr>
+                    }
+                    @if (engine.SafetyFactorFatigue is double fatigue)
+                    {
+                        <tr class="@GetBandClass(fatigue)">
+                            <td>Fatigue at Point @engine.GoverningFatiguePoint, @(engine.FatigueLimitSupplied ? "Own Limit" : DutyLabel(engine.Duty))</td>
+                            <td>S<sub>fat</sub></td>
+                            <td>@fatigue.ToString("F2")</td>
+                            <td>@GetBandStatus(fatigue)</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        <tr class="@(FatigueNotJudged ? "warning" : "")">
+                            <td>Fatigue</td>
                             <td>S<sub>fat</sub></td>
                             <td>&mdash;</td>
-                            <td>no limit entered</td>
+                            <td>@(FatigueNotJudged ? "not judged" : engine.IsCyclic ? "no movement" : "static load")</td>
                         </tr>
                     }
                 </tbody>
             </table>
 
             <p style="font-size: 13px; color: #6c757d; margin: 12px 0 0 0;">
-                <strong>Bands:</strong> below 1.00 fails, below 1.10 is low, at or above 1.10 is OK.
-                There is deliberately no 1.5 bar here &mdash; the permissible stress is already a practice
-                limit that allows for the disc relieving itself by setting, so meeting it <em>is</em> the
-                requirement and a second safety factor on top of it would be counted twice.
+                <strong>Bands:</strong> below 1.00 fails, below 1.10 is low, at or above 1.10 is OK. There is
+                no 1.5 here: the limits below already are the permissible values, and the DIN 2093 series A
+                discs are made to reach the static one just at flat.
             </p>
 
-            <p style="font-size: 13px; color: #6c757d; margin: 12px 0 0 0;">
-                <strong>The first row is the one that judges this design:</strong>
-                |&sigma;<sub>I</sub>| at s<sub>2</sub> is @engine.StaticStressAtPosition2.ToString("F0") MPa
-                against a permissible @engine.PermissibleStaticStress.ToString("F0") MPa. The second row asks
-                a different question &mdash; what happens if the disc is ever compressed all the way, where
-                point I reaches @engine.StaticStressAtFlat.ToString("F0") MPa. DIN 2093 states its figure at
-                the flat position, so that is where it is evaluated, but a disc that is never taken there is
-                not failed by it; it needs a mechanical stop.
-                Both are comparisons of a <em>calculated</em> edge stress with a practice limit, not with the
-                yield strength: a real disc relieves the peak by yielding locally on its first strokes, which
-                is why the permissible figure is the higher of the two.
-            </p>
+            @if (engine.StaticLimitKnown)
+            {
+                <p style="font-size: 13px; color: #6c757d; margin: 12px 0 0 0;">
+                    <strong>Static.</strong> |&sigma;<sub>OM</sub>| at s<sub>2</sub> is
+                    @engine.StaticStressAtPosition2.ToString("F0") MPa against
+                    @engine.PermissibleStaticStress.ToString("F0") MPa
+                    @(engine.PermissibleStaticStressInput is null ? "(DIN 2093, spring steel)" : "(entered)").
+                    Above the limit the spring does not break at once, but it loses more of its force with
+                    time. The second row shows what happens if the disc is ever pressed flat.
+                </p>
+            }
+            @if (engine.SafetyFactorFatigue is not null)
+            {
+                <p style="font-size: 13px; color: #6c757d; margin: 12px 0 0 0;">
+                    <strong>Fatigue.</strong> The factor is the allowed stress range divided by the actual one:
+                    from @engine.LowerStress.ToString("F0") MPa the stress may rise to
+                    @engine.FatigueUpperLimit.ToString("F0") MPa and rises to
+                    @engine.UpperStress.ToString("F0") MPa.
+                </p>
+            }
         </div>
 
         <!-- Fatigue data -->
         <div class="card">
             <div class="card-header">
                 <ModuleIcon Type="life-time" Size="medium" Style="solid" />
-                <h2>Fatigue Data</h2>
+                <h2>Fatigue</h2>
             </div>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
                     <tr class="highlight"><td>Governing Tensile Point</td><td>-</td><td>@(string.IsNullOrEmpty(engine.GoverningFatiguePoint) ? "—" : engine.GoverningFatiguePoint)</td><td>-</td></tr>
-                    <tr><td>Lower Stress, at s<sub>1</sub></td><td>&sigma;<sub>u</sub></td><td>@engine.LowerStress.ToString("F1")</td><td>MPa</td></tr>
-                    <tr class="highlight"><td>Upper Stress, at s<sub>2</sub></td><td>&sigma;<sub>o</sub></td><td>@engine.UpperStress.ToString("F1")</td><td>MPa</td></tr>
-                    <tr><td>Stress Range</td><td>&sigma;<sub>h</sub></td><td>@engine.StressRange.ToString("F1")</td><td>MPa</td></tr>
-                    <tr>
-                        <td>Permissible Upper Stress</td><td>&sigma;<sub>O,zul</sub></td>
-                        <td>@(engine.FatigueLimitSupplied ? engine.PermissibleUpperStress.ToString("F0") : "—")</td>
-                        <td>@(engine.FatigueLimitSupplied ? "MPa" : "from DIN 2093")</td>
-                    </tr>
+                    <tr><td>Lower Stress, at s<sub>1</sub></td><td>&sigma;<sub>U</sub></td><td>@engine.LowerStress.ToString("F1")</td><td>MPa</td></tr>
+                    <tr class="highlight"><td>Upper Stress, at s<sub>2</sub></td><td>&sigma;<sub>O</sub></td><td>@engine.UpperStress.ToString("F1")</td><td>MPa</td></tr>
+                    <tr><td>Stress Range</td><td>&sigma;<sub>H</sub></td><td>@engine.StressRange.ToString("F1")</td><td>MPa</td></tr>
+                    @foreach (var limit in engine.FatigueLimits)
+                    {
+                        <tr class="@(limit.Safety is double s ? (s >= 1 ? "success" : engine.Duty == limit.Duty && !engine.FatigueLimitSupplied ? "danger" : "") : "")">
+                            <td>Upper Stress Allowed, @DutyLabel(limit.Duty)</td><td>&sigma;<sub>O,zul</sub></td>
+                            <td>@limit.UpperStress.ToString("F0")</td><td>MPa</td>
+                        </tr>
+                    }
+                    @if (engine.FatigueLimitSupplied)
+                    {
+                        <tr class="highlight"><td>Own Upper Stress Limit (entered)</td><td>&sigma;<sub>O,zul</sub></td><td>@engine.PermissibleUpperStress.ToString("F0")</td><td>MPa</td></tr>
+                    }
+                    @if (engine.ExpectedLife != "")
+                    {
+                        <tr class="highlight"><td>Expected Life (DIN 2093 lines)</td><td>N</td><td>@engine.ExpectedLife</td><td>cycles</td></tr>
+                    }
                 </tbody>
             </table>
 
-            <div class="alert alert-info" style="margin-top: 16px;">
-                <ModuleIcon Type="info" Size="small" Style="default" />
-                <div>
-                    <strong>The DIN 2093 fatigue diagrams are not reproduced here.</strong>
-                    They are charts of permissible upper stress against lower stress, one per thickness
-                    group and life, and reading one off from memory would put a made-up number straight
-                    into a safety factor. Take &sigma;<sub>O,zul</sub> from the diagram for group
-                    @(engine.ThicknessGroup > 0 ? engine.ThicknessGroup.ToString() : "?") at
-                    &sigma;<sub>u</sub> = @engine.LowerStress.ToString("F0") MPa and enter it above.
+            @if (engine.FatigueLimits.Count > 0)
+            {
+                <p style="font-size: 13px; color: #6c757d; margin: 12px 0 0 0;">
+                    <strong>Where the limits come from:</strong> straight-line fits to
+                    @DiscSpringEngine.FatigueLine(engine.Thickness, engine.Duty).Source, kept at or just below the
+                    printed lines. They hold for discs that are <em>not</em> shot peened, at room temperature,
+                    under a smooth sinusoidal load, with hardened and well finished guides, and for 99 % of the
+                    discs. Shocks, corrosion and wear shorten the life. In a long column of soft discs (series C)
+                    the discs at the moving end travel further than the rest and fail earlier.
+                </p>
+            }
+            else
+            {
+                <div class="alert @(FatigueNotJudged ? "alert-warning" : "alert-info")" style="margin-top: 16px;">
+                    <ModuleIcon Type="info" Size="small" Style="default" />
+                    <div>
+                        <strong>No fatigue limit from DIN 2093 for this case:</strong>
+                        @string.Join("; ", engine.FatigueNotes).
+                        @if (engine.FatigueLimitSupplied)
+                        {
+                            <text>The check uses the limit you entered.</text>
+                        }
+                        else
+                        {
+                            <text>If the load changes often, ask the spring maker for a limit and enter it.</text>
+                        }
+                    </div>
                 </div>
-            </div>
+            }
         </div>
 
         <!-- Stack -->
@@ -680,7 +747,7 @@ else
                     <tr><td>Length at Position 1</td><td>L<sub>1</sub></td><td>@engine.Position1.StackLength.ToString("F2")</td><td>mm</td></tr>
                     <tr class="highlight"><td>Length at Position 2</td><td>L<sub>2</sub></td><td>@engine.Position2.StackLength.ToString("F2")</td><td>mm</td></tr>
                     <tr><td>Length with Every Disc Flat</td><td>L<sub>c</sub></td><td>@engine.StackSolidLength.ToString("F2")</td><td>mm</td></tr>
-                    <tr><td>Travel to Flat</td><td>i&middot;h<sub>0</sub></td><td>@engine.StackMaxDeflection.ToString("F2")</td><td>mm</td></tr>
+                    <tr><td>Travel to Flat</td><td>i&middot;@FlatSymbol</td><td>@engine.StackMaxDeflection.ToString("F2")</td><td>mm</td></tr>
                     <tr><td>Mass of the Column</td><td>m<sub>stack</sub></td><td>@engine.StackMass.ToString("F1")</td><td>g</td></tr>
                 </tbody>
             </table>
@@ -709,9 +776,12 @@ else
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
-                    <tr class="highlight"><td>Recommended Travel Limit</td><td>0.75 h<sub>0</sub></td><td>@((0.75 * engine.ConeHeight).ToString("F3"))</td><td>mm</td></tr>
+                    <tr class="highlight"><td>Recommended Travel Limit</td><td>0.75 h<sub>0</sub></td><td>@((0.75 * engine.NominalConeHeight).ToString("F3"))</td><td>mm</td></tr>
                     <tr><td>Deflection Asked For</td><td>s<sub>2</sub></td><td>@engine.Position2.Deflection.ToString("F3")</td><td>mm</td></tr>
                     <tr class="@(PastTravelLimit ? "warning" : "")"><td>Travel Margin</td><td>&Delta;s</td><td>@TravelMargin.ToString("F3")</td><td>mm</td></tr>
+                    <tr class="@(engine.PreloadTooSmall ? "warning" : "")">
+                        <td>Smallest Preload for a Changing Load</td><td>0.15 h<sub>0</sub></td><td>@engine.SmallestPreload.ToString("F3")</td><td>mm</td>
+                    </tr>
                     <tr><td>Stack Force at the Travel Limit</td><td>F(0.75 h<sub>0</sub>)</td><td>@engine.RecommendedLimit.StackForce.ToString("F1")</td><td>N</td></tr>
                     <tr><td>Stack Force at Flat</td><td>F<sub>c</sub></td><td>@engine.Flat.StackForce.ToString("F1")</td><td>N</td></tr>
                     <tr class="@(engine.CharacteristicTurnsOver ? "warning" : "")">
@@ -719,34 +789,79 @@ else
                         <td>@engine.TurnOverShapeLimit.ToString("F3")</td><td>-</td>
                     </tr>
                     <tr class="@(engine.CharacteristicTurnsOver ? "warning" : "")">
-                        <td>Shape Number in Hand</td><td>h<sub>0</sub>/t'</td>
+                        <td>Shape Number in Hand</td><td>@FlatSymbol/t'</td>
                         <td>@engine.H0OverT.ToString("F3")</td>
                         <td>@(engine.CharacteristicTurnsOver ? "turns over" : "rises to flat")</td>
                     </tr>
                 </tbody>
             </table>
 
-            @if (engine.Position2.Deflection > engine.ConeHeight)
+            @if (engine.Position2.Deflection > engine.ConeHeight + engine.DeflectionTolerance)
             {
                 <div class="alert alert-danger" style="margin-top: 16px;">
                     <ModuleIcon Type="error" Size="small" Style="default" />
                     <div>
                         <strong>Beyond flat.</strong> s<sub>2</sub> = @engine.Position2.Deflection.ToString("F3") mm
-                        is past h<sub>0</sub> = @engine.ConeHeight.ToString("F3") mm. A flattened disc bears on
+                        is past the flat position at @engine.ConeHeight.ToString("F3") mm. A flattened disc bears on
                         its edges and none of these equations describe it &mdash; the force and the stresses
                         above are extrapolations, not results.
                     </div>
                 </div>
             }
-            else if (engine.SafetyFactorAtPosition2 < 1.0)
+            else if (engine.StaticLimitKnown && engine.SafetyFactorAtPosition2 < BandFail)
             {
                 <div class="alert alert-danger" style="margin-top: 16px;">
                     <ModuleIcon Type="error" Size="small" Style="default" />
                     <div>
                         <strong>Overstressed as specified.</strong> At s<sub>2</sub> = @engine.Position2.Deflection.ToString("F3") mm
-                        the calculated stress at point I is @engine.StaticStressAtPosition2.ToString("F0") MPa,
-                        past the @engine.PermissibleStaticStress.ToString("F0") MPa permitted. Reduce the travel,
-                        take a thinner disc, or add discs in parallel so each one works less.
+                        &sigma;<sub>OM</sub> is @engine.StaticStressAtPosition2.ToString("F0") MPa, past the
+                        @engine.PermissibleStaticStress.ToString("F0") MPa permitted, so the spring will lose more
+                        of its force with time. Reduce the travel per disc (more sets in series), or take a
+                        thinner disc and add discs in parallel.
+                    </div>
+                </div>
+            }
+            else if (engine.SafetyFactorFatigue < BandFail)
+            {
+                <div class="alert alert-danger" style="margin-top: 16px;">
+                    <ModuleIcon Type="error" Size="small" Style="default" />
+                    <div>
+                        <strong>Not strong enough for the changing load.</strong> Point @engine.GoverningFatiguePoint
+                        works between @engine.LowerStress.ToString("F0") and @engine.UpperStress.ToString("F0") MPa, and
+                        from that lower stress only @engine.FatigueUpperLimit.ToString("F0") MPa is allowed. Shorten the
+                        stroke per disc with more sets in series, or raise the preload if the travel limit leaves room.
+                    </div>
+                </div>
+            }
+            else if (FatigueNotJudged)
+            {
+                <div class="alert alert-warning" style="margin-top: 16px;">
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div>
+                        <strong>Fatigue is not judged.</strong> DIN 2093 has no limit for this case:
+                        @string.Join("; ", engine.FatigueNotes).
+                    </div>
+                </div>
+            }
+            else if (engine.PreloadTooSmall)
+            {
+                <div class="alert alert-warning" style="margin-top: 16px;">
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div>
+                        <strong>Too little preload for a changing load.</strong> s<sub>1</sub> is
+                        @engine.Position1.Deflection.ToString("F3") mm; DIN 2093 asks for at least
+                        @engine.SmallestPreload.ToString("F3") mm (0.15 h<sub>0</sub>), because cracks can start at
+                        point I below that.
+                    </div>
+                </div>
+            }
+            else if (!engine.StaticLimitKnown)
+            {
+                <div class="alert alert-warning" style="margin-top: 16px;">
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div>
+                        <strong>The strength is not judged.</strong> DIN 2093 has a stress limit for spring steel
+                        only. Enter your spring maker's limit for &sigma;<sub>OM</sub> to have this material checked.
                     </div>
                 </div>
             }
@@ -775,31 +890,25 @@ else
                     </div>
                 </div>
             }
-            else if (engine.SafetyFactorStatic < 1.0)
+            else if (engine.SafetyFactorStatic < BandFail)
             {
                 <div class="alert alert-warning" style="margin-top: 16px;">
                     <ModuleIcon Type="warning" Size="small" Style="default" />
                     <div>
                         <strong>Fine as specified, but it must not be compressed to flat.</strong> At
-                        s<sub>2</sub> point I is at @engine.StaticStressAtPosition2.ToString("F0") MPa, within
-                        the @engine.PermissibleStaticStress.ToString("F0") MPa permitted; taken all the way to
-                        flat it would reach @engine.StaticStressAtFlat.ToString("F0") MPa, which is
-                        @((engine.StaticStressAtFlat / engine.PermissibleStaticStress).ToString("F2"))&times;
-                        the permitted figure. A stiff shape is normally past the limit at flat, so this is a
-                        reason to fit a stop rather than a reason to change the disc &mdash; but the further
-                        past it sits, the less the stop may be allowed to move.
+                        s<sub>2</sub> &sigma;<sub>OM</sub> is @engine.StaticStressAtPosition2.ToString("F0") MPa, within
+                        the @engine.PermissibleStaticStress.ToString("F0") MPa permitted. Pressed flat it would reach
+                        @engine.StaticStressAtFlat.ToString("F0") MPa. Fit a stop.
                     </div>
                 </div>
             }
-            else if (engine.SafetyFactorAtPosition2 < 1.5)
+            else if (engine.SafetyFactorAtPosition2 < BandLow || engine.SafetyFactorFatigue < BandLow)
             {
                 <div class="alert alert-warning" style="margin-top: 16px;">
                     <ModuleIcon Type="warning" Size="small" Style="default" />
                     <div>
-                        <strong>Within the travel limit, but close to the static figure.</strong> Point I is
-                        at @engine.StaticStressAtPosition2.ToString("F0") MPa against
-                        @engine.PermissibleStaticStress.ToString("F0") MPa permitted. There is little left for
-                        over-travel, and over-travel is what mechanisms do.
+                        <strong>Within the limits, but only just.</strong> A safety factor above is under
+                        @BandLow.ToString("F2"), so a little over-travel is enough to use up what is left.
                     </div>
                 </div>
             }
@@ -808,9 +917,16 @@ else
                 <div class="alert alert-success" style="margin-top: 16px;">
                     <ModuleIcon Type="check" Size="small" Style="default" />
                     <div>
-                        <strong>Within the travel limit and the static figure.</strong> Check the fatigue
-                        rows as well if the stack cycles: that is assessed on the tensile points, not on
-                        point I.
+                        <strong>Within the travel limit and the stress limits.</strong>
+                        @if (!engine.IsCyclic)
+                        {
+                            <text> This is for a load that stands still or seldom changes. If yours changes
+                            often, choose the number of cycles on the form.</text>
+                        }
+                        else if (engine.SafetyFactorFatigue is null)
+                        {
+                            <text> Position 1 and position 2 are the same, so there is no changing load to check.</text>
+                        }
                     </div>
                 </div>
             }
@@ -829,8 +945,9 @@ else
                 <li><strong>Setting and relaxation.</strong> A disc spring loses force over its life,
                     most of it on the first strokes and most of it when worked near flat. Nothing here
                     predicts that loss.</li>
-                <li><strong>The DIN 2093 fatigue diagrams</strong>, as the fatigue card says. The stresses
-                    are computed; the permissible one has to come from the standard.</li>
+                <li><strong>Fatigue outside DIN 2093's test conditions.</strong> Shot peened discs, discs in
+                    parallel, columns of more than 10 discs, other materials and numbers of cycles between
+                    the three lines are not judged.</li>
                 <li><strong>Temperature.</strong> E falls and relaxation rises with temperature; the
                     calculation runs at the E and &nu; entered, whatever they describe.</li>
                 <li><strong>The DIN 2093 size tables.</strong> Dimensions are entered freely here, and the
@@ -915,26 +1032,41 @@ else
     /// </summary>
     private string constructionMode = "Plain";
     private string loadInputMode = "Deflection";
+    private string dutyMode = "static";
+
+    // ---- small helpers for the results ----
+
+    /// <summary>h₀ for a plain disc, h₀' (= l₀ − t') with contact surfaces.</summary>
+    private MarkupString FlatSymbol => new(engine.HasContactSurfaces ? "h<sub>0</sub>'" : "h<sub>0</sub>");
+
+    /// <summary>A changing load that moves the stress, with no limit to hold it against.</summary>
+    private bool FatigueNotJudged => engine.IsCyclic && engine.SafetyFactorFatigue is null && engine.StressRange > 0;
+
+    /// <summary>Red only when the design actually goes to flat; otherwise it is an "if it ever got there" figure.</summary>
+    private string FlatRowClass => !engine.StaticLimitKnown ? ""
+        : engine.WorksToFlat ? GetBandClass(engine.SafetyFactorStatic)
+        : engine.SafetyFactorStatic < BandFail ? "warning" : "";
+
+    private static string DutyLabel(DiscSpringDuty duty) => duty switch
+    {
+        DiscSpringDuty.Cycles1e5 => "10⁵ Cycles",
+        DiscSpringDuty.Cycles5e5 => "5·10⁵ Cycles",
+        DiscSpringDuty.Endurance => "2·10⁶ Cycles or More",
+        _ => "Static"
+    };
 
     // ---- live preview on the input form ----
 
     private double PreviewThickness =>
-        DiscSpringEngine.EffectiveThickness(engine.Thickness, engine.HasContactSurfaces, engine.ReducedThickness);
+        DiscSpringEngine.EffectiveThickness(engine.Thickness, engine.HasContactSurfaces, engine.ReducedThickness, engine.FreeHeight);
+
+    private double AutoThicknessRatio => DiscSpringEngine.ReducedThicknessRatio(engine.Thickness, engine.FreeHeight);
 
     private double PreviewConeHeight => engine.Thickness > 0 && engine.FreeHeight > 0
         ? engine.FreeHeight - PreviewThickness
         : 0;
 
-    private string PreviewSeries
-    {
-        get
-        {
-            if (PreviewConeHeight <= 0 || PreviewThickness <= 0) return "";
-            double shape = PreviewConeHeight / PreviewThickness;
-            var best = DiscSpringEngine.SeriesGuide.OrderBy(g => Math.Abs(g.H0OverT - shape)).First();
-            return Math.Abs(best.H0OverT - shape) <= 0.12 ? best.Series : "";
-        }
-    }
+    private string PreviewSeries => DiscSpringEngine.SeriesFor(engine.Thickness, engine.FreeHeight);
 
     /// <summary>
     /// How much travel is left before 0.75 h₀. The tolerance is not decoration: the
@@ -950,20 +1082,19 @@ else
     /// the page then warned about an overshoot it printed as 0,000 mm. If two
     /// deflections print the same, they are the same.
     /// </summary>
-    private double TravelTolerance => Math.Max(5e-4, engine.ConeHeight * 1e-9);
+    private double TravelTolerance => engine.DeflectionTolerance;
 
-    private double RawTravelMargin => 0.75 * engine.ConeHeight - engine.Position2.Deflection;
+    private double RawTravelMargin => 0.75 * engine.NominalConeHeight - engine.Position2.Deflection;
     private double TravelMargin => Math.Abs(RawTravelMargin) < TravelTolerance ? 0 : RawTravelMargin;
     private bool PastTravelLimit => RawTravelMargin < -TravelTolerance;
 
     /// <summary>
     /// Status bands, stated explicitly rather than taken from one number.
     ///
-    /// The other modules band at 1.0 / 1.5, and that is wrong here: the 2600 MPa
-    /// figure is already a practice limit that allows for the disc relieving itself
-    /// by setting, so meeting it IS the requirement — there is no second factor of
-    /// 1.5 on top. A blanket 1.5 band called a perfectly ordinary 1.25 "marginal",
-    /// which is the same over-strict reporting the November 2026 review found on the
+    /// The other modules band at 1.0 / 1.5, and that is wrong here: the DIN 2093 limits
+    /// are permissible values already, and its own series A discs reach the static one
+    /// just at flat, so meeting it IS the requirement. A 1.5 band would call every
+    /// ordinary disc "marginal", which is the over-strict reporting found on the
     /// single bolt. 1.10 is flagged because a few percent of over-travel eats it.
     /// The thresholds are printed under the table.
     /// </summary>
@@ -989,6 +1120,8 @@ else
         engine.ElasticModulus = m.E;
         engine.PoissonRatio = m.Nu;
         engine.Density = m.Density;
+        // An own limit belongs to the material it was entered for.
+        engine.PermissibleStaticStressInput = null;
     }
 
     private void OnMaterialChanged() => ApplyMaterial(selectedMaterial);
@@ -1005,6 +1138,14 @@ else
         => engine.LoadInput = loadInputMode == "Force"
             ? DiscSpringLoadInput.Force
             : DiscSpringLoadInput.Deflection;
+
+    private void OnDutyChanged() => engine.Duty = dutyMode switch
+    {
+        "1e5" => DiscSpringDuty.Cycles1e5,
+        "5e5" => DiscSpringDuty.Cycles5e5,
+        "2e6" => DiscSpringDuty.Endurance,
+        _ => DiscSpringDuty.Static
+    };
 
     private async Task Calculate()
     {
@@ -1023,20 +1164,22 @@ else
             if (engine.Thickness <= 0) validationMessages.Add("Material thickness (t) must be greater than 0.");
 
             if (engine.HasContactSurfaces && engine.ReducedThickness > 0 && engine.ReducedThickness >= engine.Thickness)
-                validationMessages.Add($"Reduced thickness t' ({engine.ReducedThickness:0.##} mm) must be below the material thickness t ({engine.Thickness:0.##} mm) — that is what makes it reduced. Leave it blank for 0.94 t.");
+                validationMessages.Add($"Reduced thickness t' ({engine.ReducedThickness:0.##} mm) must be below the material thickness t ({engine.Thickness:0.##} mm) — that is what makes it reduced. Leave it blank for {AutoThicknessRatio:0.00} t.");
 
-            // h0 = l0 - t' has to be positive or there is no cone and nothing to
-            // deflect. The t' rule is shared with the engine rather than copied.
-            if (engine.Thickness > 0 && engine.FreeHeight > 0 && PreviewConeHeight <= 0)
-                validationMessages.Add($"Free height l₀ ({engine.FreeHeight:0.###} mm) must be greater than t' ({PreviewThickness:0.###} mm); the cone height h₀ = l₀ − t' is what the disc deflects.");
-            else if (engine.FreeHeight <= 0)
+            // h0 = l0 - t has to be positive or there is no cone and nothing to deflect.
+            // t' is never above t, so the travel to flat is positive then too.
+            if (engine.FreeHeight <= 0)
                 validationMessages.Add("Free overall height (l₀) must be greater than 0.");
+            else if (engine.Thickness > 0 && engine.FreeHeight <= engine.Thickness)
+                validationMessages.Add($"Free height l₀ ({engine.FreeHeight:0.###} mm) must be greater than the thickness t ({engine.Thickness:0.###} mm); the cone height h₀ = l₀ − t is what the disc deflects.");
 
             if (engine.ElasticModulus <= 0) validationMessages.Add("Elastic modulus (E) must be greater than 0.");
             if (engine.PoissonRatio <= 0 || engine.PoissonRatio >= 0.5)
                 validationMessages.Add($"Poisson's ratio ({engine.PoissonRatio:0.###}) must be between 0 and 0.5; every force and stress divides by 1 − ν².");
-            if (engine.PermissibleStaticStress <= 0)
-                validationMessages.Add("Permissible static stress must be greater than 0.");
+            if (engine.PermissibleStaticStressInput <= 0)
+                validationMessages.Add("Permissible static stress must be greater than 0, or left blank.");
+            if (engine.PermissibleUpperStress < 0)
+                validationMessages.Add("The own fatigue limit cannot be negative; use 0 for none.");
 
             if (engine.ParallelCount < 1) validationMessages.Add("Discs in parallel (n) must be at least 1.");
             if (engine.SeriesCount < 1) validationMessages.Add("Sets in series (i) must be at least 1.");
@@ -1089,15 +1232,15 @@ else
 
     private string GroupNote() => engine.ThicknessGroup switch
     {
-        1 => "t ≤ 1.25 mm",
-        2 => "1.25 < t ≤ 6 mm",
+        1 => "t < 1.25 mm",
+        2 => "1.25 ≤ t ≤ 6 mm",
         3 => "6 < t ≤ 14 mm",
         _ => "beyond DIN 2093"
     };
 
     private string SeriesNote()
     {
-        if (string.IsNullOrEmpty(engine.SeriesMatch)) return "h₀/t' between two series";
+        if (string.IsNullOrEmpty(engine.SeriesMatch)) return "h₀/t between two series";
         var g = DiscSpringEngine.SeriesGuide.First(x => x.Series == engine.SeriesMatch);
         return g.Note;
     }
@@ -1118,6 +1261,7 @@ else
         engine = new DiscSpringEngine();
         constructionMode = "Plain";
         loadInputMode = "Deflection";
+        dutyMode = "static";
         ApplyMaterial("51CrV4");
         validationErrors = new();
         showResults = false;
@@ -1145,7 +1289,8 @@ else
         .Set("E", engine.ElasticModulus)
         .Set("nu", engine.PoissonRatio)
         .Set("rho", engine.Density)
-        .Set("szul", engine.PermissibleStaticStress)
+        .Set("somzul", engine.PermissibleStaticStressInput ?? 0)   // 0 = the DIN 2093 figure
+        .Set("life", dutyMode)
         .Set("sozul", engine.PermissibleUpperStress)
         .Set("mode", loadInputMode)
         .Set("s1", engine.Deflection1)
@@ -1213,13 +1358,20 @@ else
         engine.PoissonRatio = state.GetDouble("nu", engine.PoissonRatio);
         engine.Density = state.GetDouble("rho", engine.Density);
 
-        engine.PermissibleStaticStress = state.GetDouble("szul", engine.PermissibleStaticStress);
+        // Links written before December 2026 carry a key "szul", 2600 MPa by default. That
+        // was a limit for the stress at point I, not for sigma_OM, so it is not read.
+        var ownLimit = state.GetDouble("somzul", 0);
+        engine.PermissibleStaticStressInput = ownLimit > 0 ? ownLimit : null;
         engine.PermissibleUpperStress = state.GetDouble("sozul", engine.PermissibleUpperStress);
 
         // Validated against the option set, or the select renders blank.
         var mode = state.GetString("mode", loadInputMode);
         loadInputMode = mode is "Deflection" or "Force" ? mode : loadInputMode;
         OnLoadInputChanged();
+
+        var life = state.GetString("life", "static");
+        dutyMode = life is "1e5" or "5e5" or "2e6" ? life : "static";
+        OnDutyChanged();
 
         engine.Deflection1 = state.GetDouble("s1", engine.Deflection1);
         engine.Deflection2 = state.GetDouble("s2", engine.Deflection2);

@@ -4,8 +4,9 @@
     ONE COPY, TWO READERS. See the header of interference-fit.html for the rule.
 
     Every number in the worked example was read off the real page: d 3, Dm 24,
-    L0 80, n 8, closed and ground, EN 10270-1 SH, shot peened, static load,
-    both ends flat (nu 1,0), L1 55. Re-run if the engine changes.
+    L0 80, n 8, closed and ground, EN 10270-1 SH, both ends flat (nu 0,5). Static
+    case: L1 55. Dynamic case: not shot peened, L1 65, L2 55 and then 45.
+    Re-run if the engine changes.
 -->
 <section class="module-content">
 
@@ -26,14 +27,16 @@
     <details>
         <summary>The equations</summary>
         <div class="mc-body">
-            <p>Rate from torsion of the wire, stress with the Wahl correction for curvature:</p>
-<pre>w = D&#8344; / d                          spring index
+            <p>Rate and stress from torsion of the wire:</p>
+<pre>w = D_m / d                             spring index
 
-R = G d&#8308; / (8 D&#8344;&#179; n)                 spring rate
+R   = G d^4 / (8 D_m^3 n)               spring rate
 
-&tau;  = 8 F D&#8344; / (&pi; d&#179;)                nominal shear stress
-k  = (4w &minus; 1)/(4w &minus; 4) + 0,615/w     Wahl correction
-tau_k = k tau                           corrected, at the inner fibre
+tau = 8 F D_m / (pi d^3)                stress, static checks
+tau_zul = 0,56 R_m                      limit at solid length
+
+k     = (w + 0,5) / (w - 0,75)          correction for the curvature
+tau_k = k tau                           stress, fatigue check only
 
 lambda      = L_0 / D_m                 slenderness
 lambda_eff  = nu . lambda               effective slenderness
@@ -41,7 +44,8 @@ lambda_eff  = nu . lambda               effective slenderness
 s_K = L_0 . (0,5/(1 - G/E))
           . [1 - sqrt(1 - ((1 - G/E)/(0,5 + G/E)) (pi D_m/(nu L_0))^2)]
 
-S_a = (0,0015 D_m^2/d + 0,1 d) . n      minimum coil clearance</pre>
+S_a = (0,0015 D_m^2/d + 0,1 d) . n      minimum coil clearance
+                                        (x 1,5 for a changing load)</pre>
             <p><strong>&#957; is a buckling-LENGTH factor, exactly as in Euler's column.</strong>
             The buckling length is &#957;&middot;L&#8320;, so a <em>larger</em> &#957; buckles more
             easily, and the effective slenderness is &#957;&middot;&#955; rather than
@@ -52,10 +56,12 @@ S_a = (0,0015 D_m^2/d + 0,1 d) . n      minimum coil clearance</pre>
             <p>The spring buckles once its working deflection reaches s<sub>K</sub>. When the term
             under the root goes negative the coil is too short and fat for the instability to
             exist at all, at any deflection.</p>
-            <p>The Wahl factor exists because the inside of the coil is tighter than the outside,
-            so the shear stress there is higher than the plain torsion formula gives. At index 8
-            it adds 18 %; at index 4 it adds 40 %. Low-index springs are not the compact solution
-            they look like.</p>
+            <p>The inside of the coil is tighter than the outside, so the shear stress there is
+            higher than the plain torsion formula gives. The factor k is for that. At index 8 it
+            adds 17 %; at index 4 it adds 38 %. EN 13906-1 uses it for a spring under a changing
+            load and leaves it out for a static one, because the static limit of
+            0,56&middot;R<sub>m</sub> is set for the stress without it. Stress and limit belong
+            together: one from each method gives a safety factor that means nothing.</p>
             <table class="mc-sym">
                 <thead><tr><th>Symbol</th><th>Meaning</th><th>Unit</th></tr></thead>
                 <tbody>
@@ -65,7 +71,7 @@ S_a = (0,0015 D_m^2/d + 0,1 d) . n      minimum coil clearance</pre>
                     <tr><td>L&#8320; / L<sub>c</sub></td><td>Free length / solid length</td><td>mm</td></tr>
                     <tr><td>G</td><td>Shear modulus of the wire</td><td>MPa</td></tr>
                     <tr><td>R</td><td>Spring rate</td><td>N/mm</td></tr>
-                    <tr><td>k</td><td>Wahl stress correction factor</td><td>&ndash;</td></tr>
+                    <tr><td>k</td><td>Stress correction factor (Bergstr&auml;sser)</td><td>&ndash;</td></tr>
                     <tr><td>&#957;</td><td>Seating (buckling length) factor; larger buckles more easily</td><td>&ndash;</td></tr>
                     <tr><td>E</td><td>Elastic modulus of the wire</td><td>MPa</td></tr>
                     <tr><td>s<sub>K</sub></td><td>Deflection at which the spring buckles</td><td>mm</td></tr>
@@ -82,21 +88,27 @@ S_a = (0,0015 D_m^2/d + 0,1 d) . n      minimum coil clearance</pre>
             page. A spring specified at 3,15 mm when the mill rolls 3,0 and 3,2 is a spring
             nobody will quote.</p>
             <p><strong>Spring index.</strong> Not entered, but keep an eye on it. Below 4 the
-            wire is hard to coil and the Wahl factor punishes you; above 12 the spring is floppy
+            wire is hard to coil and the correction factor is high; above 12 the spring is floppy
             and tangles in the bin. Four to twelve is the workable range and eight is a good
             starting point.</p>
-            <p><strong>Load type, static or dynamic.</strong> This changes which allowable stress
-            applies and whether a fatigue check runs at all. A spring that cycles more than about
-            10&#8308; times in its life is dynamic, whatever the application looks like.</p>
+            <p><strong>Tensile strength.</strong> Thick wire is weaker than thin wire. For SH and
+            DH wire the page takes the minimum for your diameter: 1830 MPa at 3 mm, 1480 MPa at
+            8 mm. For the other grades it shows one typical value that does not follow the
+            diameter, so enter the minimum from your wire data sheet.</p>
+            <p><strong>Load type, static or dynamic.</strong> Dynamic adds the fatigue check and
+            asks for 1,5 times the coil clearance. EN 13906-1 counts a load as static when it
+            hardly changes, or changes fewer than about 10&#8308; times in the whole life.</p>
             <p><strong>End support.</strong> The factor &#957; describes how the ends are held
             and it sets the buckling length. The usual case &mdash; ends ground and resting on
             flat faces that stay parallel &mdash; is the <em>most stable</em> of the set at
             &#957; = 0,5, because neither end can rotate. The worst case is one end built in with
             the other entirely free, &#957; = 2,0. A guide rod or bore prevents buckling outright
             and is not one of these cases at all.</p>
-            <p><strong>Shot peening.</strong> Leave it on for a dynamic spring. It puts the
-            surface into residual compression and typically doubles fatigue life at the same
-            stress.</p>
+            <p><strong>Shot peening.</strong> It only matters under a changing load, where it
+            raises the permissible stress range. The standard counts on it for wire above 1 mm,
+            an index below 15 and a gap between the coils larger than the wire, since the shot
+            has to reach the inside. The page checks this. Say yes only if peening is on the
+            drawing.</p>
         </div>
     </details>
 
@@ -104,21 +116,22 @@ S_a = (0,0015 D_m^2/d + 0,1 d) . n      minimum coil clearance</pre>
         <summary>Worked example</summary>
         <div class="mc-body">
             <p>3,0 mm EN 10270-1 SH wire, 24 mm mean coil diameter, 80 mm free length, 8 active
-            coils, closed and ground ends, shot peened, static load, both ends on flat surfaces,
-            working at 55 mm.</p>
+            coils, closed and ground ends, static load, both ends on flat surfaces, working at
+            55 mm.</p>
 <pre>Spring index  24 / 3                     8,00
 Total coils                             10,0
 Solid length                            30,0 mm
 Wire length                              754 mm     mass 41,8 g
 
 Spring rate                             7,46 N/mm
-Deflection at L&#8321; = 55                  25,00 mm
-Working force  F&#8321;                     186,5 N
+Deflection at L_1 = 55                 25,00 mm
+Working force  F_1                     186,5 N
 Force at solid                         373,1 N
 
-Stress at L&#8321;                            500 MPa   &rarr; SF 1,53  &#10003;
-Stress at solid length                  1000 MPa   &rarr; SF 0,77  &#10007;
-Allowable  0,45 x R_m                   765 MPa
+Tensile strength at d = 3 mm            1830 MPa
+Allowable  0,56 x R_m                   1025 MPa
+Stress at L1                             422 MPa   -> SF 2,43  OK
+Stress at solid length                   844 MPa   -> SF 1,21  OK
 
 Slenderness  lambda = L_0/D_m            3,33
 Minimum coil clearance  S_a              4,70 mm
@@ -128,11 +141,19 @@ Buckling, by seating:
   one end fixed, one hinged  nu 0,7  no buckling at any deflection
   both ends hinged        nu 1,0    s_K 24,3 mm  -> buckles at 25 mm
   one end fixed, one free nu 2,0    s_K  5,2 mm  -> buckles</pre>
-            <p>The spring passes at its working point and fails on the check beside it.
-            At solid length the stress reaches 1000 MPa against 765 allowable, so
-            <strong>if anything ever compresses this spring fully it takes a permanent set</strong>
-            and never returns to 80 mm. That is not a fatigue failure at 10&#8310; cycles &mdash;
-            it happens once, on the first over-travel, usually during assembly.</p>
+            <p>The spring can be pressed solid without harm, which is what EN 13906-1 asks of every
+            compression spring. The margin there is 1,21, and it is the smaller of the two, as it
+            always is: at solid length the wire carries the largest stress it can ever see.</p>
+            <p><strong>The same spring under a changing load</strong>, not shot peened:</p>
+<pre>Correction factor  k                    1,172
+
+65 to 55 mm   stress 297 to 495 MPa     range 198 MPa
+              range allowed for 10^7 cycles   338 MPa   -> SF 1,71  OK
+65 to 45 mm                                             -> SF 0,85  FAIL
+Coil clearance needed                   7,1 mm instead of 4,7</pre>
+            <p>Ten millimetres more stroke takes the spring from a good margin to a fatigue
+            failure. <strong>The stress range decides</strong>, not the largest force alone. Shot
+            peening lifts the first case from 1,71 to 2,15.</p>
             <p><strong>Buckling depends entirely on how the ends are held</strong>, and the four
             lines above are the same spring at the same 25 mm of deflection. Held parallel between
             flat faces it cannot buckle at any deflection; with one end free it goes at about
@@ -148,25 +169,20 @@ Buckling, by seating:
     <details>
         <summary>Reading the result</summary>
         <div class="mc-body">
-            <p><strong>Static safety at the working length</strong> wants 1,2 or better against
-            0,45 R<sub>m</sub>. This is the easy check and it is rarely the one that fails.</p>
-            <p><strong>That static check is a conservative simplification of EN 13906-1, not the
-            standard's own method.</strong> It compares the <em>corrected</em> stress (Wahl k)
-            against 0,45&middot;R<sub>m</sub>. The standard checks a statically loaded spring on
-            the <em>uncorrected</em> stress against roughly 0,5&middot;R<sub>m</sub>, and applies
-            the correction factor only to a dynamically loaded one &mdash; using
-            Bergstr&auml;sser's form, k = (w + 0,5)/(w &minus; 0,75), rather than Wahl's. On the
-            worked example that is a safety factor of 1,53 here against about 2,01 the standard's
-            way, so roughly 1,3 times conservative. Both correction factors are shown in the
-            results so a figure can be traced to the one it came from. R<sub>m</sub> is also taken
-            as a single value per wire grade, where EN 10270 makes it fall with increasing wire
-            diameter &mdash; a thick wire is therefore credited with more strength than the
-            standard allows, and a thin one with less.</p>
-            <p><strong>Stress at solid length</strong> is the check that matters for anything a
-            person can push on. If the spring cannot be compressed solid without yielding, either
-            it must be mechanically prevented from getting there, or it needs redesigning. Design
-            offices differ on this; the safe convention is that a spring should survive being
-            pressed solid.</p>
+            <p><strong>Stress at solid length</strong> is the static check of EN 13906-1:
+            the uncorrected stress against 0,56&middot;R<sub>m</sub>. A spring that fails it can
+            be left shorter for good the first time something presses it fully. Change the
+            design, or fit a stop that makes the solid length impossible to reach.</p>
+            <p><strong>Static safety at the working length</strong> uses the same limit. The
+            standard sets no strength limit of its own for this point. What it asks there is how
+            much force the spring may lose over the years (relaxation). That depends on stress,
+            temperature and time, and it is not calculated here.</p>
+            <p><strong>Fatigue safety</strong> compares the stress range the spring sees with the
+            range the standard's diagrams allow for 10&#8311; cycles at the same lower stress. The
+            page uses straight lines fitted to those diagrams, kept at or just below the printed
+            ones. There are diagrams for SH and DH wire up to 10 mm, for VDC and VDSiCr valve
+            spring wire up to 7 mm, and for the stainless grades 1.4310 and 1.4568 up to 6 mm.
+            For any other wire the page gives no fatigue safety and says so.</p>
             <p><strong>Buckling.</strong> Read s<sub>K</sub>, not the slenderness alone: the
             results give the deflection at which this spring goes unstable <em>for the seating you
             chose</em>, and compare it with the deflection you asked for. Get the seating right
@@ -176,7 +192,8 @@ Buckling, by seating:
             <p><strong>Coil clearance.</strong> EN 13906-1 wants at least
             S<sub>a</sub> = (0,0015&middot;D<sub>m</sub>&sup2;/d + 0,1&middot;d)&middot;n left
             between the coils at the largest working force, so the spring never reaches solid in
-            service. Clearance greater than zero is not enough on its own.</p>
+            service. A changing load needs 1,5 times that. Clearance greater than zero is not enough on
+            its own.</p>
             <p><strong>Natural frequency</strong> matters when the spring is excited near it
             &mdash; a valve spring is the classic case. Surge means individual coils resonate and
             hammer each other, and it destroys springs quickly.</p>
@@ -188,9 +205,14 @@ Buckling, by seating:
         <div class="mc-body">
             <p class="mc-q">My spring passes at the working point but fails at solid length. Is
             that a problem?</p>
-            <p>It depends entirely on whether anything can compress it that far. If a stop
-            prevents it, no. If a person or a mechanism can bottom it out, yes &mdash; the spring
-            comes back shorter and weaker, permanently.</p>
+            <p>To EN 13906-1, yes: the standard wants every compression spring to survive being
+            pressed solid. In practice a stop that makes it impossible removes the risk. If a
+            person or a mechanism can bottom the spring out, it can come back shorter and weaker
+            for good.</p>
+
+            <p class="mc-q">Why is there no figure for the number of cycles?</p>
+            <p>Because the standard's diagrams hold for one life, 10&#8311; cycles. The spring
+            reaches that or it does not; a number in between would be invented.</p>
 
             <p class="mc-q">What is the difference between total and active coils?</p>
             <p>The closed end coils do not deflect, so they add length and mass but no
@@ -202,7 +224,8 @@ Buckling, by seating:
             else has to be specially made.</p>
 
             <p class="mc-q">Which standard is this?</p>
-            <p>EN 13906-1 for the design method, with wire grades from EN 10270-1, -2 and -3.</p>
+            <p>The method is based on EN 13906-1, with wire grades from EN 10270-1, -2 and -3. The
+            page does not calculate relaxation.</p>
         </div>
     </details>
 
