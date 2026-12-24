@@ -156,6 +156,26 @@ jobs:
           done
           exit $status
 
+      - name: Set up Node for the browser tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Use the site in a real browser
+        # Every calculator is filled in, calculated, saved as PDF, shared and opened from
+        # its link, in the Chrome the runner already has, on the files uploaded below.
+        # Everything before this step can pass while a page is dead in the browser.
+        timeout-minutes: 10
+        run: node Tests/browser/run.mjs publish/wwwroot
+
+      - name: Keep pictures of the failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-failures
+          path: browser-test-failures
+          if-no-files-found: ignore
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

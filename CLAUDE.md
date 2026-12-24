@@ -2227,6 +2227,23 @@ buttressing factor, and ε_α > 2 which the standard restricts to Method A. With
 branches (Clauses 9.3, 9.5, 9.7) are not implemented — a stated tip relief still reaches the
 approach factor.
 
+### **Browser tests — `Tests/browser/` (24 Dec 2026)**
+
+`node Tests/browser/run.mjs publish/wwwroot [test ...]` uses the PUBLISHED site in headless Chrome;
+the deploy workflow runs it before the upload, so a page that breaks there does not go live. Per
+calculator: the refusal of an empty form, the worked example typed in, the results, the PDF, the 3D
+view, the shared link opened in a second tab with identical results, duplicate ids, fields without a
+name, a 375 px phone, console errors, and every outside host contacted before consent.
+
+- **A new calculator needs an entry in `calculators.mjs`**; the `home` test fails without one.
+  Renaming a label changes its field's id, and the entry has to follow.
+- No npm package: `chrome.mjs` talks to the installed Chrome directly. Node 22 or later.
+- It needs the static pages too, so run `tools/generate-static-pages.mjs` first. `dotnet run` cannot
+  stand in: it answers every address and hides a broken deep link.
+- A failed test runs once more, because jsPDF and three.js come from cdnjs. Passing only then is
+  reported as a warning.
+- Not covered: signing in, saving to an account, and analytics after Accept.
+
 ### **Internal Gear Pair — `/internal-gear` (Oct 2026)**
 
 An external pinion in an annulus. **It is not a second engine and not a second page.**

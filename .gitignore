@@ -68,3 +68,6 @@ references/*
 
 # raster2.py intermediates (headless-Chrome scratch next to the script)
 docs/design-assets/logo/*/_r2_*
+
+# Screenshots written by Tests/browser/run.mjs when a test fails
+browser-test-failures/
