@@ -4,7 +4,7 @@
 //   starts   'blank': Calculate has to refuse the untouched form and say why.
 //            'filled': the form opens on a complete example.
 //   example  the page has a "Load example" button; it is pressed before anything is typed.
-//   pictures how many the PDF holds, when it is more than the logo.
+//   pictures how many the PDF holds besides the logo and the drawings that are <svg> on the page.
 //   shows    text the results and the PDF have to contain. Only the odd figure, to prove that the page fed the
 //            engine what was typed; whether the numbers are right is what the engine tests are for.
 
@@ -85,7 +85,7 @@ export const CALCULATORS = {
     'o-ring': { starts: 'blank', shows: ['80.6', '1.76'], example: true, type: {} },
     'shaft': { starts: 'blank', shows: ['112.7'], example: true, type: {} },
     'moment-of-inertia': {
-        starts: 'filled', shows: ['117.750'], pictures: 3,          // the logo, the section's drawing and that drawing's transparency
+        starts: 'filled', shows: ['117.750'], pictures: 2,          // the section to scale and that picture's transparency
         type: { 'dim-width-b': 100, 'dim-height-h': 150 }
     }
 };

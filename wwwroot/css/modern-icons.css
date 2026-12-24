@@ -1,4 +1,4 @@
-﻿/* ========================================
+/* ========================================
    MODERN MINIMAL DESIGN SYSTEM EXTENSIONS
    Mekanika - Professional Engineering Tools
    ======================================== */
@@ -706,6 +706,22 @@ select:focus {
     stroke-width: 1.6;
 }
 
+/* Parts of the other drawings: seen from outside, cut (the hatching is the fill), an edge alone,
+   hidden behind something, and a position the part moves to or came from. */
+.input-drawing .part,
+.input-drawing .part-cut { stroke: #2c3e50; stroke-width: 1.6; stroke-linejoin: round; }
+.input-drawing .part { fill: #e9edf2; }
+.input-drawing .part.dark { fill: #cfd8e3; }
+.input-drawing .part.light { fill: #fff; }
+.input-drawing .part-line,
+.input-drawing .part-thin,
+.input-drawing .part-hidden,
+.input-drawing .part-ghost { fill: none; stroke: #2c3e50; stroke-width: 1.6; stroke-linejoin: round; }
+.input-drawing .part-line.strong { stroke-width: 3.4; }
+.input-drawing .part-thin { stroke-width: 0.8; }
+.input-drawing .part-hidden { stroke-width: 1.1; stroke-dasharray: 5 3; }
+.input-drawing .part-ghost { stroke: #6b7785; stroke-width: 1.1; stroke-dasharray: 4 3; }
+
 .input-drawing .ground-face { stroke: #2c3e50; stroke-width: 1.6; }
 
 .input-drawing .drawing-axis {
@@ -716,10 +732,12 @@ select:focus {
 
 .input-drawing .load-arrow { fill: #2c3e50; stroke: #2c3e50; stroke-width: 1.4; }
 
+.input-drawing .dim-load { fill: none; stroke: #2c3e50; stroke-width: 1.8; }
+.input-drawing .dim-load-tip { fill: #2c3e50; }
 .input-drawing .dim-ext,
 .input-drawing .dim-line { fill: none; stroke: #5f6b79; stroke-width: 0.8; }
 .input-drawing .dim-arrow { fill: #5f6b79; }
-.input-drawing .dim-hit { fill: none; stroke: transparent; stroke-width: 22; pointer-events: stroke; }
+.input-drawing .dim-hit { fill: none; stroke: transparent; stroke-width: 18; pointer-events: stroke; }
 .input-drawing [data-field],
 .input-drawing [data-goto] { cursor: pointer; }
 
@@ -729,6 +747,23 @@ select:focus {
 .input-drawing .is-active .dim-line { stroke: #0077be; stroke-width: 1.8; }
 .input-drawing .is-active .dim-arrow { fill: #0077be; }
 .input-drawing .is-active .dim-hit { stroke: rgba(0, 119, 190, 0.12); }
+.input-drawing .is-active .dim-load { stroke: #0077be; stroke-width: 2.4; }
+.input-drawing .is-active .dim-load-tip { fill: #0077be; }
+.input-drawing .part.is-active,
+.input-drawing .is-active .part,
+.input-drawing .part-cut.is-active,
+.input-drawing .is-active .part-cut { fill: #9fd0ee; stroke: #0077be; }
+.input-drawing .part-line.is-active,
+.input-drawing .is-active .part-line,
+.input-drawing .part-thin.is-active,
+.input-drawing .part-hidden.is-active { stroke: #0077be; }
+.input-drawing .part-line.is-active,
+.input-drawing .part-thin.is-active,
+.input-drawing .part-hidden.is-active { fill: none; }
+.input-drawing .coil-edge.is-active,
+.input-drawing .is-active .coil-edge { stroke: #0077be; fill: none; }
+.input-drawing .coil-fill.is-active,
+.input-drawing .is-active .coil-fill { stroke: #9fd0ee; fill: none; }
 .input-drawing .wire-cut.is-active { fill: #9fd0ee; stroke: #0077be; stroke-width: 2.2; }
 
 /* Room for two lines, so that the card does not jump when the sentence changes. */
@@ -741,6 +776,29 @@ select:focus {
 }
 
 .input-drawing [data-drawing-note]:not(:empty) + .drawing-hint { display: none; }
+
+/* A dimension that would crowd the picture shows only while its field is in use. */
+.input-drawing .quiet:not(.is-active) { display: none; }
+.input-drawing .is-active .shaft-part { fill: #9fd0ee; stroke: #0077be; }
+
+/* A long shaft on a phone: scrolled sideways rather than shrunk until nobody can read it. */
+.drawing-scroll { overflow-x: auto; }
+.drawing-scroll svg { min-width: 520px; }
+
+/* Two drawings side by side in a card across the whole form. */
+.drawing-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap: 8px 32px;
+    align-items: end;
+}
+
+/* The same drawing with the results, where there are no fields to go to. */
+#results-content .input-drawing svg { max-height: 460px; }
+#results-content .input-drawing .drawing-note { min-height: 0; text-align: center; }
+#results-content .input-drawing .drawing-hint { display: none; }
+#results-content .input-drawing [data-field],
+#results-content .input-drawing [data-goto] { cursor: default; }
 
 /* ============================================================
    Two-box fields — the "/" in a label is not an operator

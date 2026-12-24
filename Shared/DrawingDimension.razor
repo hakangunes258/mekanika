@@ -1,21 +1,24 @@
 @* One dimension on an InputDrawing, drawn the way a workshop drawing has it: two extension lines, a
    line with arrows, the symbol and the value. Horizontal, or vertical with the text read from the
-   right. A dimension too short for its arrows has them outside (Outside), with the text at the
-   end of the first extension line. *@
-@using System.Globalization
+   right. A dimension too short for its arrows has them outside (Outside), with the text on a tail of
+   its first extension line, or of its line when it is horizontal. Beside sets the text level next to a
+   short vertical dimension. Both put the text on the other side with Flip. *@
 
-<g class="dim" data-field="@(Derived ? null : Field)" data-goto="@(Derived ? Field : null)" data-note="@Note">
+<g class="@(Quiet ? "dim quiet" : "dim")" data-field="@(Derived ? null : Field)" data-goto="@(Derived ? Field : null)" data-note="@Note">
     <path class="dim-hit" d="@HitPath" />
     <path class="dim-ext" d="@ExtensionPath" />
     <path class="dim-line" d="@LinePath" />
     <path class="dim-arrow" d="@ArrowPath" />
-    <text x="@F(TextX)" y="@F(TextY)" text-anchor="@(Outside ? "end" : "middle")" transform="@(Vertical && !Outside ? $"rotate(-90 {F(TextX)} {F(TextY)})" : null)">@Symbol<tspan class="dim-sub" dy="3">@Sub</tspan><tspan dy="-3">@(Value > 0 ? $" = {Value.ToString("0.###", CultureInfo.InvariantCulture)}" : "")@Suffix</tspan></text>
+    <DrawingText X="TextX" Y="TextY" Anchor="@TextAnchor" Upright="@(Vertical && !Outside && !Beside)"
+                 Symbol="@Symbol" Sub="@Sub" Value="Value" Suffix="@Suffix" />
 </g>
 
 @code {
     /// <summary>The id of the input this dimension belongs to.</summary>
     [Parameter] public string? Field { get; set; }
     /// <summary>Not an input itself but worked out from Field: a click still goes there, but the field does not mark it.</summary>
+    /// <summary>Only shown while its field is in use, where all of them would not fit.</summary>
+    [Parameter] public bool Quiet { get; set; }
     [Parameter] public bool Derived { get; set; }
     [Parameter] public string? Note { get; set; }
     [Parameter] public string Symbol { get; set; } = "";
@@ -26,6 +29,8 @@
 
     [Parameter] public bool Vertical { get; set; }
     [Parameter] public bool Outside { get; set; }
+    [Parameter] public bool Beside { get; set; }
+    [Parameter] public bool Flip { get; set; }
 
     /// <summary>The two ends, along the dimension, the smaller number first.</summary>
     [Parameter] public double From { get; set; }
@@ -41,17 +46,26 @@
     private double Mid => (From + To) / 2;
     /// <summary>Clear of the line, and a little more where a subscript hangs down.</summary>
     private double Gap => Sub == "" ? 5 : 8;
-    private double TextX => Vertical ? (Outside ? At - 5 : At - Gap) : Mid;
-    private double TextY => Vertical ? (Outside ? From - 4 : Mid) : At - Gap;
+    private int Side => Flip ? 1 : -1;
+
+    private double TextX => !Vertical ? (Outside ? (Flip ? From - 14 : To + 14) : Mid)
+        : Outside ? At + 5 * Side : Beside ? At - 6 * Side : At - Gap;
+    private double TextY => !Vertical ? At - Gap : Outside ? From - 4 : Beside ? Mid + 4.5 : Mid;
+    private string TextAnchor => Outside ? (Vertical == Flip ? "start" : Vertical ? "end" : Flip ? "end" : "start")
+        : Beside ? (Flip ? "end" : "start") : "middle";
+
+    /// <summary>How long the line under an outside text is, by the text's own length.</summary>
+    private double TailLength => Math.Max(Vertical ? 48 : 34,
+        7.2 * (Symbol.Length + 0.8 * Sub.Length + DrawingText.TailOf(Value, Suffix).Length) + 10);
 
     private string LinePath => Outside
-        ? $"M{P(From - 18, At)}L{P(From, At)}M{P(To, At)}L{P(To + 18, At)}"
+        ? $"M{P(From - (Vertical || !Flip ? 18 : TailLength + 8), At)}L{P(From, At)}M{P(To, At)}L{P(To + (Vertical || Flip ? 18 : TailLength + 8), At)}"
         : $"M{P(From, At)}L{P(To, At)}";
 
     private string HitPath => $"M{P(From - (Outside ? 18 : 0), At)}L{P(To + (Outside ? 18 : 0), At)}";
 
     private string ExtensionPath => Extension(From, FromEdge) + Extension(To, ToEdge)
-        + (Outside ? $"M{P(From, At)}L{P(From, At - 48)}" : "");
+        + (Outside && Vertical ? $"M{P(From, At)}L{P(From, At + Side * TailLength)}" : "");
 
     private string ArrowPath
     {
@@ -71,7 +85,5 @@
     private string Tip(double along, int direction)
         => $"M{P(along, At)}L{P(along + direction * Arrow, At - Half)}L{P(along + direction * Arrow, At + Half)}Z";
 
-    private string P(double along, double across) => Vertical ? $"{F(across)} {F(along)}" : $"{F(along)} {F(across)}";
-
-    private static string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+    private string P(double along, double across) => Vertical ? $"{Svg.F(across)} {Svg.F(along)}" : $"{Svg.F(along)} {Svg.F(across)}";
 }

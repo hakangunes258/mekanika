@@ -1,0 +1,100 @@
+@* A bearing cut along its axis, with the two loads the form asks for. The four types differ in the section only. *@
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="320" Height="330" Label="@Description">
+    <defs><HatchPattern Id="bearing-outer" Spacing="5" /><HatchPattern Id="bearing-inner" Spacing="5" Reverse /></defs>
+    <rect class="part" x="92" y="@(Ay - Rb)" width="158" height="@(2 * Rb)" />
+    <path class="part-thin" d="@P($"M{X0} {Ay - Ro}V{Ay - Rb}M{X1} {Ay - Ro}V{Ay - Rb}M{X0} {Ay + Rb}V{Ay + Ro}M{X1} {Ay + Rb}V{Ay + Ro}")" />
+    @foreach (var side in new[] { 1, -1 })
+    {
+        <g transform="@(side < 0 ? $"matrix(1 0 0 -1 0 {2 * Ay})" : null)">
+            <path class="part-cut" fill="url(#bearing-outer)" d="@OuterRing" />
+            <path class="part-cut" fill="url(#bearing-inner)" d="@InnerRing" />
+            @if (Ball)
+            {
+                <circle class="part light" cx="@Mx" cy="@My" r="17" />
+            }
+            else
+            {
+                <path class="part light" d="@Roller" />
+            }
+        </g>
+    }
+    <line class="drawing-axis" x1="84" y1="@Ay" x2="262" y2="@Ay" />
+
+    <DrawingDimension Symbol="d" Value="Bore" Field="select-bearing" Vertical Note="@Chosen"
+                      From="Ay - Rb" To="Ay + Rb" At="64" FromEdge="92" ToEdge="92" />
+    <DrawingDimension Symbol="D" Value="Outer" Field="select-bearing" Vertical Note="@Chosen"
+                      From="Ay - Ro" To="Ay + Ro" At="26" FromEdge="X0" ToEdge="X0" />
+    <DrawingDimension Symbol="@(Kind == "Tapered" ? "T" : "B")" Value="Width" Field="select-bearing" Note="@Chosen"
+                      From="X0" To="X1" At="Ay + Ro + 30" FromEdge="Ay + Ro" ToEdge="Ay + Ro" />
+    @if (Angular)
+    {
+        <DrawingMark Symbol="α" Suffix="@(Angle > 0 ? $" = {Angle:0}°" : "")" Field="contact-angle-filter"
+                     Note="Contact angle: how far the line through the two contact points of the ball leans. The larger it is, the more axial load the bearing takes."
+                     Path="@P($"M{Mx - 40 * Sin} {My + 40 * Cos}L{Mx + 56 * Sin} {My - 56 * Cos}M{Mx} {My}V{My - 50}M{Mx} {My - 46}A46 46 0 0 1 {Mx + 46 * Sin} {My - 46 * Cos}")"
+                     Tips="@P($"{Mx + 46 * Sin},{My - 46 * Cos},{AngleDrawn - 5}")" X="Mx + 46" Y="My - 34" />
+    }
+
+    <DrawingMark Load Symbol="F" Sub="r" Field="radial-load-fr" Note="Radial load: square to the shaft."
+                 Path="@P($"M232 {Ay - Rb - 46}v40")" Tips="@P($"232,{Ay - Rb - 2},90")" X="241" Y="Ay - Rb - 22" />
+    @if (Axial)
+    {
+        <DrawingMark Load Symbol="F" Sub="a" Field="axial-load-fa" Note="@(Kind == "DeepGroove" ? "Axial load: along the shaft, in either direction." : "Axial load: along the shaft, in the direction the raceways can carry.")"
+                     Path="@P($"M{(Angular ? 253 : 296)} {Ay}h{(Angular ? 38 : -38)}")" Tips="@P($"{(Angular ? 296 : 253)},{Ay},{(Angular ? 0 : 180)}")" X="280" Y="Ay - 11" />
+    }
+    <DrawingMark Load Symbol="n" Field="rotational-speed-n" Note="Speed of the shaft against the housing."
+                 Path="@P($"M214 {Ay - Rb - 8}A11 {Rb + 8} 0 0 1 214 {Ay + Rb + 8}")" Tips="@P($"212,{Ay + Rb + 8},176")" X="228" Y="Ay + Rb + 18" />
+</InputDrawing>
+
+@code {
+    /// <summary>DeepGroove, AngularContact, Cylindrical or Tapered.</summary>
+    [Parameter] public string Kind { get; set; } = "DeepGroove";
+    [Parameter] public double Bore { get; set; }
+    [Parameter] public double Outer { get; set; }
+    [Parameter] public double Width { get; set; }
+    [Parameter] public double Angle { get; set; }
+
+    private const double Ay = 152, Rb = 56, Ro = 132, X0 = 112, X1 = 180, Mx = (X0 + X1) / 2, My = Ay - (Rb + Ro) / 2;
+    private bool Angular => Kind == "AngularContact";
+    private bool Ball => Kind is "DeepGroove" or "AngularContact";
+    private bool Axial => Kind != "Cylindrical";
+
+    private double AngleDrawn => Angle > 0 ? Angle : 30;
+    private double Sin => Math.Sin(AngleDrawn * Math.PI / 180);
+    private double Cos => Math.Cos(AngleDrawn * Math.PI / 180);
+
+    // The section leans so that the shaft of an angular contact bearing is pushed to the right and that of
+    // a tapered one to the left; the axial load is drawn that way round.
+    // The upper half; y grows downwards, so the outer ring lies between Top and OuterFace.
+    private const double Top = Ay - Ro, Low = Ay - Rb, OuterFace = Top + 25, InnerFace = Low - 25;
+
+    private string OuterRing => Kind switch
+    {
+        // One shoulder is missing on the side the load does not come from.
+        "AngularContact" => Poly((X0, Top), (X1, Top), (X1, OuterFace), (Mx + 10, OuterFace), (Mx, OuterFace - 4), (X0, OuterFace - 12)),
+        "Cylindrical" => Poly((X0, Top), (X1, Top), (X1, OuterFace + 4), (Mx + 16, OuterFace + 4), (Mx + 16, OuterFace - 5), (Mx - 16, OuterFace - 5), (Mx - 16, OuterFace + 4), (X0, OuterFace + 4)),
+        "Tapered" => Poly((X0 + 10, Top), (X1, Top), (X1, Top + 10), (X0 + 10, Top + 27)),
+        _ => Poly((X0, Top), (X1, Top), (X1, OuterFace), (X0, OuterFace))
+    };
+
+    private string InnerRing => Kind switch
+    {
+        "AngularContact" => Poly((X0, Low), (X1, Low), (X1, InnerFace + 10), (Mx + 4, InnerFace + 4), (Mx - 10, InnerFace), (X0, InnerFace)),
+        "Cylindrical" => Poly((X0, Low), (X1, Low), (X1, InnerFace + 5), (X0, InnerFace + 5)),
+        "Tapered" => Poly((X0, Low), (X1 - 8, Low), (X1 - 8, InnerFace - 11), (X1 - 14, InnerFace - 11), (X1 - 14, InnerFace - 3), (X0 + 8, InnerFace + 14), (X0 + 8, InnerFace + 7), (X0, InnerFace + 7)),
+        _ => Poly((X0, Low), (X1, Low), (X1, InnerFace), (X0, InnerFace))
+    };
+
+    private string Roller => Kind == "Tapered"
+        ? Poly((X0 + 10, Top + 27.5), (X1 - 14, Top + 14), (X1 - 14, InnerFace - 3.5), (X0 + 10, InnerFace + 13))
+        : Poly((Mx - 15, OuterFace - 5), (Mx + 15, OuterFace - 5), (Mx + 15, InnerFace + 5), (Mx - 15, InnerFace + 5));
+
+    private const string Chosen = "Bore d, outside diameter D and width come with the bearing you select.";
+
+    private string Description => (Kind switch
+    {
+        "AngularContact" => "Angular contact ball bearing", "Cylindrical" => "Cylindrical roller bearing, type NU", "Tapered" => "Tapered roller bearing", _ => "Deep groove ball bearing"
+    }) + " on its shaft, cut along the axis, not to scale. d is the bore, D the outside diameter, B the width. The radial load acts square to the shaft"
+        + (Axial ? ", the axial load along it." : ". This type takes no axial load.");
+}

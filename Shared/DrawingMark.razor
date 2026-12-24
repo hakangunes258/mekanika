@@ -1,0 +1,42 @@
+@* Whatever on an InputDrawing is not a plain dimension: a leader to a surface, an angle, a force or a
+   torque. The path is given, the arrowheads as "x,y,angle" separated by blanks (0 = to the right,
+   90 = down), the text where it is told to stand. *@
+@using System.Globalization
+
+<g class="@(Quiet ? "dim quiet" : "dim")" data-field="@(Derived ? null : Field)" data-goto="@(Derived ? Field : null)" data-note="@Note">
+    <path class="dim-hit" d="@Path" />
+    <path class="@(Load ? "dim-load" : "dim-line")" d="@Path" />
+    <path class="@(Load ? "dim-load-tip" : "dim-arrow")" d="@Heads" />
+    @if (Symbol != "")
+    {
+        <DrawingText X="X" Y="Y" Anchor="@Anchor" Symbol="@Symbol" Sub="@Sub" Value="Value" Suffix="@Suffix" />
+    }
+</g>
+
+@code {
+    /// <summary>The id of the input this belongs to, or several with blanks between them.</summary>
+    [Parameter] public string? Field { get; set; }
+    /// <summary>Only shown while its field is in use, where all of them would not fit.</summary>
+    [Parameter] public bool Quiet { get; set; }
+    [Parameter] public bool Derived { get; set; }
+    [Parameter] public string? Note { get; set; }
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+    [Parameter] public string Tips { get; set; } = "";
+    /// <summary>A force or a torque: drawn stronger than a dimension.</summary>
+    [Parameter] public bool Load { get; set; }
+    [Parameter] public double X { get; set; }
+    [Parameter] public double Y { get; set; }
+    [Parameter] public string Anchor { get; set; } = "start";
+    [Parameter] public string Symbol { get; set; } = "";
+    [Parameter] public string Sub { get; set; } = "";
+    [Parameter] public string Suffix { get; set; } = "";
+    [Parameter] public double Value { get; set; }
+
+    private string Heads => string.Concat(Tips.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(tip =>
+    {
+        var n = tip.Split(',').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+        double a = n[2] * Math.PI / 180, length = Load ? 10 : 8, half = Load ? 4 : 2.4;
+        double x = n[0] - length * Math.Cos(a), y = n[1] - length * Math.Sin(a), dx = -half * Math.Sin(a), dy = half * Math.Cos(a);
+        return $"M{Svg.F(n[0])} {Svg.F(n[1])}L{Svg.F(x + dx)} {Svg.F(y + dy)}L{Svg.F(x - dx)} {Svg.F(y - dy)}Z";
+    }));
+}

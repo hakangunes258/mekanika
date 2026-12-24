@@ -1,0 +1,165 @@
+@* The torsion spring from its end, where the legs, the load and the mandrel show, and below that from its
+   side, where the wire, the coils and the diameters show. Not to scale. Leg type, winding hand and load
+   direction follow the form.
+
+   Both views belong together: the end view looks at the right end of the side view. A right-hand coil runs
+   clockwise into the picture, from leg 2 in front to leg 1 behind. With a left-hand coil the same picture
+   has leg 1 in front, so only what covers what changes. The load closes the coil when it turns leg 2
+   anticlockwise. *@
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="300" Height="@(Axial ? 466 : 440)" Label="@Description">
+    <defs>
+        <HatchPattern Id="torsion-wire" Spacing="4" />
+        <HatchPattern Id="torsion-mandrel" Reverse />
+    </defs>
+
+    <path class="drawing-axis" d="@P($"M{Cx} {Cy - R - 14}V{Cy + R + 14}M{Cx - R - 14} {Cy}H{Cx + R + 14}")" />
+    <circle class="part-cut" fill="url(#torsion-mandrel)" cx="@Cx" cy="@Cy" r="30" data-field="mandrel-diameter" data-note="@MandrelNote" />
+    @if (!Axial)
+    {
+        @Strand(Right ? Leg1 : Leg2)
+    }
+    @Strand(Ring)
+    @if (Axial)
+    {
+        <g>
+            <circle class="part-cut" fill="url(#torsion-wire)" cx="@(Cx - R)" cy="@Cy" r="@(Wire / 2)" />
+            <circle class="part-cut" fill="url(#torsion-wire)" cx="@(Cx + R)" cy="@Cy" r="@(Wire / 2)" />
+        </g>
+    }
+    else
+    {
+        @Strand(Right ? Leg2 : Leg1)
+    }
+    <DrawingMark Field="mandrel-diameter" Note="@MandrelNote" Path="@P($"M62 48L{Cx - 18} {Cy - 18}")" Tips="@P($"{Cx - 18},{Cy - 18},45")"
+                 X="8" Y="42" Symbol="mandrel" Value="Mandrel" />
+
+    @if (Tangent)
+    {
+        <DrawingDimension Symbol="L" Sub="1" Value="Leg1Length" Field="leg-1-length-l" Note="@LegNote(1)"
+                          From="Tip1" To="Cx" At="Cy + R + 32" FromEdge="Cy + R + 8" ToEdge="Cy + R + 14" />
+        <DrawingDimension Symbol="L" Sub="2" Value="Leg2Length" Field="leg-2-length-l" Note="@LegNote(2)" Vertical
+                          From="Tip2" To="Cy" At="276" FromEdge="Cx + R + 8" ToEdge="Cx + R + 14" />
+    }
+    else if (!Axial)
+    {
+        <DrawingDimension Symbol="L" Sub="1" Value="Leg1Length" Field="leg-1-length-l" Note="@LegNote(1)"
+                          From="Tip1" To="Cx - R" At="Cy + R + 32" FromEdge="Cy + 8" ToEdge="Cy + 12" />
+        <DrawingDimension Symbol="L" Sub="2" Value="Leg2Length" Field="leg-2-length-l" Note="@LegNote(2)"
+                          From="Cx + R" To="FarTip" At="Cy + R + 32" FromEdge="Cy + 12" ToEdge="Cy + 8" />
+    }
+    <DrawingMark Load Field="load-direction" Note="@LoadNote" Path="@LoadPath" Tips="@LoadTip" X="LoadX" Y="LoadY" Anchor="middle" Symbol="F" />
+
+    <line class="drawing-axis" x1="@(Body - 20)" y1="@Ay" x2="@(BodyEnd + 20)" y2="@Ay" />
+    @if (!Axial)
+    {
+        @Strand(P($"M{(Right ? BodyEnd - 7 : Body + 7)} {(Tangent ? Ay - Cy + Tip2 : Ay)}V{Ay}"))
+    }
+    else
+    {
+        @Strand(P($"M{Body - 64} {Ay}H{Body + 10}"))
+        @Strand(P($"M{BodyEnd - 10} {Ay}H{BodyEnd + 64}"))
+    }
+    <g data-field="winding-direction" data-note="@WindingNote">
+        @for (var i = 0; i < Coils; i++)
+        {
+            var x = Body + 7 + i * Wire;
+            var lean = Right ? 3.5 : -3.5;
+            var path = P($"M{x - lean} {Ay - R}L{x + lean} {Ay + R}");
+            <path class="coil-edge" d="@path" stroke-width="@Wire" stroke-linecap="round" />
+            <path class="coil-fill" d="@path" stroke-width="@(Wire - 2.8)" stroke-linecap="round" />
+        }
+    </g>
+    @if (!Axial)
+    {
+        <circle class="part-cut" fill="url(#torsion-wire)" cx="@F(Right ? Body + 5 : BodyEnd - 5)" cy="@F(Tangent ? Ay + R : Ay)" r="@(Wire / 2)" />
+    }
+
+    <DrawingDimension Symbol="d" Value="Diameter" Field="wire-diameter-d" Outside Flip="Right"
+                      Note="Wire diameter: the thickness of the wire itself."
+                      From="Body + 3 * Wire" To="Body + 4 * Wire" At="Ay - R - 28" FromEdge="Ay - R - 5" ToEdge="Ay - R - 5" />
+    <DrawingDimension Symbol="D" Sub="m" Value="Mean" Field="mean-coil-diameter-dm" Vertical
+                      Note="Mean coil diameter: from the centre of the wire on one side to the centre on the other. Outside diameter minus one wire diameter."
+                      From="Ay - R" To="Ay + R" At="@(Axial ? 18 : 30)" FromEdge="Body - 4" ToEdge="Body - 4" />
+    <DrawingDimension Symbol="D" Sub="e" Value="@(Mean > 0 && Diameter > 0 ? Mean + Diameter : 0)" Field="mean-coil-diameter-dm" Derived Vertical
+                      Note="Outside diameter: what a calliper reads across the coils. The mean diameter is this minus one wire diameter."
+                      From="Ay - R - 7" To="Ay + R + 7" At="@(Axial ? 290 : 276)" FromEdge="BodyEnd + 2" ToEdge="BodyEnd + 2" />
+    <DrawingDimension Symbol="n" Value="Active" Field="active-coils-n"
+                      Note="Active coils of the body, counted from one leg to the other. The calculation adds the share of the legs itself."
+                      From="Body" To="BodyEnd" At="Ay + R + 40" FromEdge="Ay + R + 9" ToEdge="Ay + R + 9" />
+    @if (Axial)
+    {
+        <DrawingDimension Symbol="L" Sub="1" Value="Leg1Length" Field="leg-1-length-l" Note="@LegNote(1)"
+                          From="Body - 64" To="Body" At="Ay + R + 68" FromEdge="Ay + 8" ToEdge="Ay + R + 44" />
+        <DrawingDimension Symbol="L" Sub="2" Value="Leg2Length" Field="leg-2-length-l" Note="@LegNote(2)"
+                          From="BodyEnd" To="BodyEnd + 64" At="Ay + R + 68" FromEdge="Ay + R + 44" ToEdge="Ay + 8" />
+    }
+</InputDrawing>
+
+@code {
+    [Parameter] public double Diameter { get; set; }
+    [Parameter] public double Mean { get; set; }
+    [Parameter] public double Active { get; set; }
+    [Parameter] public double Mandrel { get; set; }
+    [Parameter] public double Leg1Length { get; set; }
+    [Parameter] public double Leg2Length { get; set; }
+    [Parameter] public string LegType { get; set; } = "Tangent";
+    [Parameter] public string Winding { get; set; } = "Right";
+    [Parameter] public string LoadDirection { get; set; } = "Closing";
+
+    private const double Cx = 150, Cy = 122, R = 50, Wire = 14, Ay = 342;
+    private const int Coils = 7;
+    private const double Body = 100, BodyEnd = Body + Coils * Wire;
+    private const double Tip1 = 22, Tip2 = 20, FarTip = 278;
+
+    private bool Right => Winding != "Left";
+    private bool Tangent => LegType == "Tangent";
+    private bool Axial => LegType == "Axial";
+    private bool Closing => LoadDirection != "Opening";
+
+    private string Ring => P($"M{Cx + R} {Cy}A{R} {R} 0 1 1 {Cx + R} {Cy - 0.01}Z");
+    private string Leg1 => Tangent ? P($"M{Cx} {Cy + R}H{Tip1}") : P($"M{Cx - R} {Cy}H{Tip1}");
+    private string Leg2 => Tangent ? P($"M{Cx + R} {Cy}V{Tip2}") : P($"M{Cx + R} {Cy}H{FarTip}");
+
+    private RenderFragment Strand(string path) => __builder =>
+    {
+        <g data-field="leg-type" data-note="@LegTypeNote">
+            <path class="coil-edge" d="@path" stroke-width="@Wire" stroke-linecap="round" />
+            <path class="coil-fill" d="@path" stroke-width="@(Wire - 2.8)" stroke-linecap="round" />
+        </g>
+    };
+
+    // The load at the end of leg 2, square to the leg.
+    private double LoadAt => Axial ? Cx + R : FarTip - 14;
+    private string LoadPath => Tangent
+        ? (Closing ? P($"M{Cx + R - 9} 34H{Cx + R - 42}") : P($"M{Cx + R + 9} 34H{Cx + R + 42}"))
+        : (Closing ? P($"M{LoadAt} {Cy - 9}V{Cy - 42}") : P($"M{LoadAt} {Cy + 9}V{Cy + 42}"));
+    private string LoadTip => Tangent
+        ? (Closing ? P($"{Cx + R - 42},34,180") : P($"{Cx + R + 42},34,0"))
+        : (Closing ? P($"{LoadAt},{Cy - 42},-90") : P($"{LoadAt},{Cy + 42},90"));
+    private double LoadX => Tangent ? (Closing ? Cx + R - 26 : Cx + R + 26) : LoadAt + 13;
+    private double LoadY => Tangent ? 52 : Closing ? Cy - 26 : Cy + 32;
+
+    private string LegTypeNote => LegType switch
+    {
+        "Radial" => "Radial legs: they point away from the centre of the coil.",
+        "Axial" => "Axial legs: they run along the axis of the spring, so in the end view only their cut ends show.",
+        _ => "Tangent legs: the wire leaves the coil straight on."
+    };
+
+    private string LegNote(int leg) => $"Length of leg {leg}: from where it leaves the coil to where the load or the support holds it.";
+
+    private string LoadNote => Closing
+        ? "Closing: the load turns the leg so that the coil winds up tighter and gets thinner."
+        : "Opening: the load turns the leg so that the coil unwinds and gets wider.";
+
+    private string WindingNote => Right
+        ? "Right-hand: the coils lean like the thread of an ordinary screw."
+        : "Left-hand: the coils lean the other way, against the thread of an ordinary screw.";
+
+    private const string MandrelNote = "Mandrel: the pin inside the coil. Under a closing load the coil gets thinner, and it must not seize on the mandrel.";
+
+    private string Description => "Torsion spring from its end and from its side, not to scale. " + LegTypeNote
+        + " The leg length is measured from the coil to the load. D m is measured between the wire centres. " + LoadNote + " " + WindingNote;
+}

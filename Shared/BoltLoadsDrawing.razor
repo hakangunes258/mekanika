@@ -1,0 +1,40 @@
+@* What pulls and pushes at the joint in service. *@
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="340" Height="250" Label="Forces on the bolted joint: the axial force pulls the parts apart along the bolt, the transverse force shifts them against each other, the bending moment tilts them, and the residual clamp force must still press them together.">
+    <defs><HatchPattern Id="loads-a" Spacing="7" /><HatchPattern Id="loads-b" Spacing="7" Reverse /></defs>
+    <rect class="part-cut" fill="url(#loads-a)" x="70" y="84" width="200" height="36" />
+    <rect class="part-cut" fill="url(#loads-b)" x="70" y="120" width="200" height="36" />
+    <rect class="part" x="@(Cx - 10)" y="84" width="20" height="@(Tapped ? 58 : 72)" />
+    <rect class="part" x="@(Cx - 21)" y="66" width="42" height="18" rx="2" />
+    @if (!Tapped)
+    {
+        <g>
+            <rect class="part" x="@(Cx - 21)" y="156" width="42" height="18" rx="2" />
+            <rect class="part" x="@(Cx - 10)" y="174" width="20" height="8" />
+        </g>
+    }
+    <line class="drawing-axis" x1="@Cx" y1="56" x2="@Cx" y2="190" />
+
+    <DrawingMark Load Symbol="F" Sub="A" Field="min-axial-force-fa-min max-axial-force-fa-max"
+                 Note="Axial force: pulls the parts apart along the bolt. Enter the lowest and the highest value it reaches in service."
+                 Path="M238 84V32M238 156V208" Tips="238,28,-90 238,212,90" X="247" Y="40" />
+    <DrawingMark Load Symbol="F" Sub="Q" Field="transverse-force-fq" Note="Transverse force: tries to shift the parts against each other. Friction between them has to hold it."
+                 Path="M8 102H58M332 138H282" Tips="66,102,0 274,138,180" X="8" Y="92" />
+    <DrawingMark Load Symbol="M" Sub="B" Field="bending-moment-mb" Note="Bending moment: tilts the parts, so that the joint opens on one side first."
+                 Path="M118 52A54 54 0 0 1 200 50" Tips="205,56,52" X="@Cx" Y="28" Anchor="middle" />
+    <DrawingMark Load Symbol="F" Sub="Kerf" Field="required-residual-clamp-force-f-kerf" Note="Residual clamp force: what must still press the parts together under the highest load, for example to seal."
+                 Path="M100 92V110M100 148V130" Tips="100,118,90 100,122,-90" X="108" Y="110" />
+    <DrawingMark Symbol="q" Sub="F" Value="Interfaces" Field="slip-interfaces-q-f" Anchor="middle" Note="Slip interfaces: how many joint faces share the transverse force. Two parts have one."
+                 Path="M124 120L88 200" Tips="124,120,-66" X="84" Y="215" />
+    <DrawingDimension Symbol="l" Sub="A" Value="Introduction" Field="load-introduction-distance-l-a"
+                      Note="Load introduction distance: from the bolt axis to where the axial force enters the parts."
+                      From="Cx" To="238" At="242" FromEdge="192" ToEdge="214" />
+</InputDrawing>
+
+@code {
+    [Parameter] public bool Tapped { get; set; }
+    [Parameter] public double Introduction { get; set; }
+    [Parameter] public double Interfaces { get; set; }
+    private const double Cx = 160;
+}

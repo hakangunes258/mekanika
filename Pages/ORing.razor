@@ -274,14 +274,12 @@
                     }
                 </div>
                 <div>
+                    @DimensionDrawing
                     @if (CanDraw)
                     {
+                        <h3 class="card-subhead">With your sizes</h3>
                         @Drawing()
                         <div class="diagram-caption">Nominal sizes to scale. Dashed: the ring before it is squeezed.</div>
-                    }
-                    else
-                    {
-                        <div class="oring-empty">The gland is drawn here once its sizes and the O-ring are entered.</div>
                     }
                 </div>
             </div>
@@ -502,6 +500,7 @@ else
                     <tr><td>O-ring material</td><td>–</td><td>@engine.MaterialCode</td><td>@engine.Hardness Shore A</td></tr>
                 </tbody>
             </table>
+            @DimensionDrawing
         </div>
 
         <!-- Basis -->
@@ -532,11 +531,10 @@ else
     .oring-pair .form-group { min-width: 0; }
     .oring-suggest { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
     .oring-suggest .field-note { flex: 1 1 260px; margin: 0; }
-    .oring-housing { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: center; }
-    .oring-dim { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 10px; align-items: end; }
+    .oring-housing { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+    .oring-dim { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 0 10px; align-items: end; }
     .oring-dim .form-group { margin-bottom: 12px; min-width: 0; }
     .oring-dim label { white-space: nowrap; }
-    .oring-empty { border: 1px dashed #ced4da; border-radius: 8px; padding: 48px 20px; text-align: center; color: var(--gray-600-on-tint, #5f666e); font-size: 13px; }
     .oring-drawing { display: block; width: 100%; max-width: 620px; height: auto; margin: 14px auto 0; }
     .diagram-caption { text-align: center; color: var(--gray-600-on-tint, #5f666e); font-size: 12px; margin: 4px 0 0; }
     .oring-findings { margin: 6px 0 0; padding-left: 18px; }
@@ -546,9 +544,6 @@ else
 
     @@media (max-width: 1100px) {
         .oring-housing { grid-template-columns: minmax(0, 1fr); }
-    }
-    @@media (max-width: 560px) {
-        .oring-dim { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
 
@@ -589,6 +584,15 @@ else
 <ModuleContent Module="o-ring" />
 
 @code {
+    /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
+    private RenderFragment DimensionDrawing => __builder =>
+    {
+        <ORingDrawing Arrangement="@engine.Arrangement" OwnRing="@(section == "own")" RingInside="@engine.RingInside" RingSection="@engine.RingSection"
+                      Bore="@engine.Bore.Nominal" Shaft="@engine.Shaft.Nominal" Groove="@engine.Groove.Nominal" GrooveWidth="@engine.Width.Nominal"
+                      GrooveOutside="@engine.FaceOuter.Nominal" GrooveInside="@engine.FaceInner.Nominal" Depth="@engine.FaceDepth.Nominal" Gap="@engine.JointGap" CornerRadius="@engine.CornerRadius" />
+        <small class="field-note">In mm, not to scale. The gaps are drawn much larger than they are.</small>
+    };
+
     private ORingEngine engine = new();
     /// <summary>Why Calculate refused, shown by <see cref="ValidationAlert"/>.</summary>
     private List<string> validationMessages = new();

@@ -1,4 +1,4 @@
-﻿@page "/gear-pair"
+@page "/gear-pair"
 @using MechanicalCalculatorWeb.Services
 @inject AnalyticsService Analytics
 @inject ModuleMetadataService Metadata
@@ -235,6 +235,15 @@
                 </select>
             </div>
 
+        </div>
+
+        <!-- Drawing Card -->
+        <div class="card card-wide">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Dimension Drawing</h2>
+            </div>
+            @DimensionDrawing
         </div>
 
         <!-- Reference Profile Card -->
@@ -1111,6 +1120,7 @@ else
                     </tr>
                 </tbody>
             </table>
+            @DimensionDrawing
             @if (engine.ProfileShiftCoeff1 < engine.MinProfileShift1 || engine.ProfileShiftCoeff2 < engine.MinProfileShift2)
             {
                 <div class="alert alert-warning" style="margin: 16px;">
@@ -2430,6 +2440,17 @@ else
 <ModuleContent Module="@ModuleKey" />
 
 @code {
+    /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
+    private RenderFragment DimensionDrawing => __builder =>
+    {
+        <div class="drawing-pair">
+            <GearPairDrawing Internal="@Internal" Teeth1="@engine.NumberOfTeeth1" Teeth2="@engine.NumberOfTeeth2" CentreDistance="@engine.CenterDistance"
+                             Width1="@engine.FaceWidth1" Width2="@engine.FaceWidth2" Helix="@engine.HelixAngle" Rim="@engine.RingOuterDiameter" LeftHand="@(engine.HelixHand1 == HelixHand.Left)" />
+            <GearProfileDrawing Angle="@engine.PressureAngle" Addendum="@engine.AddendumCoeff" Dedendum="@engine.DedendumCoeff" Root="@engine.RootRadiusCoeff" />
+        </div>
+        <small class="field-note">In mm, not to scale. The number of teeth, the helix angle and the profile are drawn as an example. On the right is the rack both gears are derived from (ISO 53).</small>
+    };
+
     /// <summary>
     /// True on /internal-gear: gear 2 is an annulus. Set by Pages/InternalGearPair.razor; the
     /// /gear-pair route leaves it false.

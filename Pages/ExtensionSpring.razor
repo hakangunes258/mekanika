@@ -97,6 +97,15 @@
             }
         </div>
 
+        <!-- Drawing Card -->
+        <div class="card card-drawing">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Dimension Drawing</h2>
+            </div>
+            @DimensionDrawing
+        </div>
+
         <!-- Operating Conditions Card -->
         <div class="card">
             <div class="card-header">
@@ -176,6 +185,8 @@
                     }
                 </div>
             }
+
+            <ExtensionTravelDrawing />
         </div>
 
         <!-- Material Card -->
@@ -371,6 +382,7 @@ else
                 <tr><td>Hook Type</td><td>-</td><td>@(ExtensionSpringEngine.HookTypes.GetValueOrDefault(engine.HookType)?.DisplayName ?? engine.HookType)</td><td>-</td></tr>
             </tbody>
         </table>
+        @DimensionDrawing
     </div>
 
     <!-- Initial Tension Results -->
@@ -670,6 +682,14 @@ else
 <ModuleContent Module="extension-spring" />
 
 @code {
+    /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
+    private RenderFragment DimensionDrawing => __builder =>
+    {
+        <ExtensionSpringDrawing Diameter="@engine.WireDiameter" Mean="@engine.MeanCoilDiameter" Active="@engine.ActiveCoils"
+                                HookType="@selectedHookType" Raise="@engine.RaiseAmount" ThreadLength="@engine.ThreadLength" />
+        <small class="field-note">In mm, not to scale. Drawn with seven coils, whatever n is.</small>
+    };
+
     private ExtensionSpringEngine engine = new();
     private bool showResults = false;
     private bool isCalculating = false;

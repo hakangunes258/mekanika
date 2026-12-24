@@ -1,0 +1,23 @@
+@* A symbol with its subscript and value on an InputDrawing: "D" "m" 24 reads D m = 24. *@
+@using System.Globalization
+<text x="@Svg.F(X)" y="@Svg.F(Y)" text-anchor="@Anchor" transform="@(Upright ? $"rotate(-90 {Svg.F(X)} {Svg.F(Y)})" : null)">@Symbol@if (Sub != "")
+{<tspan class="dim-sub" dy="3">@Sub</tspan>}@if (Tail != "")
+{<tspan dy="@(Sub != "" ? "-3" : null)">@Tail</tspan>}</text>
+
+@code {
+    [Parameter] public double X { get; set; }
+    [Parameter] public double Y { get; set; }
+    [Parameter] public string Anchor { get; set; } = "middle";
+    /// <summary>Read from the right, along a vertical dimension.</summary>
+    [Parameter] public bool Upright { get; set; }
+    [Parameter] public string Symbol { get; set; } = "";
+    [Parameter] public string Sub { get; set; } = "";
+    /// <summary>Printed after the symbol when it is above zero.</summary>
+    [Parameter] public double Value { get; set; }
+    [Parameter] public string Suffix { get; set; } = "";
+
+    private string Tail => TailOf(Value, Suffix);
+
+    public static string TailOf(double value, string suffix)
+        => (value > 0 && double.IsFinite(value) ? "\u00a0= " + value.ToString("0.###", CultureInfo.InvariantCulture) : "") + suffix;
+}

@@ -52,6 +52,15 @@
             </div>
         </div>
 
+        <!-- Drawing Card -->
+        <div class="card card-drawing">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Dimension Drawing</h2>
+            </div>
+            @DimensionDrawing
+        </div>
+
         <!-- Tolerances Card -->
         <div class="card">
             <div class="card-header"><ModuleIcon Type="tolerance" Size="medium" Style="solid" /><h2>Tolerances (ISO 286)</h2></div>
@@ -98,6 +107,13 @@
                 <label for="hub-lower-deviation-ei">Hub Lower Deviation (EI)</label>
                 <div class="input-group"><input id="hub-lower-deviation-ei" type="number" step="0.1" @bind="engine.HubLowerDeviation" disabled="@(!isCustomHub)" /><span class="unit">μm</span></div>
             </div>
+
+            <ToleranceZoneDrawing Nominal="@engine.NominalDiameter" NominalSymbol="d" NominalField="nominal-diameter-d"
+                                  HoleName="Hub" ShaftName="Shaft"
+                                  HoleUpper="@engine.HubUpperDeviation" HoleLower="@engine.HubLowerDeviation"
+                                  ShaftUpper="@engine.ShaftUpperDeviation" ShaftLower="@engine.ShaftLowerDeviation"
+                                  HoleUpperField="hub-upper-deviation-es" HoleLowerField="hub-lower-deviation-ei"
+                                  ShaftUpperField="shaft-upper-deviation-es" ShaftLowerField="shaft-lower-deviation-ei" />
         </div>
 
         <!-- Surface & Friction Card -->
@@ -263,6 +279,7 @@ else
                     <tr><td>Hub Actual Diameter (max)</td><td><i>D</i><sub>max</sub></td><td>@((engine.NominalDiameter + engine.HubUpperDeviation / 1000).ToString("F3"))</td><td>mm</td></tr>
                 </tbody>
             </table>
+            @DimensionDrawing
         </div>
 
         <!-- Interference & Pressure -->
@@ -483,6 +500,13 @@ else
 <ModuleContent Module="interference-fit" />
 
 @code {
+    /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
+    private RenderFragment DimensionDrawing => __builder =>
+    {
+        <InterferenceFitDrawing Nominal="@engine.NominalDiameter" Length="@engine.FitLength" Inner="@engine.ShaftInnerDiameter" Outer="@engine.HubOuterDiameter" />
+        <small class="field-note">In mm, not to scale. The interference is a few hundredths and cannot be seen here.</small>
+    };
+
     private InterferenceFitEngine engine = new();
     /// <summary>Why Calculate refused, shown by <see cref="ValidationAlert"/>.</summary>
     private List<string> validationMessages = new();

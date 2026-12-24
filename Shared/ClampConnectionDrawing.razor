@@ -1,0 +1,68 @@
+@* The slit clamp seen along the shaft, and below that from above, where the bolts stand side by side. Not to scale. *@
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="310" Height="356" Label="@Description">
+    <defs><HatchPattern Id="clamp-shaft" Reverse /></defs>
+    <path class="part" d="@Collar" />
+    <circle class="part-cut" fill="url(#clamp-shaft)" cx="@Cx" cy="@Cy" r="@Rs" />
+    <g data-field="bolt-diameter-m" data-note="Clamping bolt: pulls the two sides of the slit together.">
+        <path class="part-hidden" d="@P($"M{Bx - 6} {Cy - 42}V{Cy + 34}M{Bx + 6} {Cy - 42}V{Cy + 34}")" />
+        <rect class="part dark" x="@(Bx - 13)" y="@(Cy - 58)" width="26" height="15" rx="2" />
+        <rect class="part dark" x="@(Bx - 6)" y="@(Cy - 4)" width="12" height="8" />
+    </g>
+    <path class="drawing-axis" d="@P($"M{Cx} {Cy - Ro - 8}V{Cy + Ro + 8}")" />
+
+    <DrawingDimension Symbol="D" Sub="a" Value="Outer" Field="clamp-outer-diameter-da" Vertical Note="Outer diameter of the clamp, without the lugs for the bolts."
+                      From="Cy - Ro" To="Cy + Ro" At="24" FromEdge="Cx" ToEdge="Cx" />
+    <DrawingMark Symbol="d" Value="Diameter" Field="shaft-diameter-d" Anchor="middle" Note="Shaft diameter, the same as the bore of the clamp."
+                 Path="@P($"M{Cx - Rs} {Cy}H{Cx + Rs}")" Tips="@P($"{Cx - Rs},{Cy},180 {Cx + Rs},{Cy},0")" X="Cx" Y="Cy - 6" />
+    <DrawingDimension Symbol="b" Value="Slit" Field="slit-width-b" Vertical Outside Flip Note="Slit width: the gap the bolts pull together. It must not close completely."
+                      From="Cy - 4" To="Cy + 4" At="Lug + 14" FromEdge="Lug" ToEdge="Lug" />
+    <DrawingDimension Symbol="@($"M{Bolt}")" Field="bolt-diameter-m" Outside Note="Bolt diameter: the nominal size of the thread, M8 is 8 mm."
+                      From="Bx - 6" To="Bx + 6" At="Cy + 62" FromEdge="Cy + 34" ToEdge="Cy + 34" />
+    <DrawingMark Load Symbol="M" Sub="A" Field="tightening-torque-ma" Note="Tightening torque: what the torque wrench is set to for each bolt."
+                 Path="@P($"M{Bx - 18} {Cy - 66}A20 7 0 1 1 {Bx + 16} {Cy - 64}")" Tips="@P($"{Bx + 11},{Cy - 62},160")" X="Bx + 26" Y="Cy - 68" />
+    <DrawingMark Load Symbol="T" Field="applied-torque-t" Note="Torque: turns the shaft in the clamp. Only friction holds it."
+                 Path="@P($"M{Cx - 66} {Cy + 56}A86 86 0 0 0 {Cx - 6} {Cy + 86}")" Tips="@P($"{Cx},{Cy + 86.2},2")" X="Cx + 6" Y="Cy + 98" />
+
+    @* From above *@
+    <rect class="part-cut" fill="url(#clamp-shaft)" x="50" y="@(Vy - 24)" width="190" height="40" />
+    <rect class="part" x="@V0" y="@(Vy - 44)" width="@(V1 - V0)" height="104" />
+    <path class="part-thin" d="@P($"M{V0} {Vy + 24}H{V1}")" />
+    <g data-field="number-of-bolts" data-note="@($"{Bolts} {(Bolts == 1 ? "bolt" : "bolts")}, side by side along the shaft. Each one is tightened to the same torque.")">
+        @for (var i = 0; i < Bolts; i++)
+        {
+            var x = V0 + (V1 - V0) * (i + 0.5) / Bolts;
+            <circle class="part dark" cx="@F(x)" cy="@(Vy + 42)" r="11" />
+            <circle class="part light" cx="@F(x)" cy="@(Vy + 42)" r="5" />
+        }
+    </g>
+    <DrawingDimension Symbol="L" Value="Length" Field="clamp-length-l" Note="Clamp length along the shaft."
+                      From="V0" To="V1" At="Vy + 84" FromEdge="Vy + 60" ToEdge="Vy + 60" />
+    <DrawingMark Load Symbol="F" Sub="a" Field="applied-axial-force-fa" Note="Axial force: pushes the shaft through the clamp."
+                 Path="@P($"M243 {Vy - 4}h32")" Tips="@P($"278,{Vy - 4},0")" X="246" Y="Vy - 15" />
+</InputDrawing>
+
+@code {
+    [Parameter] public double Diameter { get; set; }
+    [Parameter] public double Outer { get; set; }
+    [Parameter] public double Length { get; set; }
+    [Parameter] public double Slit { get; set; }
+    [Parameter] public string Bolt { get; set; } = "8";
+    [Parameter] public int Bolts { get; set; } = 1;
+
+    private const double Cx = 120, Cy = 98, Rs = 40, Ro = 74, Lug = 232, Bx = 210, Vy = 262, V0 = 78, V1 = 212;
+
+    /// <summary>The ring with its two lugs, open at the right.</summary>
+    private static string Collar
+    {
+        get
+        {
+            double edge = Cx + Math.Sqrt(Ro * Ro - 42 * 42), low = Cx + Math.Sqrt(Ro * Ro - 40 * 40), bore = Cx + Math.Sqrt(Rs * Rs - 16);
+            return P($"M{bore} {Cy - 4}H{Lug}V{Cy - 42}H{edge}A{Ro} {Ro} 0 1 0 {low} {Cy + 40}H{Lug}V{Cy + 4}H{bore}A{Rs} {Rs} 0 1 1 {bore} {Cy - 4}Z");
+        }
+    }
+
+    private string Description => "Slit clamp on a shaft, seen along the shaft and from above, not to scale. d is the shaft, D a the outside of the clamp without its lugs, "
+        + $"b the width of the slit, L the length along the shaft. {Bolts} bolt{(Bolts == 1 ? "" : "s")} M{Bolt} pull the slit together.";
+}

@@ -4,7 +4,7 @@
    L0 = n·p + 2d (closed and ground), n·p + 3d (closed), n·p + d (open). *@
 @using System.Globalization
 
-<InputDrawing Width="274" Height="@((int)Bottom + 68)" Label="@Description">
+<InputDrawing Width="274" Height="@((int)Bottom + 72)" Label="@Description">
     <defs>
         <pattern id="spring-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <rect width="4" height="4" fill="#fff" /><line x1="0" y1="0" x2="0" y2="4" stroke="#2c3e50" stroke-width="1.1" />
@@ -12,7 +12,7 @@
         <clipPath id="spring-ends"><rect x="0" y="@(Ground ? Top : 0)" width="274" height="@(Ground ? Height : 400)" /></clipPath>
     </defs>
 
-    <line class="drawing-axis" x1="@Cx" y1="@(Top - 12)" x2="@Cx" y2="@(Bottom + 12)" />
+    <line class="drawing-axis" x1="@Cx" y1="@(Top - 10)" x2="@Cx" y2="@(Bottom + 8)" />
 
     <g clip-path="url(#spring-ends)">
         @for (var turn = 0; turn < Total; turn++)
@@ -35,13 +35,13 @@
 
     <DrawingDimension Symbol="D" Sub="e" Value="@(Mean > 0 && Diameter > 0 ? Mean + Diameter : 0)" Field="@MeanField" Derived
                       Note="Outside diameter: what a calliper reads across the coils. The mean diameter is this minus one wire diameter."
-                      From="@(Left - Wire / 2)" To="@(Right + Wire / 2)" At="@(Top - 24)" FromEdge="@(Top - 1)" ToEdge="@(Top + (Ground ? -1 : 6))" />
-    <DrawingDimension Symbol="D" Sub="m" Value="@Mean" Field="@MeanField"
-                      Note="Mean coil diameter: from the centre of the wire on one side to the centre on the other. Outside diameter minus one wire diameter."
-                      From="@Left" To="@Right" At="@(Bottom + 30)" FromEdge="@(Bottom - 2)" ToEdge="@(Bottom - 2)" />
+                      From="@(Left - Wire / 2)" To="@(Right + Wire / 2)" At="@(Top - 22)" FromEdge="@(Top - 1)" ToEdge="@(Top + (Ground ? -1 : 6))" />
     <DrawingDimension Symbol="D" Sub="i" Value="@(Mean > Diameter && Diameter > 0 ? Mean - Diameter : 0)" Field="@MeanField" Derived
                       Note="Inside diameter: the space for a guide rod. The mean diameter is this plus one wire diameter."
-                      From="@(Left + Wire / 2)" To="@(Right - Wire / 2)" At="@(Bottom + 58)" FromEdge="@(Bottom - 2)" ToEdge="@(Bottom - 2)" />
+                      From="@(Left + Wire / 2)" To="@(Right - Wire / 2)" At="@(Bottom + 34)" FromEdge="@(Bottom - 2)" ToEdge="@(Bottom - 2)" />
+    <DrawingDimension Symbol="D" Sub="m" Value="@Mean" Field="@MeanField"
+                      Note="Mean coil diameter: from the centre of the wire on one side to the centre on the other. Outside diameter minus one wire diameter."
+                      From="@Left" To="@Right" At="@(Bottom + 64)" FromEdge="@(Bottom - 2)" ToEdge="@(Bottom - 2)" />
     <DrawingDimension Symbol="d" Value="@Diameter" Field="@WireField" Vertical Outside
                       Note="Wire diameter: the thickness of the wire itself."
                       From="@(Y(WireTurn) - Wire / 2)" To="@(Y(WireTurn) + Wire / 2)" At="@(Left - 22)" FromEdge="@Left" ToEdge="@Left" />

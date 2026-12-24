@@ -101,6 +101,15 @@
             }
         </div>
 
+        <!-- Drawing Card -->
+        <div class="card card-drawing">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Dimension Drawing</h2>
+            </div>
+            @DimensionDrawing
+        </div>
+
         <!-- Loading -->
         <div class="card">
             <div class="card-header">
@@ -310,6 +319,7 @@ else
                     <tr><td>Life Exponent (Ball Bearing)</td><td>p</td><td>3</td><td>-</td></tr>
                 </tbody>
             </table>
+            @DimensionDrawing
 
             @if (bearingLimitSpeed > 0 && speed > bearingLimitSpeed)
             {
@@ -577,6 +587,13 @@ else
 <ModuleContent Module="ball-bearing" />
 
 @code {
+    /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
+    private RenderFragment DimensionDrawing => __builder =>
+    {
+        <BearingDrawing Kind="@selectedBearingType" Bore="@bearingBore" Outer="@bearingOuter" Width="@bearingWidth" Angle="@(selectedAngularBearing?.ContactAngle ?? 0)" />
+        <small class="field-note">In mm, not to scale. The cage is left out.</small>
+    };
+
     // Bearing type selection
     private string selectedBearingType = "DeepGroove";
     private int selectedContactAngle = 0;

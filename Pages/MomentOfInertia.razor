@@ -125,15 +125,13 @@
             }
         </div>
 
-        <!-- Shape Preview Card -->
-        <div class="card">
+        <!-- Drawing Card -->
+        <div class="card card-drawing">
             <div class="card-header">
-                <ModuleIcon Type="info" Size="medium" Style="solid" />
-                <h2>Shape Preview</h2>
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Dimension Drawing</h2>
             </div>
-            <div class="shape-preview-container">
-                @((MarkupString)GetSvgWithAxes(350, 300, false))
-            </div>
+            @DimensionDrawing
         </div>
     </div>
 
@@ -227,6 +225,7 @@ else
                     <tr><td>Profile Length</td><td>L</td><td>@engine.Length.ToString("F0")</td><td>mm</td></tr>
                 </tbody>
             </table>
+            @DimensionDrawing
         </div>
 
         <!-- Area & Mass Properties -->
@@ -406,6 +405,17 @@ else
 }
 
 @code {
+    /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
+    private RenderFragment DimensionDrawing => __builder =>
+    {
+        <SectionDrawing Shape="@engine.SelectedShape" Diameter="@engine.Diameter" InnerDiameter="@engine.InnerDiameter" InnerWidth="@engine.InnerWidth" InnerHeight="@engine.InnerHeight"
+                        Width="@(engine.SelectedShape switch { ShapeType.IBeam => engine.FlangeWidth, ShapeType.CChannel => engine.ChannelWidth, ShapeType.TSection => engine.TFlangeWidth, ShapeType.LSection => engine.LegWidth, _ => engine.Width })"
+                        Height="@(engine.SelectedShape switch { ShapeType.IBeam => engine.TotalHeight, ShapeType.CChannel => engine.ChannelHeight, ShapeType.TSection => engine.THeight, ShapeType.LSection => engine.LegHeight, _ => engine.Height })"
+                        Flange="@(engine.SelectedShape switch { ShapeType.CChannel => engine.ChannelFlangeThickness, ShapeType.TSection => engine.TFlangeThickness, _ => engine.FlangeThickness })"
+                        Web="@(engine.SelectedShape switch { ShapeType.CChannel => engine.ChannelWebThickness, ShapeType.TSection => engine.TStemThickness, ShapeType.LSection => engine.LegThickness, _ => engine.WebThickness })" />
+        <small class="field-note">In mm, not to scale. x and y are the axes the results refer to.</small>
+    };
+
     /// <summary>
     /// One id per field, made from its own label. The Nov 2026 labelling pass gave this
     /// helper the literal id "markupstring-label" (it slugged the Razor expression, not the

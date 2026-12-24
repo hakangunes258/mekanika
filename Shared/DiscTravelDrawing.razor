@@ -1,0 +1,47 @@
+@* One disc without load and at the two working positions. *@
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="290" Height="132" Hint="@(Force ? "F is the force on the whole column." : "s is the travel of one disc, not of the whole column.")"
+              Label="One disc spring without load, pressed down by s 1 and by the larger s 2, not to scale. The travel is counted from the free height.">
+    <defs><HatchPattern Id="travel-section" Spacing="5" /></defs>
+    <line class="ground-face" x1="4" y1="@Floor" x2="286" y2="@Floor" />
+    <line class="part-ghost" x1="22" y1="@(Floor - Cone - T)" x2="286" y2="@(Floor - Cone - T)" />
+    @foreach (var (x, drop, index) in new[] { (48.0, 0.0, 0), (144.0, 17.0, 1), (240.0, 34.0, 2) })
+    {
+        double top = Floor - Cone - T + drop;
+        <g>
+            <path class="part-thin" d="@P($"M{x - Inner} {top}H{x + Inner}")" />
+            <path class="part-cut" fill="url(#travel-section)" d="@(Section(x, drop, -1) + Section(x, drop, 1))" />
+            @if (index > 0)
+            {
+                <g>
+                    <DrawingMark Load Path="@P($"M{x} 8V{Floor - Cone - T - 16}")" Tips="@P($"{x},{Floor - Cone - T - 6},90")" X="x + 9" Y="26" Symbol="F" Sub="@($"{index}")"
+                                 Field="@Id(index)" Derived="!Force" Note="@Note(index)" />
+                    <DrawingMark Path="@P($"M{x} {Floor - Cone - T}V{top}")" Tips="@P($"{x},{top},90")" X="x - 4" Y="top + 15" Anchor="middle" Symbol="s" Sub="@($"{index}")"
+                                 Field="@Id(index)" Derived="Force" Note="@Note(index)" />
+                </g>
+            }
+        </g>
+    }
+</InputDrawing>
+
+@code {
+    /// <summary>The form asks for forces instead of travels.</summary>
+    [Parameter] public bool Force { get; set; }
+
+    private const double Floor = 122, T = 8, Cone = 44, Outer = 42, Inner = 20;
+
+    private string Id(int index) => (Force, index) switch
+    {
+        (true, 1) => "position-1-stack-force-f",
+        (true, _) => "position-2-stack-force-f",
+        (false, 1) => "position-1-deflection-s",
+        _ => "position-2-deflection-s"
+    };
+
+    private string Note(int index) => (Force ? "The force on the whole column" : "How far one disc is pressed down from its free height")
+        + (index == 1 ? " at position 1, the smaller load (preload)." : " at position 2, the larger load.");
+
+    private static string Section(double x, double drop, int side)
+        => Poly((x + side * Outer, Floor), (x + side * Outer, Floor - T), (x + side * Inner, Floor - T - Cone + drop), (x + side * Inner, Floor - Cone + drop));
+}

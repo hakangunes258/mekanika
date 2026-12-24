@@ -1,0 +1,80 @@
+@* The tolerance intervals of a hole and a shaft about the nominal size. The order of the edges is that of the
+   real values, the distances between them are not to scale: a gap of 1 µm has to stay readable beside one of 200. *@
+@using System.Globalization
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="340" Height="@((int)Floor + 30)" Label="@Description" Hint="The order is right, the distances are not to scale.">
+    <defs><HatchPattern Id="zone-hole" Spacing="6" Ground="#d9ecf7" /><HatchPattern Id="zone-shaft" Spacing="6" Reverse Ground="#e4e8ee" /></defs>
+    @Zone("Hole", HoleName, HoleX, HU, HL, "url(#zone-hole)", HoleDeviationField, HoleGradeField, HoleUpperField, HoleLowerField, "ES", "EI", HoleUpper != null)
+    @Zone("Shaft", ShaftName, ShaftX, SU, SL, "url(#zone-shaft)", ShaftDeviationField, ShaftGradeField, ShaftUpperField, ShaftLowerField, "es", "ei", ShaftUpper != null)
+    <DrawingMark Symbol="@NominalSymbol" Value="Nominal" Field="@NominalField" Note="The nominal size, common to hole and shaft. All deviations are counted from this line."
+                 Path="@P($"M6 {Y(0)}H334")" X="6" Y="Y(0) - 6" />
+</InputDrawing>
+
+@code {
+    [Parameter] public double Nominal { get; set; }
+    [Parameter] public string NominalSymbol { get; set; } = "D";
+    /// <summary>Limit deviations in µm; null while nothing valid is chosen, then an example is drawn.</summary>
+    [Parameter] public double? HoleUpper { get; set; }
+    [Parameter] public double? HoleLower { get; set; }
+    [Parameter] public double? ShaftUpper { get; set; }
+    [Parameter] public double? ShaftLower { get; set; }
+    [Parameter] public string HoleName { get; set; } = "Hole";
+    [Parameter] public string ShaftName { get; set; } = "Shaft";
+    [Parameter] public string NominalField { get; set; } = "";
+    /// <summary>The letter and the number of the class, where the form asks for them separately.</summary>
+    [Parameter] public string? HoleDeviationField { get; set; }
+    [Parameter] public string? HoleGradeField { get; set; }
+    [Parameter] public string? ShaftDeviationField { get; set; }
+    [Parameter] public string? ShaftGradeField { get; set; }
+    /// <summary>The two deviations, where the form asks for those.</summary>
+    [Parameter] public string? HoleUpperField { get; set; }
+    [Parameter] public string? HoleLowerField { get; set; }
+    [Parameter] public string? ShaftUpperField { get; set; }
+    [Parameter] public string? ShaftLowerField { get; set; }
+
+    private const double HoleX = 92, ShaftX = 220, ZoneWidth = 44, Top = 30, Room = 130;
+
+    private double HU => HoleUpper ?? 25;
+    private double HL => HoleLower ?? 0;
+    private double SU => ShaftUpper ?? (HoleUpper == null ? -25 : -Math.Abs(HU - HL));
+    private double SL => ShaftLower ?? 2 * SU;
+
+    private List<double> Levels => new[] { 0, HU, HL, SU, SL }.Distinct().OrderDescending().ToList();
+    private const double Gap = 24;
+    private double Floor => Top + Math.Max(Room, Gap * (Levels.Count - 1));
+
+    /// <summary>Every level keeps at least the height of a text from the next one.</summary>
+    private double Y(double value)
+    {
+        var levels = Levels;
+        double free = Floor - Top - Gap * (levels.Count - 1), span = Math.Max(levels[0] - levels[^1], 1e-9);
+        return Top + Gap * levels.IndexOf(value) + free * (levels[0] - value) / span;
+    }
+
+    private static string Deviation(double value)
+        => "\u00a0= " + (value > 0 ? "+" : value < 0 ? "−" : "") + Math.Abs(value).ToString("0.#", CultureInfo.InvariantCulture);
+
+    private RenderFragment Zone(string part, string name, double x, double upper, double lower, string fill, string? deviationField, string? gradeField,
+                                string? upperField, string? lowerField, string upperSymbol, string lowerSymbol, bool known) => __builder =>
+    {
+        double top = Y(upper), bottom = Y(lower);
+        bool byClass = gradeField != null, upperIsNear = Math.Abs(upper) < Math.Abs(lower), symmetric = Math.Abs(upper + lower) < 1e-9;
+        string near = "The letter sets this edge: how far the zone keeps from the nominal size, and on which side.";
+        string far = "The grade sets this edge: the larger the number, the higher the zone.";
+        string Field(bool isNear) => byClass ? (isNear || symmetric ? $"{deviationField} {gradeField}" : gradeField!) : "";
+        <g>
+            <rect class="part-cut" fill="@fill" x="@x" y="@F(top)" width="@ZoneWidth" height="@F(bottom - top)" data-field="@(byClass ? $"{deviationField} {gradeField}" : $"{upperField} {lowerField}")"
+                  data-note="@($"{part}: every size between the two edges is allowed.")" />
+            <text x="@(x + ZoneWidth / 2)" y="@F(Floor + 24)" text-anchor="middle">@name</text>
+            <DrawingMark Symbol="@upperSymbol" Suffix="@(known ? Deviation(upper) : "")" Field="@(byClass ? Field(upperIsNear) : upperField)"
+                         Note="@(byClass ? (upperIsNear || symmetric ? near : far) : $"Upper deviation of the {part.ToLowerInvariant()}: the largest size allowed, counted from the nominal size.")"
+                         Path="@P($"M{x + ZoneWidth} {top}h64")" X="x + ZoneWidth + 6" Y="top - 5" />
+            <DrawingMark Symbol="@lowerSymbol" Suffix="@(known ? Deviation(lower) : "")" Field="@(byClass ? Field(!upperIsNear) : lowerField)"
+                         Note="@(byClass ? (!upperIsNear || symmetric ? near : far) : $"Lower deviation of the {part.ToLowerInvariant()}: the smallest size allowed, counted from the nominal size.")"
+                         Path="@P($"M{x + ZoneWidth} {bottom}h64")" X="x + ZoneWidth + 6" Y="bottom - 5" />
+        </g>
+    };
+
+    private string Description => $"Tolerance intervals of {HoleName} and {ShaftName} about the nominal size, in µm. The order of the edges is right, the distances are not to scale.";
+}

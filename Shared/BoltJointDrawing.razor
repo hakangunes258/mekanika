@@ -1,0 +1,117 @@
+@* The bolted joint cut along the bolt: head, washers, the clamped parts in their real number, and a nut or a
+   tapped body. Not to scale. *@
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="352" Height="@((int)Bottom + 44)" Label="@Description">
+    <defs><HatchPattern Id="bolt-part-a" Spacing="7" /><HatchPattern Id="bolt-part-b" Spacing="7" Reverse /><HatchPattern Id="bolt-washer" Spacing="4" /></defs>
+    @for (var i = 0; i < Count; i++)
+    {
+        var body = Tapped && i == Count - 1;
+        <g data-field="@($"part-{i + 1}-thickness")" data-note="@(body ? "The tapped body: it carries the internal thread and is not part of the clamped length." : $"Clamped part {i + 1}, counted from the bolt head.")">
+            @if (body)
+            {
+                <path class="part-cut" fill="@Hatch(i)" d="@P($"M{Cx - Ra} {Y(i)}H{Cx - D}V{Hole}L{Cx} {Hole + 7}L{Cx + D} {Hole}V{Y(i)}H{Cx + Ra}V{Y(i + 1)}H{Cx - Ra}Z")" />
+            }
+            else
+            {
+                <path class="part-cut" fill="@Hatch(i)" d="@(Side(i, -1) + Side(i, 1))" />
+            }
+        </g>
+    }
+    @if (HeadWasher)
+    {
+        <path class="part-cut" fill="url(#bolt-washer)" data-field="washer-under-head" data-note="@WasherNote" d="@Washer(Seat - Wh)" />
+    }
+    <g data-field="bolt-type-din-standard" data-note="@(Socket ? "Cylinder head with hexagon socket." : "Hexagon head.")">
+        <rect class="part" x="@(Cx - Kr)" y="@F(Under - Kh)" width="@(2 * Kr)" height="@Kh" rx="2" />
+        @if (Socket)
+        {
+            <path class="part-hidden" d="@P($"M{Cx - 9} {Under - Kh}v14l9 5l9 -5v-14")" />
+        }
+        else
+        {
+            <path class="part-thin" d="@P($"M{Cx - 12} {Under - Kh}V{Under}M{Cx + 12} {Under - Kh}V{Under}")" />
+        }
+    </g>
+    @if (!Tapped)
+    {
+        <g>
+            @if (NutWasher)
+            {
+                <path class="part-cut" fill="url(#bolt-washer)" data-field="washer-under-nut" data-note="@WasherNote" d="@Washer(Y(Count))" />
+            }
+            <rect class="part" x="@(Cx - 26)" y="@F(NutTop)" width="52" height="@Nh" rx="2" data-field="joint-type" data-note="Through hole: a nut holds the bolt on the other side." />
+        </g>
+    }
+    <path class="part" d="@P($"M{Cx - D} {Under}V{End - 4}l4 4H{Cx + D - 4}l4 -4V{Under}")" data-field="thread-configuration" data-note="@ThreadNote" />
+    <path class="part-thin" d="@P($"M{Cx - D + 3} {ThreadFrom}V{End}M{Cx + D - 3} {ThreadFrom}V{End}{(Partial ? $"M{F(Cx - D)} {F(ThreadFrom)}H{F(Cx + D)}" : "")}")" />
+    <line class="drawing-axis" x1="@Cx" y1="@F(Under - Kh - 8)" x2="@Cx" y2="@F(Bottom + 4)" />
+
+    <DrawingDimension Symbol="L" Value="Length" Field="bolt-length" Vertical Note="Bolt length: from under the head to the end. The head does not count."
+                      From="Under" To="End" At="22" FromEdge="Cx - Kr" ToEdge="Cx - D" />
+    @if (Partial)
+    {
+        <DrawingDimension Symbol="shank" Value="Shank" Field="unthreaded-shank-length" Vertical Note="Plain shank under the head, without thread. It must end inside the clamped parts."
+                          From="Under" To="ThreadFrom" At="50" FromEdge="Cx - Kr" ToEdge="Cx - D" />
+    }
+    <DrawingDimension Symbol="l" Sub="K" Value="Clamped" Field="part-1-thickness" Derived Vertical
+                      Note="@(Tapped ? "Clamping length: washers and parts between the head and the tapped body." : "Clamping length: everything between the head and the nut, washers included.")"
+                      From="Under" To="ClampEnd" At="338" FromEdge="Cx + Kr" ToEdge="Cx + 26" />
+    <DrawingMark Symbol="d" Sub="c" Value="Chamfer" Field="chamfer-diameter-dc" Note="Chamfer diameter: the widest part of the countersink under the head. 0 means there is none."
+                 Path="@P($"M{Cx + H + (Chamfer > 0 ? 5 : 0)} {Seat + 1}L{Cx + Ra + 12} {Seat + 6}")" Tips="" X="Cx + Ra + 16" Y="Seat + 11" />
+    <DrawingMark Symbol="d" Sub="h" Value="HoleDiameter" Field="hole-diameter-dh" Note="Hole diameter: the clearance hole through the clamped parts, a little wider than the bolt."
+                 Path="@P($"M{Cx + H} {Seat + 18}L{Cx + Ra + 12} {Seat + 30}")" Tips="@P($"{Cx + H},{Seat + 18},{Back(12, Ra + 12 - H)}")" X="Cx + Ra + 16" Y="Seat + 35" />
+    <DrawingMark Symbol="d" Value="Diameter" Field="bolt-size" Note="Bolt size: the outside diameter of the thread. M12 is 12 mm."
+                 Path="@P($"M{Cx + D} {Seat + 36}L{Cx + Ra + 12} {Seat + 54}")" Tips="@P($"{Cx + D},{Seat + 36},{Back(18, Ra + 12 - D)}")" X="Cx + Ra + 16" Y="Seat + 59" />
+    <DrawingDimension Symbol="D" Sub="A" Value="Outer" Field="outer-diameter-of-clamped-parts-da" Note="Outer diameter of the clamped parts around this bolt. Needed when a bending moment is entered."
+                      From="Cx - Ra" To="Cx + Ra" At="Bottom + 34" FromEdge="Y(Count)" ToEdge="Y(Count)" />
+</InputDrawing>
+
+@code {
+    [Parameter] public bool Socket { get; set; }
+    [Parameter] public bool Tapped { get; set; }
+    [Parameter] public bool HeadWasher { get; set; }
+    [Parameter] public bool NutWasher { get; set; }
+    [Parameter] public bool Partial { get; set; }
+    [Parameter] public int Parts { get; set; } = 2;
+    [Parameter] public double Diameter { get; set; }
+    [Parameter] public double Length { get; set; }
+    [Parameter] public double Shank { get; set; }
+    [Parameter] public double HoleDiameter { get; set; }
+    [Parameter] public double Chamfer { get; set; }
+    [Parameter] public double Outer { get; set; }
+    [Parameter] public double Clamped { get; set; }
+
+    private const double Cx = 152, D = 13, H = 17, Ra = 78, Wh = 7, Nh = 24, Kr = 26, Kh = 24, Under = 40;
+
+    /// <summary>A tapped joint needs the tapped body as its last row; until it is there, one is drawn.</summary>
+    private int Count => Math.Max(Parts, Tapped ? 2 : 1);
+    private double Seat => Under + (HeadWasher ? Wh : 0);
+    private double PartHeight => Math.Max(26, 96.0 / (Tapped ? Count - 1 : Count));
+    private const double BodyHeight = 74;
+    private double Y(int i) => Tapped && i == Count ? Seat + (Count - 1) * PartHeight + BodyHeight : Seat + i * PartHeight;
+    private double ClampEnd => Tapped ? Y(Count - 1) : NutTop;
+    private double NutTop => Y(Count) + (NutWasher ? Wh : 0);
+    private double End => Tapped ? Y(Count - 1) + 44 : NutTop + Nh + 12;
+    private double Hole => End + 10;
+    private double Bottom => Tapped ? Y(Count) : End;
+    private double ThreadFrom => Partial ? Under + 0.72 * (ClampEnd - Under) : Under;
+
+    private static string Hatch(int i) => i % 2 == 0 ? "url(#bolt-part-a)" : "url(#bolt-part-b)";
+    private static double Back(double down, double right) => 180 + Math.Atan2(down, right) * 180 / Math.PI;
+
+    private string Side(int i, int side)
+    {
+        double cut = i == 0 && Chamfer > 0 ? 5 : 0;
+        return Poly((Cx + side * Ra, Y(i)), (Cx + side * (H + cut), Y(i)), (Cx + side * H, Y(i) + cut), (Cx + side * H, Y(i + 1)), (Cx + side * Ra, Y(i + 1)));
+    }
+
+    private static string Washer(double top) => Poly((Cx - 34, top), (Cx - 15, top), (Cx - 15, top + Wh), (Cx - 34, top + Wh))
+        + Poly((Cx + 15, top), (Cx + 34, top), (Cx + 34, top + Wh), (Cx + 15, top + Wh));
+
+    private const string WasherNote = "Washer: spreads the force of the head or nut over a larger area. Its thickness counts to the clamping length.";
+    private string ThreadNote => Partial ? "Partially threaded: plain shank under the head, thread below it." : "Fully threaded: the thread runs up to the head.";
+
+    private string Description => $"Bolted joint cut along the bolt, not to scale: {(Socket ? "socket" : "hexagon")} head, {Count} parts, "
+        + (Tapped ? "the last one with the internal thread. " : "and a nut. ") + "L is the bolt length without the head, d the bolt, d h the hole, d c its chamfer, D A the outside of the parts.";
+}

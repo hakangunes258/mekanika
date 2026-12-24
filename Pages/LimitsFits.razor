@@ -135,6 +135,20 @@
                 from the framed classes, marked ★ here. Choosing one sets the hole and the shaft above.
             </small>
         </div>
+
+        <!-- Drawing Card -->
+        <div class="card card-drawing">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Dimension Drawing</h2>
+            </div>
+            <ToleranceZoneDrawing Nominal="@engine.NominalSize" NominalField="nominal-size-d"
+                                  HoleName="@Part("Hole", engine.HoleClass)" ShaftName="@Part("Shaft", engine.ShaftClass)"
+                                  HoleUpper="@Resolved(engine.HoleClass)?.Upper" HoleLower="@Resolved(engine.HoleClass)?.Lower"
+                                  ShaftUpper="@Resolved(engine.ShaftClass)?.Upper" ShaftLower="@Resolved(engine.ShaftClass)?.Lower"
+                                  HoleDeviationField="deviation" HoleGradeField="grade-it" ShaftDeviationField="deviation-2" ShaftGradeField="grade-it-2" />
+            <small class="field-note">Deviations in µm. The letter sets how near the zone comes to the nominal size, the number how high it is.</small>
+        </div>
     </div>
 
     <ValidationAlert Messages="validationMessages" />
@@ -351,6 +365,11 @@ else
 <ModuleContent Module="limits-fits" />
 
 @code {
+    private Iso286.Limits? Resolved(string code)
+        => !string.IsNullOrEmpty(code) && Iso286.TryResolve(code, engine.NominalSize, out var l, out _) ? l : null;
+
+    private static string Part(string name, string code) => string.IsNullOrEmpty(code) ? name : $"{name} {code}";
+
     private LimitsFitsEngine engine = new();
     /// <summary>Why Calculate refused, shown by <see cref="ValidationAlert"/>.</summary>
     private List<string> validationMessages = new();

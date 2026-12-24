@@ -148,25 +148,31 @@ window.mekanikaNavOpened = function (open) {
 // data-field="<the field's id>" and data-note="<one sentence>". While a field has the
 // focus or the pointer, its dimension is marked and the sentence is shown under the
 // drawing. A click on the dimension goes to the field. data-goto marks a dimension that
-// follows from a field: a click goes there too, but the field does not mark it.
+// follows from a field: a click goes there too, but the field does not mark it. A part that
+// belongs to several fields names them all, with blanks between the ids.
 //
 // One set of listeners on the document, because Blazor builds and drops the forms. The
 // class lives on elements Blazor owns, but it only rewrites a class that it changes itself.
 (function () {
-    var PARTS = '.input-drawing [data-field], .input-drawing [data-goto]';
+    // Only on the form: with the results the same drawing has no fields to point at.
+    var PARTS = '.form-grid .input-drawing [data-field], .form-grid .input-drawing [data-goto]';
 
-    // What belongs to the field id, or the one derived dimension under the pointer.
-    function mark(id, derived) {
-        document.querySelectorAll('.input-drawing').forEach(function (drawing) {
+    // What belongs to the field id, or the one part under the pointer.
+    function mark(id, only) {
+        document.querySelectorAll('.form-grid .input-drawing').forEach(function (drawing) {
             var note = '';
             drawing.querySelectorAll('[data-field], [data-goto]').forEach(function (part) {
-                var on = derived ? part === derived : !!id && part.getAttribute('data-field') === id;
+                var on = only ? part === only : !!id && part.hasAttribute('data-field') && ids(part).includes(id);
                 part.classList.toggle('is-active', on);
                 if (on) note = part.getAttribute('data-note') || note;
             });
             var line = drawing.querySelector('[data-drawing-note]');
             if (line) line.textContent = note;
         });
+    }
+
+    function ids(part) {
+        return (part.getAttribute('data-field') || part.getAttribute('data-goto') || '').split(' ');
     }
 
     function focused() {
@@ -178,30 +184,34 @@ window.mekanikaNavOpened = function (open) {
     function under(target) {
         if (!target.closest) return null;
         var part = target.closest(PARTS);
-        if (part) return { id: part.getAttribute('data-field'), derived: part.hasAttribute('data-goto') ? part : null };
-        var group = target.closest('.form-grid .form-group');
-        var field = group && group.querySelector('input[id], select[id]');
+        if (part) return { part: part };
+        if (!target.closest('.form-grid')) return null;
+        var field = target.closest('input[id], select[id]');
+        if (!field) {
+            var group = target.closest('.part-row, .form-group');
+            field = group && group.querySelector('input[id], select[id]');
+        }
         return field ? { id: field.id } : null;
     }
 
     document.addEventListener('focusin', function () {
-        if (document.querySelector('.input-drawing')) mark(focused());
+        if (document.querySelector('.form-grid .input-drawing')) mark(focused());
     });
 
     // A new value can change the drawing and its sentence (the end type of a spring does).
     document.addEventListener('change', function () {
-        if (document.querySelector('.input-drawing')) requestAnimationFrame(function () { mark(focused()); });
+        if (document.querySelector('.form-grid .input-drawing')) requestAnimationFrame(function () { mark(focused()); });
     });
 
     document.addEventListener('pointerover', function (e) {
-        if (!document.querySelector('.input-drawing')) return;
+        if (!document.querySelector('.form-grid .input-drawing')) return;
         var hit = under(e.target);
-        mark(hit ? hit.id : focused(), hit && hit.derived);
+        mark(hit ? hit.id : focused(), hit && hit.part);
     });
 
     document.addEventListener('click', function (e) {
         var part = e.target.closest && e.target.closest(PARTS);
-        var field = part && document.getElementById(part.getAttribute('data-field') || part.getAttribute('data-goto'));
+        var field = part && document.getElementById(ids(part)[0]);
         if (field) field.focus();
     });
 })();

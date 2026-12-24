@@ -1,0 +1,143 @@
+@using MechanicalCalculatorWeb.Services
+@* The gland cut along the axis with every diameter the form asks for. The to-scale picture beside it shows how
+   the entered sizes fit; this one shows what they are. *@
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="@(Face ? 370 : 356)" Height="@(Face ? 268 : 316)" Label="@Description">
+    <defs><HatchPattern Id="oring-a" Spacing="7" /><HatchPattern Id="oring-b" Spacing="7" Reverse Ground="#e9edf2" /></defs>
+    @if (Face)
+    {
+        <g>
+            <rect class="part-cut" fill="url(#oring-a)" x="60" y="60" width="240" height="30" />
+            <path class="part-cut" fill="url(#oring-b)" d="@P($"M60 {Joint}H{180 - Fo}V{Joint + Fd}H{180 - Fi}V{Joint}H{180 + Fi}V{Joint + Fd}H{180 + Fo}V{Joint}H300V174H60Z")" />
+            <rect class="part light" x="150" y="60" width="60" height="114" style="stroke: none" />
+            <path class="part-line" d="M150 60V90M210 60V90M150 94V174M210 94V174" />
+            <circle class="part dark" cx="@(180 - (Fo + Fi) / 2)" cy="@(Joint + 9)" r="13" data-field="@RingFields" data-note="The O-ring in its groove." />
+            <circle class="part dark" cx="@(180 + (Fo + Fi) / 2)" cy="@(Joint + 9)" r="13" data-field="@RingFields" data-note="The O-ring in its groove." />
+            <line class="drawing-axis" x1="180" y1="50" x2="180" y2="184" />
+        </g>
+        <DrawingDimension Symbol="d₇" Value="GrooveOutside" Field="groove-outside" Note="Outside diameter of the groove." From="180 - Fo" To="180 + Fo" At="246" FromEdge="Joint + Fd" ToEdge="Joint + Fd" />
+        <DrawingDimension Symbol="d₈" Value="GrooveInside" Field="groove-inside" Note="Inside diameter of the groove." From="180 - Fi" To="180 + Fi" At="214" FromEdge="Joint + Fd" ToEdge="Joint + Fd" />
+        <DrawingDimension Symbol="h" Value="Depth" Field="groove-depth" Vertical Beside Note="Groove depth, from the face down." From="Joint" To="Joint + Fd" At="304" FromEdge="180 + Fo" ToEdge="180 + Fo" />
+        <DrawingMark Symbol="g" Value="Gap" Field="joint-gap" Note="Joint gap: how far the faces stand apart in service. 0 when they are bolted metal to metal."
+                     Path="M58 92L38 58" Tips="58,92,59.5" X="6" Y="50" />
+        @RingSize(180 + (Fo + Fi) / 2, 180 - (Fo + Fi) / 2, Joint + 9)
+        @Radius(180 - Fi - 3, Joint + Fd - 3, 62, 200, "end")
+        @if (Arrangement == ORingArrangement.FaceInternal)
+        {
+            <DrawingMark Load Symbol="p" Field="pressure-p arrangement" Note="Pressure from inside: it pushes the ring against the outer wall of the groove." Path="M180 130H196" Tips="205,130,0" X="164" Y="126" />
+        }
+        else
+        {
+            <DrawingMark Load Symbol="p" Field="pressure-p arrangement" Note="Pressure from outside: it pushes the ring against the inner wall of the groove." Path="M336 92H316" Tips="306,92,180" X="336" Y="84" />
+        }
+    }
+    else
+    {
+        <g>
+            @Half(1)
+            @Half(-1)
+            <line class="drawing-axis" x1="74" y1="@Ay" x2="272" y2="@Ay" />
+            <text x="96" y="@(Ay - 90)">@(Piston ? "Cylinder" : "Housing")</text>
+            <text x="96" y="@(Ay - 24)">@(Piston ? "Piston" : "Rod")</text>
+        </g>
+        <DrawingDimension Symbol="@(Piston ? "d₄" : "d₁₀")" Value="Bore" Field="bore" Vertical
+                          Note="@(Piston ? "Bore diameter: the inside of the cylinder the ring seals against." : "Housing bore: the hole in the housing beside the groove, a little wider than the rod.")"
+                          From="Ay - Outer" To="Ay + Outer" At="24" FromEdge="86" ToEdge="86" />
+        <DrawingDimension Symbol="@(Piston ? "d₉" : "d₅")" Value="Shaft" Field="@(Piston ? "piston" : "rod")" Vertical
+                          Note="@(Piston ? "Piston diameter beside the groove, a little smaller than the bore." : "Rod diameter: the surface the ring seals against.")"
+                          From="Ay - Inner" To="Ay + Inner" At="58" FromEdge="86" ToEdge="86" />
+        <DrawingDimension Symbol="@(Piston ? "d₃" : "d₆")" Value="Groove" Field="groove" Vertical
+                          Note="@(Piston ? "Groove diameter: the bottom of the groove in the piston." : "Groove diameter: the bottom of the groove in the housing.")"
+                          From="Ay - Bottom" To="Ay + Bottom" At="336" FromEdge="Gr" ToEdge="Gr" />
+        <DrawingDimension Symbol="b" Value="GrooveWidth" Field="groove-width" Outside Note="Groove width along the axis." From="Gl" To="Gr" At="308" FromEdge="Ay + Far" ToEdge="Ay + Far" />
+        @RingSize(Ring, Ring, Ay)
+        @Radius(Gr - 3, Ay - (Piston ? Bottom + 3 : Bottom - 3), 276, 18, "start")
+        <DrawingMark Load Symbol="p" Field="pressure-p" Note="Pressure: it reaches the ring through the gap and pushes it to the far wall of the groove."
+                     Path="@P($"M92 {Ay + (Outer + Inner) / 2}h24")" Tips="@P($"126,{Ay + (Outer + Inner) / 2},0")" X="92" Y="Ay + Outer + 18" />
+    }
+</InputDrawing>
+
+@code {
+    [Parameter] public ORingArrangement Arrangement { get; set; }
+    /// <summary>The ring's sizes have fields of their own; otherwise they come from the size list.</summary>
+    [Parameter] public bool OwnRing { get; set; }
+    [Parameter] public double RingInside { get; set; }
+    [Parameter] public double RingSection { get; set; }
+    [Parameter] public double Bore { get; set; }
+    [Parameter] public double Shaft { get; set; }
+    [Parameter] public double Groove { get; set; }
+    [Parameter] public double GrooveWidth { get; set; }
+    [Parameter] public double GrooveOutside { get; set; }
+    [Parameter] public double GrooveInside { get; set; }
+    [Parameter] public double Depth { get; set; }
+    [Parameter] public double Gap { get; set; }
+    [Parameter] public double CornerRadius { get; set; }
+
+    private bool Face => Arrangement is ORingArrangement.FaceInternal or ORingArrangement.FaceExternal;
+    private bool Piston => Arrangement == ORingArrangement.Piston;
+    private string InsideField => OwnRing ? "ring-inside-d1" : "o-ring-size";
+    private string SectionField => OwnRing ? "ring-section-d2" : "cross-section-d2";
+    private string RingFields => OwnRing ? "ring-inside-d1 ring-section-d2 cross-section-d2" : "o-ring-size cross-section-d2";
+
+    // Face seal: the joint, half the groove diameters, the groove depth.
+    private const double Joint = 94, Fo = 88, Fi = 54, Fd = 22;
+    // Piston and rod seal, from the axis: rod or piston, bore, the outside of everything.
+    private const double Ay = 148, Far = 116, Gl = 158, Gr = 204, Ring = 185;
+    private double Inner => Piston ? 74 : 56;
+    private double Outer => Inner + 6;
+    /// <summary>The bottom of the groove.</summary>
+    private double Bottom => Piston ? Outer - 34 : Inner + 34;
+    private double RingAt => (Piston ? Outer + Bottom : Inner + Bottom) / 2;
+
+    private RenderFragment Half(int up) => __builder =>
+    {
+        double Y(double r) => Ay - up * r;
+        <g>
+            @if (Piston)
+            {
+                <path class="part-cut" fill="url(#oring-a)" d="@P($"M86 {Y(Outer)}H260V{Y(Far)}H86Z")" />
+                <path class="part-cut" fill="url(#oring-b)" d="@P($"M86 {Y(0)}V{Y(Inner)}H{Gl}V{Y(Bottom)}H{Gr}V{Y(Inner)}H260V{Y(0)}")" />
+            }
+            else
+            {
+                <path class="part-cut" fill="url(#oring-a)" d="@P($"M86 {Y(Outer)}H{Gl}V{Y(Bottom)}H{Gr}V{Y(Outer)}H260V{Y(Far)}H86Z")" />
+                <path class="part-cut" fill="url(#oring-b)" d="@P($"M86 {Y(0)}V{Y(Inner)}H260V{Y(0)}")" />
+            }
+            <ellipse class="part dark" cx="@Ring" cy="@F(Y(RingAt))" rx="18.5" ry="17" data-field="@RingFields" data-note="The O-ring, squeezed in its groove." />
+        </g>
+    };
+
+    /// <summary>Inside diameter between the two cuts of the ring, cross-section on the first of them.</summary>
+    private RenderFragment RingSize(double right, double left, double at) => __builder =>
+    {
+        const string inside = "Inside diameter of the loose O-ring, before it is stretched or pressed in.";
+        const string thickness = "Cross-section: the thickness of the loose O-ring.";
+        <g>
+            @if (Face)
+            {
+                <DrawingDimension Symbol="d₁" Value="RingInside" Field="@InsideField" Note="@inside" From="left + 13" To="right - 13" At="34" FromEdge="at" ToEdge="at" />
+                <DrawingMark Symbol="d₂" Value="RingSection" Field="@SectionField" Note="@thickness" Path="@P($"M{right + 8} {at - 9}L{right + 30} 34")" Tips="@P($"{right + 8},{at - 9},{Math.Atan2(at - 43, -22) * 180 / Math.PI}")" X="right + 26" Y="26" />
+            }
+            else
+            {
+                <DrawingDimension Symbol="d₁" Value="RingInside" Field="@InsideField" Note="@inside" Vertical From="Ay - RingAt + 17" To="Ay + RingAt - 17" At="@(Piston ? 244 : 240)" FromEdge="Ring" ToEdge="Ring" />
+                <DrawingMark Symbol="d₂" Value="RingSection" Field="@SectionField" Note="@thickness" Path="@P($"M{Ring - 12} {Ay - RingAt - 13}L146 22")" Tips="@P($"{Ring - 12},{Ay - RingAt - 13},{Math.Atan2(Ay - RingAt - 35, Ring - 158) * 180 / Math.PI}")" X="140" Y="18" Anchor="end" />
+            }
+        </g>
+    };
+
+    private RenderFragment Radius(double x, double y, double tx, double ty, string anchor) => __builder =>
+    {
+        double ex = tx - (anchor == "start" ? 4 : -4), ey = ty - 5;
+        <DrawingMark Symbol="r" Value="CornerRadius" Field="corner-radius" Note="Corner radius at the bottom of the groove."
+                     Path="@P($"M{x} {y}L{ex} {ey}")" Tips="@P($"{x},{y},{Math.Atan2(y - ey, x - ex) * 180 / Math.PI}")" X="tx" Y="ty" Anchor="@anchor" />
+    };
+
+    private string Description => (Arrangement switch
+    {
+        ORingArrangement.Piston => "Piston with an O-ring groove in a cylinder, cut along the axis. d 4 is the bore, d 9 the piston, d 3 the bottom of the groove, b its width.",
+        ORingArrangement.Rod => "Rod in a housing with an O-ring groove, cut along the axis. d 5 is the rod, d 10 the housing bore, d 6 the bottom of the groove, b its width.",
+        _ => "Flange with an O-ring groove under a cover, cut through the middle. d 7 is the outside of the groove, d 8 its inside, h its depth, g the gap between the faces."
+    }) + " d 1 is the inside diameter of the loose ring, d 2 its cross-section. Not to scale.";
+}

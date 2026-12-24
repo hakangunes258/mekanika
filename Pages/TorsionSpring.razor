@@ -91,6 +91,15 @@
             </div>
         </div>
 
+        <!-- Drawing Card -->
+        <div class="card card-drawing">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Dimension Drawing</h2>
+            </div>
+            @DimensionDrawing
+        </div>
+
         <!-- Legs Card -->
         <div class="card">
             <div class="card-header">
@@ -170,6 +179,8 @@
                     }
                 </div>
             }
+
+            <TorsionAnglesDrawing LoadDirection="@engine.LoadDirection" />
         </div>
 
         <!-- Material Card -->
@@ -317,6 +328,7 @@ else
                     <tr><td>Equivalent Coils (incl. legs)</td><td>n<sub>e</sub></td><td>@engine.EquivalentCoils.ToString("F2")</td><td>-</td></tr>
                 </tbody>
             </table>
+            @DimensionDrawing
         </div>
 
         <!-- Diameter Change with Deflection -->
@@ -660,6 +672,15 @@ else
 <ModuleContent Module="torsion-spring" />
 
 @code {
+    /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
+    private RenderFragment DimensionDrawing => __builder =>
+    {
+        <TorsionSpringDrawing Diameter="@engine.WireDiameter" Mean="@engine.MeanCoilDiameter" Active="@engine.ActiveCoils" Mandrel="@engine.MandrelDiameter"
+                              Leg1Length="@engine.Leg1Length" Leg2Length="@engine.Leg2Length" LegType="@engine.LegType"
+                              Winding="@engine.WindingDirection" LoadDirection="@engine.LoadDirection" />
+        <small class="field-note">In mm, not to scale. From the end and from the side; the number of coils and the position of the legs are only an example.</small>
+    };
+
     private TorsionSpringEngine engine = new();
     /// <summary>Why Calculate refused, shown by <see cref="ValidationAlert"/>.</summary>
     private List<string> validationMessages = new();

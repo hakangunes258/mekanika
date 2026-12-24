@@ -1,0 +1,55 @@
+@* Shaft and hub of an interference fit, cut along the axis. Not to scale. The interference itself is
+   micrometres and is not drawn as a step. *@
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="336" Height="284" Label="@Description">
+    <defs><HatchPattern Id="press-hub" /><HatchPattern Id="press-shaft" Reverse /></defs>
+    @if (Hollow)
+    {
+        <g>
+            <rect class="part light" x="@X0" y="@(Ay - Rs)" width="@(X1 - X0)" height="@(2 * Rs)" />
+            <path class="part-cut" fill="url(#press-shaft)" d="@P($"M{X0} {Ay - Rs}H{X1}V{Ay - Rb}H{X0}ZM{X0} {Ay + Rb}H{X1}V{Ay + Rs}H{X0}Z")" />
+        </g>
+    }
+    else
+    {
+        <rect class="part" x="@X0" y="@(Ay - Rs)" width="@(X1 - X0)" height="@(2 * Rs)" />
+    }
+    <path class="part-cut" fill="url(#press-hub)" d="@P($"M{H0} {Ay - Ra}H{H1}V{Ay - Rs}H{H0}ZM{H0} {Ay + Rs}H{H1}V{Ay + Ra}H{H0}Z")" />
+    <path class="part-line" d="@P($"M{H0} {Ay - Rs}V{Ay + Rs}M{H1} {Ay - Rs}V{Ay + Rs}")" style="stroke-width: .8" />
+    <line class="drawing-axis" x1="@(X0 - 10)" y1="@Ay" x2="@(X1 + 6)" y2="@Ay" />
+    <path class="part-line strong" d="@P($"M{H0} {Ay - Rs}H{H1}M{H0} {Ay + Rs}H{H1}")"
+          data-field="shaft-surface-roughness-rz hub-surface-roughness-rz friction-coefficient-rotation-torque friction-coefficient-axial-assembly shaft-fit hub-fit"
+          data-note="The joint: here the shaft is a few hundredths larger than the bore. Fits, roughness and friction all belong to this surface." />
+
+    <DrawingDimension Symbol="d" Value="Nominal" Field="nominal-diameter-d" Vertical
+                      Note="Nominal diameter: the diameter of the joint, the same for the shaft and the bore of the hub."
+                      From="Ay - Rs" To="Ay + Rs" At="24" FromEdge="X0" ToEdge="X0" />
+    <DrawingDimension Symbol="d" Sub="i" Value="Inner" Field="shaft-inner-diameter-di" Vertical Beside="Rb < 24"
+                      Note="Inner diameter of a hollow shaft. Leave it at 0 for a solid one."
+                      From="Ay - Rb" To="Ay + Rb" At="54" FromEdge="@(Hollow ? X0 : X0 + 30)" ToEdge="@(Hollow ? X0 : X0 + 30)" />
+    <DrawingDimension Symbol="D" Sub="a" Value="Outer" Field="hub-outer-diameter-da" Vertical
+                      Note="Outer diameter of the hub around the joint."
+                      From="Ay - Ra" To="Ay + Ra" At="326" FromEdge="H1" ToEdge="H1" />
+    <DrawingDimension Symbol="L" Value="Length" Field="fit-length-l"
+                      Note="Fit length: how far shaft and hub touch along the axis. Do not count chamfers."
+                      From="H0" To="H1" At="Ay + Ra + 30" FromEdge="Ay + Ra" ToEdge="Ay + Ra" />
+    <DrawingMark Load Symbol="T" Field="applied-torque" Note="Torque: turns the shaft in the hub. The friction in the joint has to hold it."
+                 Path="@P($"M{X1 - 22} {Ay - Rs - 12}A14 {Rs + 12} 0 0 1 {X1 - 22} {Ay + Rs + 12}")" Tips="@P($"{X1 - 22},{Ay + Rs + 12},176")" X="X1 - 28" Y="Ay - Rs - 17" Anchor="middle" />
+    <DrawingMark Load Symbol="F" Sub="ax" Field="applied-axial-force" Note="Axial force: pushes the shaft out of the hub along the axis."
+                 Path="@P($"M{X1 + 3} {Ay}h26")" Tips="@P($"{X1 + 32},{Ay},0")" X="X1 + 4" Y="Ay - 11" />
+</InputDrawing>
+
+@code {
+    [Parameter] public double Nominal { get; set; }
+    [Parameter] public double Length { get; set; }
+    [Parameter] public double Inner { get; set; }
+    [Parameter] public double Outer { get; set; }
+
+    private const double Ay = 124, Rs = 48, Ra = 104, X0 = 74, X1 = 258, H0 = 106, H1 = 206;
+    private bool Hollow => Inner > 0;
+    private const double Rb = 26;
+
+    private const string Description = "Shaft and hub of an interference fit cut along the axis, not to scale. d is the diameter of the joint, D a the outside of the hub, "
+        + "d i the bore of a hollow shaft and L the length on which both touch. The torque T turns the shaft in the hub, the axial force pushes it out.";
+}

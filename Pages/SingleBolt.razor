@@ -133,6 +133,15 @@
             }
         </div>
 
+        <!-- Drawing Card -->
+        <div class="card card-drawing">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Dimension Drawing</h2>
+            </div>
+            @DimensionDrawing
+        </div>
+
         <!-- Joint Configuration Card -->
         <div class="card">
             <div class="card-header">
@@ -152,13 +161,13 @@
                 <label>Washers</label>
                 <div class="checkbox-row">
                     <label class="checkbox-label">
-                        <input type="checkbox" @bind="input.UseWasherUnderHead" />
+                        <input id="washer-under-head" type="checkbox" @bind="input.UseWasherUnderHead" />
                         <span>Under Head</span>
                     </label>
                     @if (input.JointType == JointType.ThroughHole)
                     {
                         <label class="checkbox-label">
-                            <input type="checkbox" @bind="input.UseWasherUnderNut" />
+                            <input id="washer-under-nut" type="checkbox" @bind="input.UseWasherUnderNut" />
                             <span>Under Nut</span>
                         </label>
                     }
@@ -224,7 +233,7 @@
                     var index = i;
                     <div class="part-row">
                         <span class="part-num">@(index + 1)</span>
-                        <input type="text" inputmode="decimal" class="thickness-input"
+                        <input id="@($"part-{index + 1}-thickness")" type="text" inputmode="decimal" class="thickness-input"
                                aria-label="@($"Clamped part {index + 1} thickness in mm")"
                                value="@clampedParts[index].Thickness.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)"
                                @onchange="@(e => OnThicknessChanged(index, e))" />
@@ -492,6 +501,8 @@
                 </div>
                 <small class="field-note">Design life in load cycles (typical: 10⁶ - 10⁷). Only used when FA,min and FA,max differ.</small>
             </div>
+
+            <BoltLoadsDrawing Tapped="@(input.JointType == JointType.TappedHole)" Interfaces="@input.NumberOfInterfaces" Introduction="@input.Eccentricity" />
         </div>
     </div>
 
@@ -945,6 +956,7 @@ else
                     }
                 </tbody>
             </table>
+            @DimensionDrawing
         </div>
 
         <div class="card">
@@ -1977,6 +1989,15 @@ else
 <ModuleContent Module="single-bolt" />
 
 @code {
+    /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
+    private RenderFragment DimensionDrawing => __builder =>
+    {
+        <BoltJointDrawing Socket="@(boltStandard == "DIN912")" Tapped="@(input.JointType == JointType.TappedHole)" HeadWasher="@input.UseWasherUnderHead" NutWasher="@input.UseWasherUnderNut"
+                          Partial="@(threadConfig == "Partial")" Parts="@clampedParts.Count" Diameter="@(selectedBolt?.d ?? 0)" Length="@boltLength" Shank="@input.ShankLength"
+                          HoleDiameter="@holeDiameter" Chamfer="@chamferDepth" Outer="@clampedPartsOuterDiameter" Clamped="@CalculateClampLength()" />
+        <small class="field-note">In mm, not to scale. The parts are drawn equally thick.</small>
+    };
+
 
     private SingleBoltInput input = new();
     private ModuleInfo moduleInfo = new();

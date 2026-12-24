@@ -55,6 +55,15 @@
             </div>
         </div>
 
+        <!-- Drawing Card -->
+        <div class="card card-drawing">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Dimension Drawing</h2>
+            </div>
+            @DimensionDrawing
+        </div>
+
         <!-- Taper Settings Card -->
         <div class="card">
             <div class="card-header">
@@ -281,6 +290,7 @@ else
                     <tr><td>Hub Outer Diameter</td><td>D<sub>a</sub></td><td>@engine.HubOuterDiameter.ToString("F2")</td><td>mm</td></tr>
                 </tbody>
             </table>
+            @DimensionDrawing
         </div>
 
         <!-- Interference Values -->
@@ -621,6 +631,14 @@ else
 <ModuleContent Module="taper-fit" />
 
 @code {
+    /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
+    private RenderFragment DimensionDrawing => __builder =>
+    {
+        <TaperFitDrawing MeanDiameter="@engine.MeanDiameter" Length="@engine.FitLength" Inner="@engine.ShaftInnerDiameter" Outer="@engine.HubOuterDiameter"
+                         Ratio="@engine.TaperRatio" Displacement="@engine.AxialDisplacement" />
+        <small class="field-note">In mm, not to scale. The taper is drawn steeper than it is, and Δs much larger.</small>
+    };
+
     private TaperFitEngine engine = new();
     /// <summary>Why Calculate refused, shown by <see cref="ValidationAlert"/>.</summary>
     private List<string> validationMessages = new();

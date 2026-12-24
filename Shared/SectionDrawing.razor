@@ -1,0 +1,108 @@
+@* The cross-section with the dimensions the form asks for, in fixed proportions. *@
+@using MechanicalCalculatorWeb.Services
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="318" Height="@(Shape == ShapeType.TSection ? 256 : 274)" Label="@($"{Shape} cross-section with its dimensions, not to scale. x and y are the axes through the centroid.")">
+    <defs><HatchPattern Id="section-cut" Spacing="7" /></defs>
+    @switch (Shape)
+    {
+        case ShapeType.Rectangle:
+        case ShapeType.HollowRectangle:
+            <path class="part-cut" fill="url(#section-cut)" fill-rule="evenodd" d="@(Box(L, T, R, B) + (Shape == ShapeType.HollowRectangle ? Box(L + 24, T + 24, R - 24, B - 24) : ""))" />
+            break;
+        case ShapeType.Circle:
+        case ShapeType.HollowCircle:
+            <path class="part-cut" fill="url(#section-cut)" fill-rule="evenodd" d="@(Round(75) + (Shape == ShapeType.HollowCircle ? Round(48) : ""))" />
+            break;
+        case ShapeType.IBeam:
+            <path class="part-cut" fill="url(#section-cut)" d="@Poly((L, T), (R, T), (R, T + Tf), (Cx + 9, T + Tf), (Cx + 9, B - Tf), (R, B - Tf), (R, B), (L, B), (L, B - Tf), (Cx - 9, B - Tf), (Cx - 9, T + Tf), (L, T + Tf))" />
+            break;
+        case ShapeType.CChannel:
+            <path class="part-cut" fill="url(#section-cut)" d="@Poly((L, T), (R, T), (R, T + Tf), (L + 18, T + Tf), (L + 18, B - Tf), (R, B - Tf), (R, B), (L, B))" />
+            break;
+        case ShapeType.TSection:
+            <path class="part-cut" fill="url(#section-cut)" d="@Poly((L, T), (R, T), (R, T + Tf), (Cx + 9, T + Tf), (Cx + 9, B), (Cx - 9, B), (Cx - 9, T + Tf), (L, T + Tf))" />
+            break;
+        case ShapeType.LSection:
+            <path class="part-cut" fill="url(#section-cut)" d="@Poly((L, T), (L + Tf, T), (L + Tf, B - Tf), (R, B - Tf), (R, B), (L, B))" />
+            break;
+    }
+    <path class="drawing-axis" d="@P($"M{L - 14} {Sy}H{R + 14}M{Sx} {T - 14}V{B + 14}")" />
+    <text x="@(R + 10)" y="@F(Sy - 5)">x</text>
+    <text x="@F(Sx + 6)" y="@(T - 9)">y</text>
+
+    @switch (Shape)
+    {
+        case ShapeType.Rectangle:
+            @Across("b", "", Width, "dim-width-b", "Width, along the x axis.", L, R, 34)
+            @Up("h", "", Height, "dim-height-h", "Height, along the y axis.", T, B, L - 30, L)
+            break;
+        case ShapeType.HollowRectangle:
+            @Across("b", "i", InnerWidth, "dim-inner-width-bi", "Inner width, of the hollow.", L + 24, R - 24, 34, B - 24)
+            @Across("b", "", Width, "dim-outer-width-b", "Outer width, along the x axis.", L, R, 62)
+            @Up("h", "i", InnerHeight, "dim-inner-height-hi", "Inner height, of the hollow.", T + 24, B - 24, L - 28, L + 24)
+            @Up("h", "", Height, "dim-outer-height-h", "Outer height, along the y axis.", T, B, L - 56, L)
+            break;
+        case ShapeType.Circle:
+            @Across("d", "", Diameter, "dim-diameter-d", "Diameter.", L, R, 34, Sy)
+            break;
+        case ShapeType.HollowCircle:
+            @Across("d", "i", InnerDiameter, "dim-inner-diameter-di", "Inner diameter, of the hollow.", Cx - 48, Cx + 48, 34, Sy)
+            @Across("d", "", Diameter, "dim-outer-diameter-d", "Outer diameter.", L, R, 62, Sy)
+            break;
+        case ShapeType.IBeam:
+        case ShapeType.TSection:
+            @Across("b", "f", Width, "dim-flange-width-bf", "Flange width, the same as the whole width.", L, R, Shape == ShapeType.IBeam ? 34 : T - 40 - B, Shape == ShapeType.IBeam ? B : T)
+            @Up("h", "", Height, "dim-total-height-h", "Total height, flanges included.", T, B, L - 30, Shape == ShapeType.IBeam ? L : Cx - 9, L)
+            @Thin("t", "f", Flange, "dim-flange-thickness-tf", "Flange thickness: of the lying part.", true, T, T + Tf, R)
+            @Thin("t", "w", Web, Shape == ShapeType.IBeam ? "dim-web-thickness-tw" : "dim-stem-thickness-tw", "Thickness of the standing part.", false, Cx - 9, Cx + 9, Shape == ShapeType.IBeam ? Sy + 34 : B - 14)
+            break;
+        case ShapeType.CChannel:
+            @Across("b", "", Width, "dim-width-b", "Whole width, from the back of the web to the end of the flanges.", L, R, 34)
+            @Up("h", "", Height, "dim-height-h", "Whole height, flanges included.", T, B, L - 30, L)
+            @Thin("t", "f", Flange, "dim-flange-thickness-tf", "Flange thickness: of the two lying parts.", true, T, T + Tf, R)
+            @Thin("t", "w", Web, "dim-web-thickness-tw", "Web thickness: of the standing part.", false, L, L + 18, Sy + 34)
+            break;
+        case ShapeType.LSection:
+            @Across("b", "", Width, "dim-horizontal-leg-width-b", "Length of the lying leg, over the corner.", L, R, 34)
+            @Up("h", "", Height, "dim-vertical-leg-height-h", "Height of the standing leg, over the corner.", T, B, L - 30, L)
+            @Thin("t", "", Web, "dim-leg-thickness-t", "Thickness, the same for both legs.", false, L, L + Tf, T + 26)
+            break;
+    }
+</InputDrawing>
+
+@code {
+    [Parameter] public ShapeType Shape { get; set; }
+    [Parameter] public double Width { get; set; }
+    [Parameter] public double Height { get; set; }
+    [Parameter] public double InnerWidth { get; set; }
+    [Parameter] public double InnerHeight { get; set; }
+    [Parameter] public double Diameter { get; set; }
+    [Parameter] public double InnerDiameter { get; set; }
+    [Parameter] public double Flange { get; set; }
+    [Parameter] public double Web { get; set; }
+
+    private const double L = 78, R = 228, Tf = 22, Cx = (L + R) / 2;
+    /// <summary>The flange of a T is dimensioned above it, everything else below.</summary>
+    private double T => Shape == ShapeType.TSection ? 66 : 34;
+    private double B => Shape is ShapeType.Rectangle or ShapeType.HollowRectangle ? T + 160 : T + (Shape is ShapeType.Circle or ShapeType.HollowCircle ? 150 : 166);
+
+    // Centroid of the outline as drawn.
+    private double Sx => Shape switch { ShapeType.CChannel => L + 46, ShapeType.LSection => L + 44, _ => Cx };
+    private double Sy => Shape switch { ShapeType.TSection => T + 53, ShapeType.LSection => B - 52, _ => (T + B) / 2 };
+
+    private static string Box(double l, double t, double r, double b) => Poly((l, t), (r, t), (r, b), (l, b));
+    private string Round(double r) => P($"M{Cx - r} {T + 75}A{r} {r} 0 1 1 {Cx + r} {T + 75}A{r} {r} 0 1 1 {Cx - r} {T + 75}Z");
+
+    private RenderFragment Across(string symbol, string sub, double value, string field, string note, double from, double to, double below, double? edge = null) =>
+        @<DrawingDimension Symbol="@symbol" Sub="@sub" Value="value" Field="@field" Note="@note" From="from" To="to" At="B + below" FromEdge="edge ?? B" ToEdge="edge ?? B" />;
+
+    private RenderFragment Up(string symbol, string sub, double value, string field, string note, double from, double to, double at, double edge, double? topEdge = null) =>
+        @<DrawingDimension Symbol="@symbol" Sub="@sub" Value="value" Field="@field" Note="@note" Vertical From="from" To="to" At="at" FromEdge="topEdge ?? edge" ToEdge="edge" />;
+
+    /// <summary>A thickness: too short for arrows between its lines.</summary>
+    private RenderFragment Thin(string symbol, string sub, double value, string field, string note, bool vertical, double from, double to, double at) =>
+        vertical
+            ? @<DrawingDimension Symbol="@symbol" Sub="@sub" Value="value" Field="@field" Note="@note" Vertical Beside From="from" To="to" At="at + 14" FromEdge="at" ToEdge="at" />
+            : @<DrawingDimension Symbol="@symbol" Sub="@sub" Value="value" Field="@field" Note="@note" Outside From="from" To="to" At="at" FromEdge="at" ToEdge="at" />;
+}

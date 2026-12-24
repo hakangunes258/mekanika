@@ -53,6 +53,51 @@ function getLogoBytes() {
     ]);
 }
 
+// ---------- Drawing on the page → JPEG ----------
+// jsPDF cannot draw an SVG, so every drawing in the results is painted onto a canvas first. A
+// copy outside the page has no stylesheet, so the styles in force are written into it. JPEG,
+// because a PNG from a canvas has an alpha channel and jsPDF writes that uncompressed (see the
+// logo below).
+const DRAWN_STYLES = ['fill', 'fill-rule', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin',
+    'paint-order', 'opacity', 'font-family', 'font-size', 'font-style', 'font-weight', 'text-anchor', 'dominant-baseline'];
+
+async function svgToPicture(svg) {
+    const box = svg.viewBox.baseVal;
+    if (!box || !box.width || !box.height) return null;
+    const copy = svg.cloneNode(true);
+    const originals = [svg, ...svg.querySelectorAll('*')], copies = [copy, ...copy.querySelectorAll('*')];
+    originals.forEach((el, i) => {
+        const now = getComputedStyle(el);
+        copies[i].setAttribute('style', now.display === 'none' && el !== svg
+            ? 'display:none' : DRAWN_STYLES.map(s => `${s}:${now.getPropertyValue(s)}`).join(';'));
+    });
+    const scale = Math.min(3, 2000 / box.width);
+    const width = Math.round(box.width * scale), height = Math.round(box.height * scale);
+    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    copy.setAttribute('width', width);
+    copy.setAttribute('height', height);
+
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml;charset=utf-8' }));
+    try {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        return { data: canvas.toDataURL('image/jpeg', 0.9), width: box.width, height: box.height };
+    } catch (e) {
+        console.warn('[PDF] Drawing left out:', e);
+        return null;
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
+
 // ---------- Character-cleaning helper ----------
 // Replaces every Unicode character that jsPDF/Helvetica cannot encode
 // with a safe ASCII/Latin-1 equivalent.
@@ -305,13 +350,16 @@ window.generatePdf = async function (elementId, fileName) {
         // .formula is moment-of-inertia's "Formulas Used" card: one <div> per equation,
         // so the card printed its heading and nothing under it (Dec 2026 report, MI-03).
         // Each is drawn as its own indented line.
-        const BLOCK_SELECTOR = 'table, .alert, .note-box, .formula, img[src^="data:image"], p, ul, ol, h3, h4';
+        //
+        // Drawings are <svg role="img">; the icons are not, their role is on a <span>. The ones
+        // beside the input fields come in an .input-drawing with the sentence that belongs under it.
+        const BLOCK_SELECTOR = 'table, .alert, .note-box, .formula, .input-drawing, .diagram-caption, svg[role="img"], img[src^="data:image"], p, ul, ol, h3, h4';
 
         function cardBlocks(card) {
             return Array.from(card.querySelectorAll(BLOCK_SELECTOR)).filter(function (el) {
                 // Skip anything inside a block already drawn as a whole: a <p> in an
                 // alert, a <p> in a table cell. <li> is never selected - its list draws it.
-                var owner = el.parentElement && el.parentElement.closest('table, .alert, .note-box, .formula');
+                var owner = el.parentElement && el.parentElement.closest('table, .alert, .note-box, .formula, .input-drawing, .diagram-caption');
                 return !owner;
             });
         }
@@ -439,6 +487,24 @@ window.generatePdf = async function (elementId, fileName) {
             } catch (e) { console.warn('[PDF] Image error:', e); }
         }
 
+        // 0.25 mm for a unit of the drawing makes its 13 px text about as large as the report's.
+        function drawDrawing(el) {
+            const picture = pictures.get(el.matches('svg') ? el : el.querySelector('svg[role="img"]'));
+            if (!picture) return;
+            const mm = Math.min(0.25, cW / picture.width, 130 / picture.height);
+            let w = picture.width * mm, h = picture.height * mm;
+            const note = el.matches('.input-drawing') && el.parentElement.querySelector(':scope > .field-note');
+            // A little smaller rather than on the next page, away from the table it explains.
+            const below = note ? 14 : 6, room = pageH - 22 - curY - below;
+            if (room < h && room > 0.7 * h) { w *= room / h; h = room; }
+            checkBreak(h + below - 0.1);
+            curY += 2;
+            doc.addImage(picture.data, 'JPEG', (pageW - w) / 2, curY, w, h);
+            curY += h + 3;
+            const last = note && Array.from(el.parentElement.querySelectorAll(':scope > .input-drawing')).pop() === el;
+            if (last) drawParagraph(note);
+        }
+
         function drawTable(table) {
         // Build rows array
         const body = [];
@@ -557,6 +623,10 @@ window.generatePdf = async function (elementId, fileName) {
             return el.classList.contains('card') || !el.parentElement.closest('.card, .alert');
         });
 
+        // Painting a picture has to be waited for, and what follows runs in one go.
+        const pictures = new Map(await Promise.all(Array.from(element.querySelectorAll('.card svg[role="img"]'))
+            .map(async svg => [svg, await svgToPicture(svg)])));
+
         let ci = -1;
         sections.forEach((card) => {
             if (!card.classList.contains('card')) { drawAlert(card); curY += 2; return; }
@@ -580,6 +650,7 @@ window.generatePdf = async function (elementId, fileName) {
                 if (el.tagName === 'TABLE') drawTable(el);
                 else if (el.classList.contains('alert')) drawAlert(el);
                 else if (el.tagName === 'IMG') drawImage(el);
+                else if (el.matches('svg, .input-drawing')) drawDrawing(el);
                 else if (el.tagName === 'UL' || el.tagName === 'OL') drawList(el);
                 else if (el.tagName === 'H3' || el.tagName === 'H4') drawSubheading(el);
                 else if (el.classList.contains('formula')) drawFormula(el);

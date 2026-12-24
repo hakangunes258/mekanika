@@ -1,0 +1,159 @@
+@* The extension spring: the wound body cut along its axis, the upper loop seen from the front and the lower
+   one from the side. Not to scale. The ends follow the hook type on the form. *@
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="@(Threaded || Raised ? 322 : 290)" Height="@((int)Bottom + 98)" Label="@Description">
+    <defs>
+        <HatchPattern Id="extension-wire" Spacing="4" />
+        <HatchPattern Id="extension-insert" Reverse />
+    </defs>
+    <line class="drawing-axis" x1="@Cx" y1="6" x2="@Cx" y2="@F(Bottom + 8)" />
+
+    @if (Threaded)
+    {
+        <g data-field="hook-type" data-note="@HookNote">
+            <path class="part-cut" fill="url(#extension-insert)" d="@Insert(Top, -1)" />
+            <path class="part-cut" fill="url(#extension-insert)" d="@Insert(End, 1)" />
+            <path class="part-thin" d="@(Thread(Top, -1) + Thread(End, 1))" />
+        </g>
+    }
+    else
+    {
+        <g data-field="hook-type" data-note="@HookNote">
+            @foreach (var path in Loops)
+            {
+                <path class="coil-edge" d="@path" stroke-width="@Wire" stroke-linecap="round" />
+                <path class="coil-fill" d="@path" stroke-width="@(Wire - 2.8)" stroke-linecap="round" />
+            }
+        </g>
+    }
+
+    <g data-field="active-coils-n" data-note="@CoilsNote">
+        @if (!Threaded)
+        {
+            @for (var i = 0; i < Coils - 1; i++)
+            {
+                var path = P($"M{Left} {Row(i)}L{Right} {Row(i) + Wire / 2}");
+                <path class="coil-edge" d="@path" stroke-width="@Wire" />
+                <path class="coil-fill" d="@path" stroke-width="@(Wire - 2.8)" />
+            }
+        }
+        @for (var i = 0; i < Coils; i++)
+        {
+            <circle class="part-cut" fill="url(#extension-wire)" cx="@Left" cy="@F(Row(i))" r="@(Wire / 2)" />
+            @if (i < Coils - 1)
+            {
+                <circle class="part-cut" fill="url(#extension-wire)" cx="@Right" cy="@F(Row(i) + Wire / 2)" r="@(Wire / 2)" />
+            }
+        }
+    </g>
+
+    <DrawingDimension Symbol="d" Value="Diameter" Field="wire-diameter-d" Vertical Outside
+                      Note="Wire diameter: the thickness of the wire itself."
+                      From="Row(3) - Wire / 2" To="Row(3) + Wire / 2" At="Left - 24" FromEdge="Left" ToEdge="Left" />
+    <DrawingDimension Symbol="n" Value="Active" Field="active-coils-n" Vertical Note="@CoilsNote"
+                      From="Top" To="End" At="Right + 36" FromEdge="Right + 8" ToEdge="Right + 1" />
+    @if (Threaded)
+    {
+        <DrawingDimension Symbol="L" Sub="thread" Value="ThreadLength" Field="thread-length-each-end" Vertical Beside
+                          Note="Thread length: how far the insert stands out of the coils, the same at both ends. 0 takes 0.8 times the inside diameter."
+                          From="Top - Hook" To="Top" At="Right + 36" FromEdge="Cx + 26" ToEdge="Right + 8" />
+    }
+    else if (Raised)
+    {
+        <DrawingDimension Symbol="raise" Value="Raise" Field="raise-amount" Vertical Beside
+                          Note="Raise: how much further the loop stands from the body than a normal one."
+                          From="Top - Neck" To="Top" At="Right + 36" FromEdge="Cx + 8" ToEdge="Right + 8" />
+    }
+    <DrawingDimension Symbol="L" Sub="0" Field="hook-type" Derived Vertical
+                      Note="@(Threaded ? "Free length: the body and both inserts." : "Free length: from the inside of one loop to the inside of the other. It follows from n, d and the hook type.")"
+                      From="Top - Hook" To="End + Hook" At="20" FromEdge="@(Threaded ? Cx - 26 : Cx - 20)" ToEdge="@(Threaded ? Cx - 26 : EndX - 9)" />
+
+    <DrawingDimension Symbol="D" Sub="i" Value="@(Mean > Diameter && Diameter > 0 ? Mean - Diameter : 0)" Field="mean-coil-diameter-dm" Derived
+                      Note="Inside diameter: the mean diameter minus one wire diameter."
+                      From="Left + Wire / 2" To="Right - Wire / 2" At="Bottom + 34" FromEdge="End" ToEdge="End" />
+    <DrawingDimension Symbol="D" Sub="m" Value="Mean" Field="mean-coil-diameter-dm"
+                      Note="Mean coil diameter: from the centre of the wire on one side to the centre on the other. Outside diameter minus one wire diameter."
+                      From="Left" To="Right" At="Bottom + 62" FromEdge="End" ToEdge="End" />
+    <DrawingDimension Symbol="D" Sub="e" Value="@(Mean > 0 && Diameter > 0 ? Mean + Diameter : 0)" Field="mean-coil-diameter-dm" Derived
+                      Note="Outside diameter: what a calliper reads across the coils. The mean diameter is this minus one wire diameter."
+                      From="Left - Wire / 2" To="Right + Wire / 2" At="Bottom + 90" FromEdge="End" ToEdge="End" />
+</InputDrawing>
+
+@code {
+    [Parameter] public double Diameter { get; set; }
+    [Parameter] public double Mean { get; set; }
+    [Parameter] public double Active { get; set; }
+    [Parameter] public string HookType { get; set; } = "German";
+    [Parameter] public double Raise { get; set; }
+    [Parameter] public double ThreadLength { get; set; }
+
+    // Seven coils are drawn, whatever n is.
+    private const double Cx = 146, Radius = 44, Wire = 14, Top = 122;
+    private const int Coils = 7;
+    private const double Left = Cx - Radius, Right = Cx + Radius, End = Top + Coils * Wire;
+
+    private bool Threaded => HookType == "Threaded";
+    private bool Raised => HookType == "Raised";
+    private const double Neck = 30;
+
+    /// <summary>From the end of the body to the inside of the loop.</summary>
+    private double Hook => HookType switch { "English" => 62, "Raised" => 94, "Side" => 54, "DoubleLoop" => 78, "Threaded" => 46, _ => 72 };
+    private double Bottom => End + Hook + (Threaded ? 0 : Wire);
+
+    /// <summary>A side loop stands on the edge of the body, all others on the axis.</summary>
+    private double EndX => HookType == "Side" ? Right : Cx;
+
+    private static double Row(int i) => Top + Wire / 2 + i * Wire;
+
+    private IEnumerable<string> Loops
+    {
+        get
+        {
+            var top = Top - Hook - Wire / 2;                     // centre of the wire at the top of the loop
+            if (Raised)
+            {
+                var r = (Hook - Neck + Wire / 2) / 2;
+                yield return P($"M{Right} {Top + 8}C{Right} {Top - 14} {Cx} {Top - 2} {Cx} {Top - Neck}A{r} {r} 0 1 0 {Cx - 0.62 * r} {top + r + 0.78 * r}");
+            }
+            else
+            {
+                var y = top + Radius;
+                yield return P($"M{Right} {Top + 8}V{y}A{Radius} {Radius} 0 1 0 {Cx - Radius * 0.82} {y + Radius * 0.57}");
+                if (HookType == "DoubleLoop")
+                    yield return P($"M{Right - 8} {Top + 8}V{y + 9}A{Radius - 8} {Radius - 8} 0 1 0 {Cx - (Radius - 8) * 0.82} {y + 9 + (Radius - 8) * 0.57}");
+            }
+            // The other loop, seen edge on.
+            var low = End + Hook + Wire / 2;
+            if (HookType == "DoubleLoop")
+            {
+                yield return P($"M{Cx - Wire / 2} {End - 6}V{low}");
+                yield return P($"M{Cx + Wire / 2} {End - 6}V{low}");
+            }
+            else yield return P($"M{EndX} {End - 6}V{low}");
+        }
+    }
+
+    /// <summary>The insert is screwed into the coils and carries a thread outside them.</summary>
+    private string Insert(double end, int way)
+        => Poly((Cx - 26, end + way * Hook), (Cx + 26, end + way * Hook), (Cx + 26, end), (Right - Wire / 2, end),
+                (Right - Wire / 2, end - way * 36), (Left + Wire / 2, end - way * 36), (Left + Wire / 2, end), (Cx - 26, end));
+
+    private string Thread(double end, int way)
+        => P($"M{Cx - 21} {end}V{end + way * Hook}M{Cx + 21} {end}V{end + way * Hook}");
+
+    private string HookNote => HookType switch
+    {
+        "English" => "English hook: a loop bent up by machine, a little lower than the German one. The other end is shown from the side.",
+        "Raised" => "Raised hook: the loop stands off the body on a straight piece of wire. The other end is shown from the side.",
+        "Side" => "Side hook: the loop stands at the edge of the body, not on its axis. The lower one, turned by 90°, shows it.",
+        "DoubleLoop" => "Double loop: two turns of wire side by side at each end, which the lower one shows from the side.",
+        "Threaded" => "Threaded insert: screwed into the coils at both ends, so there is no hook that could break.",
+        _ => "German hook: one full loop on the axis of the spring. The other end is shown from the side."
+    };
+
+    private const string CoilsNote = "Active coils: in an extension spring all coils of the body count, and they lie against each other. The hooks do not count.";
+
+    private string Description => "Extension spring cut along its axis, not to scale. D m is measured between the wire centres, D e outside, D i inside, "
+        + "d is the thickness of the wire. " + CoilsNote + " " + HookNote;
+}

@@ -1,0 +1,73 @@
+@* The parallel key: enlarged in the cross-section, where the heights show, and below that along the shaft.
+   Not to scale. *@
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="320" Height="386" Label="@Description">
+    <defs><HatchPattern Id="key-section" Spacing="5" /></defs>
+    @* Cross-section, cut off left, right and below. *@
+    <path class="part" d="@P($"M{Cx - 100} 46Q{Cx} 14 {Cx + 100} 46V{Side}A{Rs} {Rs} 0 0 0 {Cx - 100} {Side}Z")" style="stroke: none" />
+    <path class="part dark" d="@P($"M{Cx - 100} {Side}A{Rs} {Rs} 0 0 1 {Cx + 100} {Side}V200Q{Cx} 212 {Cx - 100} 200Z")" style="stroke: none" />
+    <rect class="part light" x="@(Cx - Kb)" y="@(KeyTop - 5)" width="@(2 * Kb)" height="8" style="stroke: none" />
+    <path class="part-line" d="@P($"M{Cx - 100} {Side}A{Rs} {Rs} 0 0 1 {Cx - Kb} {CrownAt}M{Cx + Kb} {CrownAt}A{Rs} {Rs} 0 0 1 {Cx + 100} {Side}M{Cx - Kb} {CrownAt}V{KeyTop - 5}H{Cx + Kb}V{CrownAt}")" />
+    <path class="part-hidden" d="@P($"M{Cx - Kb} {CrownAt}Q{Cx} {Crown - 1.5} {Cx + Kb} {CrownAt}")" />
+    <rect class="part-cut" fill="url(#key-section)" x="@(Cx - Kb)" y="@KeyTop" width="@(2 * Kb)" height="@(KeyBottom - KeyTop)" />
+    <text x="@(Cx - 92)" y="64">Hub</text>
+    <text x="@(Cx - 92)" y="188">Shaft</text>
+
+    <DrawingDimension Symbol="b" Value="Width" Field="key-width-b"
+                      Note="Key width: the same as the width of both keyways."
+                      From="Cx - Kb" To="Cx + Kb" At="22" FromEdge="KeyTop" ToEdge="KeyTop" />
+    <DrawingDimension Symbol="h" Value="KeyHeight" Field="key-height-h" Vertical
+                      Note="Key height: the whole key, the part in the shaft and the part in the hub."
+                      From="KeyTop" To="KeyBottom" At="Cx + 8" FromEdge="Cx + 8" ToEdge="Cx + 8" />
+    <DrawingDimension Symbol="t" Sub="2" Value="DepthHub" Field="keyway-depth-in-hub-t" Vertical Beside
+                      Note="Keyway depth in the hub: from the bore, that is the crown of the shaft, up to the bottom of its keyway."
+                      From="KeyTop - 5" To="Crown" At="250" FromEdge="Cx + Kb" ToEdge="Cx + 4" />
+    <DrawingDimension Symbol="t" Sub="1" Value="DepthShaft" Field="keyway-depth-in-shaft-t" Vertical Beside
+                      Note="Keyway depth in the shaft: from the crown of the shaft down to the bottom of its keyway."
+                      From="Crown" To="KeyBottom" At="250" FromEdge="Cx + 4" ToEdge="Cx + Kb" />
+
+    @* Along the shaft. *@
+    <rect class="part" x="70" y="@(Ay - 48)" width="104" height="96" />
+    <rect class="part dark" x="48" y="@(Ay - R)" width="150" height="@(2 * R)" />
+    <line class="drawing-axis" x1="40" y1="@Ay" x2="206" y2="@Ay" />
+    <rect class="part-cut" fill="url(#key-section)" x="80" y="@(Ay - R - 9)" width="84" height="22" />
+    <DrawingDimension Symbol="d" Value="Diameter" Field="shaft-diameter-d" Vertical Note="Shaft diameter at the keyway."
+                      From="Ay - R" To="Ay + R" At="24" FromEdge="48" ToEdge="48" />
+    <DrawingDimension Symbol="l" Value="Length" Field="key-length-total-l"
+                      Note="Total key length, over the round ends. The ends carry nothing, so the calculation uses l − b."
+                      From="80" To="164" At="Ay - 66" FromEdge="Ay - R - 9" ToEdge="Ay - R - 9" />
+
+    <g data-field="number-of-keys" data-note="@KeysNote">
+        <circle class="part" cx="@Ex" cy="@Ay" r="40" />
+        <circle class="part dark" cx="@Ex" cy="@Ay" r="24" />
+        @for (var i = 0; i < Math.Clamp(Keys, 1, 3); i++)
+        {
+            <rect class="part-cut" fill="url(#key-section)" x="@(Ex - 6)" y="@(Ay - 31)" width="12" height="14" transform="rotate(@(i * 360 / Math.Clamp(Keys, 1, 3)) @Ex @Ay)" />
+        }
+    </g>
+    <DrawingMark Load Symbol="T" Field="applied-torque-t" Note="Torque: the key passes it from the shaft to the hub with its two flanks."
+                 Path="@P($"M{Ex - 30} {Ay - 39}A49 49 0 0 1 {Ex + 34} {Ay - 35}")" Tips="@P($"{Ex + 38},{Ay - 31},46")" X="Ex + 34" Y="Ay - 46" />
+</InputDrawing>
+
+@code {
+    [Parameter] public double Diameter { get; set; }
+    [Parameter] public double Width { get; set; }
+    [Parameter] public double KeyHeight { get; set; }
+    [Parameter] public double Length { get; set; }
+    [Parameter] public double DepthShaft { get; set; }
+    [Parameter] public double DepthHub { get; set; }
+    [Parameter] public int Keys { get; set; } = 1;
+
+    private const double Cx = 124, Kb = 36, Rs = 190, Crown = 108, KeyBottom = 150, KeyTop = 78, Ay = 324, R = 28, Ex = 262;
+    /// <summary>Height of the shaft's circle at a distance from the middle.</summary>
+    private static double Circle(double x) => Crown + Rs - Math.Sqrt(Rs * Rs - x * x);
+    private static readonly double Side = Circle(100), CrownAt = Circle(Kb);
+
+    private string KeysNote => Keys > 1
+        ? $"{Keys} keys around the shaft. They never share the load evenly, so the calculation credits 75 % of each."
+        : "One key. With two or three they are spread evenly around the shaft.";
+
+    private const string Description = "Parallel key in the cross-section and along the shaft, not to scale. b is its width and h its whole height. "
+        + "t 1 is the depth of the keyway in the shaft and t 2 the depth in the hub, both measured from the crown of the shaft. l is the total length of the key.";
+}

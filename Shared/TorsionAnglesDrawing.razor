@@ -1,0 +1,68 @@
+@* The turned leg of a torsion spring: both angles are counted from the leg without load. *@
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="290" Height="196" Hint="Both angles are counted from the leg without load."
+              Label="@($"Torsion spring from its end, not to scale. The leg without load, and the same leg turned by alpha 1 and by the larger alpha 2, {(Way > 0 ? "against the coil's opening, so that it winds up" : "so that the coil opens")}.")">
+    <path class="coil-edge" d="@Fixed" stroke-width="11" stroke-linecap="round" />
+    <path class="coil-fill" d="@Fixed" stroke-width="8.4" stroke-linecap="round" />
+    <circle class="coil-edge" cx="@F(Cx)" cy="@Cy" r="@R" stroke-width="11" />
+    <circle class="coil-fill" cx="@F(Cx)" cy="@Cy" r="@R" stroke-width="8.4" />
+    @foreach (var (angle, style) in new[] { (Second, "ghost"), (First, "ghost"), (0.0, "") })
+    {
+        var path = Leg(angle);
+        @if (style == "ghost")
+        {
+            <path class="part-ghost" d="@Outline(angle)" />
+        }
+        else
+        {
+            <g>
+                <path class="coil-edge" d="@path" stroke-width="11" stroke-linecap="round" />
+                <path class="coil-fill" d="@path" stroke-width="8.4" stroke-linecap="round" />
+            </g>
+        }
+    }
+    @Angle(First, 68, "1", "position-1-deflection-angle", "Position 1: how far the leg is already turned when the spring is assembled.")
+    @Angle(Second, 96, "2", "position-2-deflection-angle", "Position 2: how far the leg is turned at the highest load, also counted from the leg without load.")
+</InputDrawing>
+
+@code {
+    [Parameter] public string LoadDirection { get; set; } = "Closing";
+
+    private const double Cy = 140, R = 36, Length = 104, First = 30, Second = 68;
+
+    /// <summary>+1: the load closes the coil and turns the leg anticlockwise in this view.</summary>
+    private int Way => LoadDirection == "Opening" ? -1 : 1;
+    private double Cx => Way > 0 ? 178 : 96;
+
+    /// <summary>A point given beside the leg without load, turned with the leg.</summary>
+    private (double X, double Y) Turn(double x, double y, double angle)
+    {
+        double a = -Way * angle * Math.PI / 180;
+        return (Cx + x * Math.Cos(a) - y * Math.Sin(a), Cy + x * Math.Sin(a) + y * Math.Cos(a));
+    }
+
+    private string Fixed => P($"M{Cx} {Cy + R}H{(Way > 0 ? 60 : 14)}");
+
+    private string Leg(double angle)
+    {
+        var (a, b) = (Turn(R, 0, angle), Turn(R, -Length, angle));
+        return P($"M{a.X} {a.Y}L{b.X} {b.Y}");
+    }
+
+    private string Outline(double angle)
+        => Poly(Turn(R - 5, -R * 0.75, angle), Turn(R - 5, -Length, angle), Turn(R + 5, -Length, angle), Turn(R + 5, -R * 0.4, angle));
+
+    private RenderFragment Angle(double angle, double at, string index, string field, string note) => __builder =>
+    {
+        double radius = Math.Sqrt(R * R + at * at);
+        var (from, to) = (Turn(R, -at, 0), Turn(R, -at, angle));
+        // The arrowhead lies on the arc, so it points a little ahead of the tangent at its tip.
+        double turn = Math.Atan2(to.Y - Cy, to.X - Cx) * 180 / Math.PI + (Way > 0 ? -90 + 3.5 : 90 - 3.5);
+        var text = Turn(R, -at, angle);
+        double tx = to.X - Way * 12, ty = to.Y + (index == "1" ? 16 : 12);
+        <DrawingMark Field="@field" Note="@note" Symbol="α" Sub="@index" X="tx" Y="ty" Anchor="@(Way > 0 ? "end" : "start")"
+                     Path="@P($"M{from.X} {from.Y}A{radius} {radius} 0 0 {(Way > 0 ? "0" : "1")} {to.X} {to.Y}")"
+                     Tips="@P($"{to.X},{to.Y},{turn}")" />
+    };
+}

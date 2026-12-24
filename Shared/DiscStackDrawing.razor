@@ -1,0 +1,49 @@
+@* The column the form describes: i sets on top of each other, turned round each time, with n discs nested in each. *@
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="290" Height="@((int)Floor + 14)" Hint="@Hint"
+              Label="@($"Column of disc springs cut along its axis: {i} sets in series, {n} discs nested in each set. Discs in one set add their forces, sets add their travels.")">
+    <defs><HatchPattern Id="stack-a" Spacing="5" /><HatchPattern Id="stack-b" Spacing="5" Reverse Ground="#dfe6ee" /></defs>
+    <line class="drawing-axis" x1="@Cx" y1="42" x2="@Cx" y2="@F(Floor + 6)" />
+    <DrawingMark Load Path="@P($"M{Cx} 6V34")" Tips="@P($"{Cx},36,90")" X="Cx + 10" Y="20" Symbol="F" Field="discs-in-parallel-n" Derived
+                 Note="The force on the column. Every set carries all of it, and the discs of one set share it." />
+    @for (var set = 0; set < Sets; set++)
+    {
+        @for (var disc = 0; disc < Discs; disc++)
+        {
+            <path class="part-cut" fill="@(set % 2 == 0 ? "url(#stack-a)" : "url(#stack-b)")" d="@(Section(set, disc, -1) + Section(set, disc, 1))" />
+        }
+    }
+    <line class="ground-face" x1="@(Cx - 92)" y1="@F(Floor)" x2="@(Cx + 92)" y2="@F(Floor)" />
+    <DrawingDimension Symbol="i" Value="i" Field="sets-in-series-i" Vertical Beside="@(Sets * SetHeight < 60)" Flip
+                      Note="Sets in series: stacked the other way round each time. Their travels add up, the force stays the same."
+                      From="Floor - Sets * SetHeight" To="Floor" At="42" FromEdge="@(Cx - 50)" ToEdge="Cx - 92" />
+    <DrawingDimension Symbol="n" Value="n" Field="discs-in-parallel-n" Vertical Beside
+                      Note="Discs in parallel: nested the same way round, like cups. Their forces add up, the travel stays the same."
+                      From="Floor - SetHeight" To="Floor" At="Cx + 104" FromEdge="Cx + 84" ToEdge="Cx + 92" />
+</InputDrawing>
+
+@code {
+    [Parameter] public int Parallel { get; set; } = 1;
+    [Parameter] public int Series { get; set; } = 1;
+
+    private const double Cx = 142, Outer = 80, Inner = 38, T = 8, Cone = 16;
+    private int n => Math.Max(Parallel, 1);
+    private int i => Math.Max(Series, 1);
+    private int Discs => Math.Min(n, 4);
+    private int Sets => Math.Min(i, 6);
+    private double SetHeight => Cone + Discs * T;
+    private double Floor => 44 + Sets * SetHeight;
+
+    private string Hint => Discs < n || Sets < i
+        ? $"Your column has more discs than fit here: only {(Discs < n ? $"{Discs} of {n} in a set" : "")}{(Discs < n && Sets < i ? " and " : "")}{(Sets < i ? $"{Sets} of {i} sets" : "")} are drawn."
+        : "Click a field to see it here, or a dimension to go to its field.";
+
+    private string Section(int set, int disc, int side)
+    {
+        double floor = Floor - set * SetHeight;
+        double Y(double up) => set % 2 == 0 ? floor - up : floor - SetHeight + up;
+        double low = disc * T;
+        return Poly((Cx + side * Outer, Y(low)), (Cx + side * Outer, Y(low + T)), (Cx + side * Inner, Y(low + Cone + T)), (Cx + side * Inner, Y(low + Cone)));
+    }
+}

@@ -1,0 +1,114 @@
+@* The two gears from their end and from their side. The number of teeth drawn is fixed; an internal pair has
+   the second gear around the first. *@
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="@(Internal ? 436 : 374)" Height="@(Internal ? 266 : 284)" Label="@Description">
+    <defs><HatchPattern Id="gear-ring" Spacing="6" /></defs>
+    @if (Internal)
+    {
+        <path class="part dark" fill-rule="evenodd" d="@(Circle(C2x, C2y, Ro) + Gear(C2x, C2y, Z2, M, -Math.PI / 2 + Math.PI / Z2, ring: true))"
+              data-field="number-of-teeth-z-2" data-note="Gear 2, the internal gear: its teeth point inwards." />
+    }
+    else
+    {
+        <path class="part dark" d="@Gear(C2x, C2y, Z2, M, -Math.PI / 2 + Math.PI / Z2)" data-field="number-of-teeth-z-2" data-note="Gear 2, the wheel." />
+    }
+    <path class="part" d="@Gear(C1x, C1y, Z1, M, Internal ? -Math.PI / 2 : Math.PI / 2)" data-field="number-of-teeth-z-1" data-note="Gear 1, the pinion: the smaller gear." />
+    <path class="drawing-axis" d="@P($"M{C1x} {C1y}m-7 0h14m-7 -7v14M{C2x} {C2y}m-7 0h14m-7 -7v14")" />
+    <DrawingMark Symbol="z" Sub="1" Value="Teeth1" Field="number-of-teeth-z-1" Note="Number of teeth of gear 1, the pinion." Anchor="middle"
+                 Path="@P($"M{C1x} {C1y}h.1")" X="C1x" Y="C1y - 11" />
+    <DrawingMark Symbol="z" Sub="2" Value="Teeth2" Field="number-of-teeth-z-2" Note="@(Internal ? "Number of teeth of gear 2, the internal gear. Entered as a positive number." : "Number of teeth of gear 2, the wheel.")" Anchor="middle"
+                 Path="@P($"M{C2x} {C2y}h.1")" X="C2x" Y="@(Internal ? C2y + 34 : C2y + 24)" />
+    <DrawingDimension Symbol="a" Value="CentreDistance" Field="center-distance-a" Vertical Beside="@Internal" Flip="@Internal"
+                      Note="Centre distance: from the axis of one gear to the axis of the other."
+                      From="Math.Min(C1y, C2y)" To="Math.Max(C1y, C2y)" At="@(Internal ? 66 : 22)" FromEdge="C1x - 9" ToEdge="C2x - 9" />
+
+    @* From the side. *@
+    @if (Internal)
+    {
+        <path class="part-cut" fill="url(#gear-ring)" data-field="face-width-b-2 rim-outside-diameter-d-o" data-note="Gear 2, cut through."
+              d="@P($"M{Sx - W2} {C2y - Ro}h{2 * W2}V{C2y - R2 - 1.2 * M}h{-2 * W2}ZM{Sx - W2} {C2y + R2 + 1.2 * M}h{2 * W2}V{C2y + Ro}h{-2 * W2}Z")" />
+    }
+    else
+    {
+        @Side(C2y, R2 + M, W2, "dark", -Hand, "face-width-b-2")
+    }
+    @Side(C1y, R1 + M, W1, "", Hand, "face-width-b-1")
+    <DrawingDimension Symbol="b" Sub="1" Value="Width1" Field="face-width-b-1" Note="Face width of gear 1. The pinion is usually a little wider than the wheel."
+                      From="Sx - W1" To="Sx + W1" At="@(Internal ? 256 : 24)" FromEdge="@(Internal ? C1y + R1 + M : C1y - R1 - M)" ToEdge="@(Internal ? C1y + R1 + M : C1y - R1 - M)" Outside="false" />
+    <DrawingDimension Symbol="b" Sub="2" Value="Width2" Field="face-width-b-2" Note="Face width of gear 2."
+                      From="Sx - W2" To="Sx + W2" At="@(Internal ? 24 : 274)" FromEdge="@(Internal ? C2y - Ro : C2y + R2 + M)" ToEdge="@(Internal ? C2y - Ro : C2y + R2 + M)" />
+    @if (Internal)
+    {
+        <DrawingDimension Symbol="D" Sub="o" Value="Rim" Field="rim-outside-diameter-d-o" Vertical Note="Outside diameter of the ring. It gives the thickness of the rim behind the teeth. 0 leaves the check out."
+                          From="C2y - Ro" To="C2y + Ro" At="424" FromEdge="Sx + W2" ToEdge="Sx + W2" />
+    }
+    <DrawingMark Symbol="β" Suffix="@(Math.Abs(Helix) > 0 ? $"\u00a0= {Math.Abs(Helix).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}°" : "")" Field="@HelixField"
+                 Note="Helix angle: how far the teeth lean from the axis. 0 is a spur gear."
+                 Path="@BetaPath" X="Sx + W1 + 13" Y="@(Internal ? C1y - 14 : C1y + 5)" />
+</InputDrawing>
+
+@code {
+    [Parameter] public bool Internal { get; set; }
+    [Parameter] public double Teeth1 { get; set; }
+    [Parameter] public double Teeth2 { get; set; }
+    [Parameter] public double CentreDistance { get; set; }
+    [Parameter] public double Width1 { get; set; }
+    [Parameter] public double Width2 { get; set; }
+    [Parameter] public double Helix { get; set; }
+    [Parameter] public double Rim { get; set; }
+    [Parameter] public bool LeftHand { get; set; }
+
+    private const int Z1 = 12;
+    private int Z2 => Internal ? 27 : 22;
+    private double M => Internal ? 5.6 : 6;
+    private double R1 => Z1 * M / 2;
+    private double R2 => Z2 * M / 2;
+    private const double Ro = 96;
+    private double C1x => Internal ? 174 : 122;
+    private double C2x => C1x;
+    private double C1y => Internal ? C2y - (R2 - R1) : 72;
+    private double C2y => Internal ? 130 : 72 + R1 + R2;
+    private double Sx => Internal ? 318 : 262;
+    private double W1 => 34;
+    private double W2 => 30;
+
+    /// <summary>+1: the teeth lean like a right-hand thread, down to the right on a lying axis.</summary>
+    private int Hand => LeftHand ? -1 : 1;
+    private bool Helical => Math.Abs(Helix) > 0;
+    /// <summary>The hand is only asked for when there is a helix.</summary>
+    private string HelixField => Helical ? "helix-angle helix-hand-gear-1" : "helix-angle";
+
+    // Drawn with 18°, whatever the angle is.
+    private static readonly double Lean = Math.Tan(18 * Math.PI / 180);
+    private string BetaPath => Helical
+        ? P($"M{Sx - W1} {C1y}H{Sx + W1 + 8}M{Sx - W1} {C1y - Hand * W1 * Lean}L{Sx + W1 + 8} {C1y + Hand * (W1 + 8) * Lean}")
+        : P($"M{Sx - W1} {C1y}H{Sx + W1 + 4}");
+
+    /// <summary>A gear seen from the side with a few of its teeth.</summary>
+    private RenderFragment Side(double cy, double r, double half, string shade, int hand, string field) => __builder =>
+    {
+        var clip = "gear-side-" + field;
+        <g data-field="@field">
+            <clipPath id="@clip"><rect x="@F(Sx - half)" y="@F(cy - r)" width="@F(2 * half)" height="@F(2 * r)" /></clipPath>
+            <rect class="@($"part {shade}")" x="@F(Sx - half)" y="@F(cy - r)" width="@F(2 * half)" height="@F(2 * r)" />
+            <g clip-path="@($"url(#{clip})")">
+                @for (var k = -14; k <= 14; k++)
+                {
+                    // Teeth close up towards the edge, as on a real cylinder.
+                    double a = k * Math.PI / 24, y = cy + r * Math.Sin(a), dy = Helical ? hand * half * Lean * Math.Cos(a) : 0;
+                    @if (Math.Abs(a) < Math.PI / 2)
+                    {
+                        <path class="part-thin" d="@P($"M{Sx - half} {y - dy}L{Sx + half} {y + dy}")" />
+                    }
+                }
+            </g>
+        </g>
+    };
+
+    private static string Circle(double x, double y, double r) => P($"M{x - r} {y}A{r} {r} 0 1 1 {x + r} {y}A{r} {r} 0 1 1 {x - r} {y}Z");
+
+    private string Description => (Internal ? "A pinion inside an internal gear" : "Two gears in mesh") + ", from the end and from the side, not to scale. "
+        + "The number of teeth drawn is not yours. a is the distance between the axes, b the face widths, z the numbers of teeth, beta the helix angle."
+        + (Internal ? " D o is the outside of the ring." : "");
+}

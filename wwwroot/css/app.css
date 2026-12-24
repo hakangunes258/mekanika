@@ -571,8 +571,9 @@ html, body {
 /* ========== The cards of a calculator's form ==========
    The only place that lays them out. Three to a row on a desktop, and no card left alone in
    a row: four cards stand two by two (four abreast on a wide screen), five stand three and
-   two. A card that needs the whole row carries .card-wide, and a form with one keeps the
-   plain three columns. */
+   two. The dimension drawing (.card-drawing) comes second and gets half a row, because its
+   text shrinks with it: then five stand two and three. A card that needs the whole row carries
+   .card-wide, and a form with one keeps the plain three columns. */
 .form-grid {
     display: grid;
     grid-template-columns: 1fr;
@@ -607,13 +608,14 @@ html, body {
     background: linear-gradient(135deg, #27ae60 0%, #1e8449 100%) !important;
 }
 
-@media (min-width: 768px) {
+/* Below 1000 px the menu leaves room for one card only. */
+@media (min-width: 1000px) {
     .form-grid {
         grid-template-columns: repeat(2, 1fr);
     }
 }
 
-@media (min-width: 768px) and (max-width: 1199px) {
+@media (min-width: 1000px) and (max-width: 1199px) {
     .form-grid:not(:has(> .card-wide)) > .card:last-child:nth-child(odd) {
         grid-column: 1 / -1;
     }
@@ -641,7 +643,23 @@ html, body {
     }
 }
 
-@media (min-width: 1600px) {
+@media (min-width: 1200px) {
+    .form-grid:not(:has(> .card-wide)):has(> .card-drawing:nth-child(2)):has(> .card:nth-child(5):last-child) > .card {
+        grid-column: span 2;
+    }
+
+    .form-grid:not(:has(> .card-wide)):has(> .card:nth-child(5):last-child):has(> .card-drawing:nth-child(2)) > .card:nth-child(-n + 2) {
+        grid-column: span 3;
+    }
+}
+
+@media (min-width: 1200px) and (max-width: 1599px) {
+    .form-grid:not(:has(> .card-wide)):has(> .card-drawing):has(> .card:nth-child(6):last-child) {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (min-width: 1800px) {
     .form-grid:not(:has(> .card-wide)):has(> .card:nth-child(4):last-child) {
         grid-template-columns: repeat(4, 1fr);
     }

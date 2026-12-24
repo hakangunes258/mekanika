@@ -74,6 +74,15 @@
             }
         </div>
 
+        <!-- Drawing Card -->
+        <div class="card card-drawing">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Dimension Drawing</h2>
+            </div>
+            @DimensionDrawing
+        </div>
+
         <!-- Construction -->
         <div class="card">
             <div class="card-header">
@@ -134,6 +143,8 @@
                 </div>
                 <small class="field-note">Alternating, face to face. Multiplies travel, not force.</small>
             </div>
+
+            <DiscStackDrawing Parallel="@engine.ParallelCount" Series="@engine.SeriesCount" />
         </div>
 
         <!-- Loading -->
@@ -231,6 +242,8 @@
                     discs, for another material or for discs in parallel.
                 </small>
             </div>
+
+            <DiscTravelDrawing Force="@(loadInputMode != "Deflection")" />
         </div>
 
         <!-- Material -->
@@ -411,6 +424,7 @@ else
                     </tr>
                 </tbody>
             </table>
+            @DimensionDrawing
             <p class="card-note">
                 The series is a resemblance test on h<sub>0</sub>/t &mdash; A is about 0.40,
                 B 0.75 and C 1.30. The DIN 2093 size tables themselves are not reproduced here, so these are
@@ -1000,6 +1014,14 @@ else
 <ModuleContent Module="disc-spring" />
 
 @code {
+    /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
+    private RenderFragment DimensionDrawing => __builder =>
+    {
+        <DiscSpringDrawing OuterDiameter="@engine.OuterDiameter" InnerDiameter="@engine.InnerDiameter" Thickness="@engine.Thickness" FreeHeight="@engine.FreeHeight"
+                           Contact="@engine.HasContactSurfaces" ReducedThickness="@engine.ReducedThickness" />
+        <small class="field-note">One disc, in mm, not to scale. A real disc is much flatter.</small>
+    };
+
     private DiscSpringEngine engine = new();
 
     /// <summary>Why Calculate refused, shown by <see cref="ValidationAlert"/>.</summary>

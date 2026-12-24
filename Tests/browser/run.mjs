@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { CALCULATORS } from './calculators.mjs';
 import { launchChrome } from './chrome.mjs';
+import { overlaps } from './overlaps.mjs';
 import { serve } from './server.mjs';
 
 const [root, ...only] = process.argv.slice(2);
@@ -109,22 +110,27 @@ async function checkPage(tab, where) {
     check(!faults.length, `${where}: ${faults.join('; ')}`);
 }
 
-/** Going to a field has to mark its dimension in the drawing beside it, with the sentence that explains it. */
+/** Going to a field has to mark its part of the drawing beside it, and no text in a drawing may be covered. */
 async function checkDrawing(tab) {
-    const faults = await tab.run(async () => {
-        const found = [];
-        const fields = new Set([...document.querySelectorAll('.input-drawing [data-field]')].map(e => e.dataset.field));
+    const faults = await tab.run(async source => {
+        const covered = eval(`(${source})`), found = covered(document);
+        const drawings = [...document.querySelectorAll('.input-drawing')];
+        if (!drawings.length) found.push('the form has none');
+        const ids = e => (e.dataset.field ?? e.dataset.goto).split(' ');
+        const parts = drawings.flatMap(d => [...d.querySelectorAll('[data-field], [data-goto]')]);
+        for (const part of parts) if (!document.getElementById(ids(part)[0])) found.push(`no field ${ids(part)[0]}`);
+        const fields = new Set(parts.filter(e => e.dataset.field).flatMap(ids));
         for (const id of fields) {
             const field = document.getElementById(id);
-            if (!field) { found.push(`no field ${id}`); continue; }
+            if (!field || field.disabled) continue;          // a part may name fields that only some choices show
             field.focus();
             await new Promise(r => setTimeout(r, 20));
             const marked = [...document.querySelectorAll('.input-drawing .is-active')];
-            const notes = [...document.querySelectorAll('[data-drawing-note]')].map(e => e.textContent).join('');
-            if (!marked.length || marked.some(e => e.dataset.field !== id) || !notes) found.push(`${id} is not marked`);
+            if (!marked.length || marked.some(e => !ids(e).includes(id))) found.push(`${id} is not marked`);
+            if (marked.some(e => e.matches('.quiet'))) found.push(...covered(document));
         }
-        return found;
-    });
+        return [...new Set(found)];
+    }, overlaps.toString());
     check(!faults.length, `drawing: ${faults.join('; ')}`);
 }
 
@@ -178,7 +184,8 @@ for (const [name, spec] of Object.entries(CALCULATORS)) TESTS[name] = async (vis
     await checkPage(tab, 'results');
     await checkPhone(tab, 'results');
 
-    // The report
+    // The report, with the logo and every drawing of the results
+    const drawn = await tab.run(() => document.querySelectorAll('#results-content svg[role="img"]').length);
     const title = await tab.run(() => document.querySelector('main h1').innerText.trim());
     await press(tab, 'Save as PDF');
     const pdf = await waitForFile(downloads, '.pdf');
@@ -186,8 +193,10 @@ for (const [name, spec] of Object.entries(CALCULATORS)) TESTS[name] = async (vis
     check(report.valid, 'the PDF is damaged');
     check(report.text.includes(title), `the PDF does not carry the title "${title}"`);
     for (const text of spec.shows ?? []) check(report.text.includes(text), `the PDF does not carry "${text}"`);
-    check(report.pictures === (spec.pictures ?? 1), `the PDF holds ${report.pictures} pictures, not ${spec.pictures ?? 1}`);
-    check(report.size < 400_000, `the PDF weighs ${Math.round(report.size / 1000)} kB`);
+    const pictures = 1 + drawn + (spec.pictures ?? 0);
+    check(drawn > 0, 'the results have no drawing');
+    check(report.pictures === pictures, `the PDF holds ${report.pictures} pictures, not ${pictures}`);
+    check(report.size < 700_000, `the PDF weighs ${Math.round(report.size / 1000)} kB`);
 
     if (spec.view3d) {
         await tab.run(() => document.querySelector('main .btn-3d').click());

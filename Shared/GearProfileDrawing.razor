@@ -1,0 +1,53 @@
+@* The basic rack of ISO 53, the straight-sided profile both gears are derived from. *@
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Hint="" Width="370" Height="226" Label="Basic rack profile, not to scale: the pitch is pi times the module, the flank leans by the pressure angle, the tooth rises above the reference line by the addendum and falls below it by the dedendum, with a radius in the root.">
+    <defs><HatchPattern Id="rack-section" Spacing="7" /></defs>
+    <path class="part-cut" fill="url(#rack-section)" d="@Rack" />
+    <line class="drawing-axis" x1="42" y1="@Ref" x2="330" y2="@Ref" />
+
+    <DrawingDimension Symbol="p = π·m" Sub="n" Value="0" Field="normal-module-m-n"
+                      Note="Normal module: the size of the tooth. The pitch, from one tooth to the next, is π times the module; all heights are multiples of it."
+                      From="T1" To="T1 + Pitch" At="28" FromEdge="Ref - Ha" ToEdge="Ref - Ha" />
+    <DrawingDimension Symbol="h*" Sub="aP" Value="Addendum" Field="addendum-coefficient-h-ap" Vertical Beside Flip
+                      Note="Addendum coefficient: height of the tooth above the reference line, in modules. 1 is usual."
+                      From="Ref - Ha" To="Ref" At="@(T1 - Half - 34)" FromEdge="T1 - 14" ToEdge="@(T1 - Half - 34)" />
+    <DrawingDimension Symbol="h*" Sub="fP" Value="Dedendum" Field="dedendum-coefficient-h-fp" Vertical Beside Flip
+                      Note="Dedendum coefficient: depth of the tooth space below the reference line, in modules. 1.25 is usual."
+                      From="Ref" To="Ref + Hf" At="@(T1 - Half - 34)" FromEdge="@(T1 - Half - 34)" ToEdge="@(T1 - Half - 20)" />
+    <DrawingMark Symbol="α" Sub="n" Suffix="@(Angle > 0 ? $"\u00a0= {Angle.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}°" : "")" Field="pressure-angle-n"
+                 Note="Normal pressure angle: how far the flank leans. 20° is usual."
+                 Path="@P($"M{Fx} {Ref}V{Ref - 62}M{Fx} {Ref}L{Fx - 62 * Tan} {Ref - 62}M{Fx - 54 * Sin} {Ref - 54 * Cos}A54 54 0 0 1 {Fx} {Ref - 54}")"
+                 Tips="" X="Fx + 6" Y="Ref - 50" />
+    <DrawingMark Symbol="ρ*" Sub="fP" Value="Root" Field="root-radius-coefficient-fp"
+                 Note="Root radius coefficient: the rounding at the bottom of the tooth space, in modules. It decides the stress in the root."
+                 Path="@P($"M{T1 + Half + Hf * Tan + 3} {Ref + Hf - 4}L{T1 + Pitch / 2 + 6} {Ref + Hf + 36}")" Tips="@P($"{T1 + Half + Hf * Tan + 3},{Ref + Hf - 4},{Lead}")" X="T1 + Pitch / 2 + 10" Y="Ref + Hf + 46" />
+</InputDrawing>
+
+@code {
+    [Parameter] public double Angle { get; set; }
+    [Parameter] public double Addendum { get; set; }
+    [Parameter] public double Dedendum { get; set; }
+    [Parameter] public double Root { get; set; }
+
+    private const double Mod = 38, Pitch = Math.PI * Mod, Half = Pitch / 4, Ha = Mod, Hf = 1.25 * Mod, Ref = 110, T1 = 142, Fx = T1 + Pitch + Half;
+    // Drawn with 20°.
+    private static readonly double Tan = Math.Tan(20 * Math.PI / 180), Sin = Math.Sin(20 * Math.PI / 180), Cos = Math.Cos(20 * Math.PI / 180);
+    private static readonly double Lead = Math.Atan2(-40, Half + Hf * Tan + 3 - Pitch / 2 - 6) * 180 / Math.PI;
+
+    private static string Rack
+    {
+        get
+        {
+            const double floor = Ref + Hf, r = 12;
+            double t = r * Math.Tan(35 * Math.PI / 180);       // from the corner to where the rounding starts
+            var path = P($"M42 {floor + 24}V{floor}");
+            foreach (var x in new[] { T1, T1 + Pitch })
+            {
+                double foot = Half + Hf * Tan, head = Half - Ha * Tan;
+                path += P($"H{x - foot - t}Q{x - foot} {floor} {x - foot + t * Sin} {floor - t * Cos}L{x - head} {Ref - Ha}H{x + head}L{x + foot - t * Sin} {floor - t * Cos}Q{x + foot} {floor} {x + foot + t} {floor}");
+            }
+            return path + P($"H336V{floor + 24}Z");
+        }
+    }
+}

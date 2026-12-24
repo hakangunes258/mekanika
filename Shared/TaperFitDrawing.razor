@@ -1,0 +1,68 @@
+@* The conical joint cut along the axis. The cone is drawn much steeper than any real one. *@
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="340" Height="322" Label="@Description">
+    <defs><HatchPattern Id="taper-hub" /><HatchPattern Id="taper-shaft" Reverse /></defs>
+    @if (Hollow)
+    {
+        <g>
+            <path class="part light" d="@Shaft(0)" />
+            <path class="part-cut" fill="url(#taper-shaft)" fill-rule="evenodd" d="@(Shaft(0) + P($"M{X0} {Ay - Rb}H{X1}V{Ay + Rb}H{X0}Z"))" />
+        </g>
+    }
+    else
+    {
+        <path class="part" d="@Shaft(0)" />
+    }
+    <path class="part-cut" fill="url(#taper-hub)" d="@(Hub(-1) + Hub(1))" />
+    <path class="part-thin" d="@P($"M{H0} {Ay - Big}V{Ay + Big}M{H1} {Ay - Small}V{Ay + Small}")" />
+    <line class="drawing-axis" x1="@(X0 - 10)" y1="@Ay" x2="@(X1 + 6)" y2="@Ay" />
+    <path class="part-ghost" d="@P($"M{H1 + 3} {Ay - Ra}h15V{Ay - Small - 4}")" />
+    <path class="part-line strong" d="@P($"M{H0} {Ay - Big}L{H1} {Ay - Small}M{H0} {Ay + Big}L{H1} {Ay + Small}")"
+          data-field="shaft-surface-roughness-rz hub-surface-roughness-rz static-friction-coefficient-s dynamic-friction-coefficient-d"
+          data-note="The conical joint: roughness and friction belong to this surface." />
+
+    <DrawingDimension Symbol="d" Sub="i" Value="Inner" Field="shaft-inner-diameter-di-for-hollow-shaft" Vertical Beside="Rb < 24"
+                      Note="Inner diameter of a hollow shaft. Leave it at 0 for a solid one."
+                      From="Ay - Rb" To="Ay + Rb" At="40" FromEdge="@(Hollow ? X0 : X0 + 24)" ToEdge="@(Hollow ? X0 : X0 + 24)" />
+    <DrawingDimension Symbol="D" Sub="a" Value="Outer" Field="hub-outer-diameter-da" Vertical
+                      Note="Outer diameter of the hub around the joint."
+                      From="Ay - Ra" To="Ay + Ra" At="330" FromEdge="H1 + 20" ToEdge="H1" />
+    <DrawingMark Symbol="d" Sub="m" Value="MeanDiameter" Field="mean-diameter-dm" Anchor="middle"
+                 Note="Mean diameter: the diameter of the cone halfway along the joint."
+                 Path="@P($"M{Mid} {Ay - Middle}V{Ay + Ra + 12}")" Tips="@P($"{Mid},{Ay - Middle},-90 {Mid},{Ay + Middle},90")" X="Mid" Y="Ay + Ra + 27" />
+    <DrawingDimension Symbol="L" Value="Length" Field="fit-length-l"
+                      Note="Fit length: how far shaft and hub touch, measured along the axis."
+                      From="H0" To="H1" At="Ay + Ra + 62" FromEdge="Ay + Ra" ToEdge="Ay + Ra" />
+    <DrawingDimension Symbol="Δs" Value="Displacement" Field="axial-displacement-s" Outside
+                      Note="Axial displacement: how far the hub is pushed further onto the cone after both touch. This is what makes the pressure."
+                      From="H1" To="H1 + 18" At="Ay - Ra - 16" FromEdge="Ay - Ra" ToEdge="Ay - Ra" />
+    <DrawingMark Symbol="@(Ratio > 0 ? $"1 : {Ratio.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}" : "1 : X")" Field="taper-ratio-1-x standard-taper"
+                 Note="Taper 1 : X: over a length of X the diameter of the cone changes by 1."
+                 Path="@P($"M{H1 - 26} {Ay + Small + 4.5}L{H1 + 28} {Ay + Ra + 14}h12")" Tips="@P($"{H1 - 26},{Ay + Small + 4.5},{Lead}")" X="H1 + 44" Y="Ay + Ra + 19" />
+    <DrawingMark Load Symbol="T" Field="applied-torque" Note="Torque: turns the shaft in the hub. The friction in the joint has to hold it."
+                 Path="@P($"M{X1 - 14} {Ay - Stub - 12}A12 {Stub + 12} 0 0 1 {X1 - 14} {Ay + Stub + 12}")" Tips="@P($"{X1 - 14},{Ay + Stub + 12},174")" X="X1 - 20" Y="Ay - Stub - 17" Anchor="middle" />
+    <DrawingMark Load Symbol="F" Sub="ax" Field="applied-axial-force" Note="Axial force in service, along the axis of the joint."
+                 Path="@P($"M{X1 + 3} {Ay}h24")" Tips="@P($"{X1 + 30},{Ay},0")" X="X1 + 3" Y="Ay - 11" />
+</InputDrawing>
+
+@code {
+    [Parameter] public double MeanDiameter { get; set; }
+    [Parameter] public double Length { get; set; }
+    [Parameter] public double Inner { get; set; }
+    [Parameter] public double Outer { get; set; }
+    [Parameter] public double Ratio { get; set; }
+    [Parameter] public double Displacement { get; set; }
+
+    private const double Ay = 138, Ra = 102, Big = 60, Small = 42, Middle = 51, Stub = 34, Rb = 24, X0 = 62, X1 = 262, H0 = 90, H1 = 192, Mid = 141;
+    private bool Hollow => Inner > 0;
+    private static readonly double Lead = Math.Atan2(Small + 4.5 - Ra - 14, -54) * 180 / Math.PI;
+
+    private static string Shaft(double _) => Poly((X0, Ay - Big), (H0, Ay - Big), (H1 + 18, Ay - Small + 3), (H1 + 18, Ay - Stub), (X1, Ay - Stub),
+        (X1, Ay + Stub), (H1 + 18, Ay + Stub), (H1 + 18, Ay + Small - 3), (H0, Ay + Big), (X0, Ay + Big));
+
+    private static string Hub(int side) => Poly((H0, Ay + side * Big), (H1, Ay + side * Small), (H1, Ay + side * Ra), (H0, Ay + side * Ra));
+
+    private const string Description = "Conical shaft-hub joint cut along the axis, with the cone drawn steeper than it is. d m is the diameter of the cone halfway along the joint, "
+        + "L the length on which both touch, D a the outside of the hub. The hub is pushed onto the cone by delta s, towards its larger end.";
+}

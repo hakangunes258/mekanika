@@ -28,7 +28,14 @@
             </div>
             @if (CanDraw)
             {
-                @Sketch(false)
+                <div class="input-drawing">
+                    <div class="drawing-scroll">@Sketch(false)</div>
+                    <p class="drawing-note"><span data-drawing-note></span><span class="drawing-hint">Click a field to see its dimension here, or a part to go to its field.</span></p>
+                </div>
+            }
+            else
+            {
+                <ShaftDrawing />
             }
             <p class="card-intro">
                 Enter the shaft from left to right. All positions below are measured from its left end.
@@ -1421,7 +1428,10 @@ else
     {
         double length = engine.TotalLength, largest = engine.Segments.Max(s => s.Diameter);
         double natural = largest * (Right - Left) / length, height = Math.Clamp(natural, 44, 130);
-        double scale = height / largest, axis = 74 + height / 2, bottom = axis + height / 2, H = bottom + 58;
+        double scale = height / largest, axis = 74 + height / 2, bottom = axis + height / 2, H = bottom + (result ? 58 : 84);
+        // On the form every part names its fields, and the dimension in use stands below the shaft.
+        string? On1(string fields) => result ? null : fields;
+        double line = bottom + 74;
         bool On(double x) => x >= 0 && x <= length;
         double Radius(double x) => engine.SmallerDiameterAt(x) * scale / 2;
 
@@ -1430,8 +1440,8 @@ else
             {
                 var s = engine.Segments[i];
                 double x = X(engine.Start(i)), h = s.Diameter * scale;
-                <g>
-                    <rect x="@F(x)" y="@F(axis - h / 2)" width="@F(s.Length / length * (Right - Left))" height="@F(h)" fill="#dfe5ec" stroke="#2b3550" stroke-width="1.5" />
+                <g data-field="@On1($"{Id("segment", i, "length")} {Id("segment", i, "diameter")} {Id("segment", i, "fillet")}")">
+                    <rect class="shaft-part" x="@F(x)" y="@F(axis - h / 2)" width="@F(s.Length / length * (Right - Left))" height="@F(h)" fill="#dfe5ec" stroke="#2b3550" stroke-width="1.5" />
                 </g>
             }
             @if (engine.BoreDiameter > 0 && engine.BoreDiameter < largest)
@@ -1448,8 +1458,8 @@ else
                 @if (On(x) && engine.BearingB > engine.BearingA)
                 {
                     double y = axis + Radius(x) + 2;
-                    <g>
-                        <path d="M @F(X(x)) @F(y) l -9 15 h 18 Z" fill="#fff" stroke="#2b3550" stroke-width="1.5" />
+                    <g data-field="@On1($"bearing-{name.ToLowerInvariant()}-position bearing-{name.ToLowerInvariant()}-type bearing-{name.ToLowerInvariant()}-stiffness")">
+                        <path class="shaft-part" d="M @F(X(x)) @F(y) l -9 15 h 18 Z" fill="#fff" stroke="#2b3550" stroke-width="1.5" />
                         <text x="@F(X(x))" y="@F(y + 19)" dominant-baseline="hanging" font-size="13" font-weight="700" text-anchor="middle" fill="#2b3550">@name</text>
                     </g>
                 }
@@ -1460,7 +1470,7 @@ else
                 @if (On(n.Position))
                 {
                     double y = axis + Radius(n.Position);
-                    <g>
+                    <g data-field="@On1(NotchFields(i))">
                         <path d="M @F(X(n.Position)) @F(y - 7) l -4 7 h 8 Z" fill="#8a1c1c" />
                         <text x="@F(X(n.Position))" y="@F(y + 4)" dominant-baseline="hanging" font-size="11" text-anchor="middle" fill="#8a1c1c">@($"N{i + 1}")</text>
                     </g>
@@ -1475,7 +1485,7 @@ else
                     string name = engine.LoadLabel(i);
                     // Neighbours would print over each other: every second name goes one line up.
                     double nameY = i % 2 == 0 ? 26 : 12;
-                    <g>
+                    <g data-field="@On1(LoadFields(i))">
                         <text x="@F(Math.Clamp(x, 50, W - 50))" y="@F(nameY)" font-size="12" text-anchor="middle" fill="#0b5a8f">@(name.Length > 18 ? name[..17] + "…" : name)</text>
                         <line x1="@F(x)" x2="@F(x)" y1="32" y2="@F(top)" stroke="#0077be" stroke-width="2" />
                         @if (l.ForceY < 0)
@@ -1501,6 +1511,45 @@ else
                     </g>
                 }
             }
+            @if (!result)
+            {
+                @for (int i = 0; i < engine.Segments.Count; i++)
+                {
+                    var s = engine.Segments[i];
+                    double from = X(engine.Start(i)), to = X(engine.Start(i) + s.Length), r = s.Diameter * scale / 2;
+                    double aside = from > W / 2 ? to - (to - from) * 0.12 : from + (to - from) * 0.12;   // clear of a load in the middle
+                    <g>
+                        <DrawingDimension Quiet Symbol="length" Value="s.Length" Field="@Id("segment", i, "length")" Note="@($"Length of segment {i + 1}.")"
+                                          Outside="to - from < 90" Flip="to > W / 2" From="from" To="to" At="line" FromEdge="axis + r" ToEdge="axis + r" />
+                        <DrawingDimension Quiet Symbol="Ø" Value="s.Diameter" Field="@Id("segment", i, "diameter")" Note="@($"Diameter of segment {i + 1}.")" Vertical Beside Flip="from > W / 2"
+                                          From="axis - r" To="axis + r" At="aside" FromEdge="aside" ToEdge="aside" />
+                        @if (i + 1 < engine.Segments.Count && engine.Segments[i + 1].Diameter != s.Diameter)
+                        {
+                            double low = Math.Min(r, engine.Segments[i + 1].Diameter * scale / 2);
+                            <DrawingMark Quiet Symbol="r" Value="s.FilletRadius" Field="@Id("segment", i, "fillet")" Note="Fillet: the rounding in the step to the next segment. The larger it is, the lower the stress."
+                                         Path="@Svg.P($"M{to} {axis - low}L{to + (to > W / 2 ? -30 : 30)} {axis - height / 2 - 14}")" Tips="" X="to + (to > W / 2 ? -34 : 34)" Y="axis - height / 2 - 14" Anchor="@(to > W / 2 ? "end" : "start")" />
+                        }
+                    </g>
+                }
+                @foreach (var (name, x) in engine.Supports.Select(s => (s.Name, s.Position)).Where(s => On(s.Position)))
+                {
+                    @PositionLine($"bearing-{name.ToLowerInvariant()}-position", x, $"Position of bearing {name}, from the left end of the shaft.", axis, bottom + 36, line)
+                }
+                @for (int i = 0; i < engine.Loads.Count; i++)
+                {
+                    @if (On(engine.Loads[i].Position))
+                    {
+                        @PositionLine(Id("load", i, "position"), engine.Loads[i].Position, $"Position of {engine.LoadLabel(i)}, from the left end of the shaft.", axis, bottom + 36, line)
+                    }
+                }
+                @for (int i = 0; i < engine.Notches.Count; i++)
+                {
+                    @if (On(engine.Notches[i].Position))
+                    {
+                        @PositionLine(Id("notch", i, "position"), engine.Notches[i].Position, $"Position of notch N{i + 1}, from the left end of the shaft.", axis, bottom + 36, line)
+                    }
+                }
+            }
             @if (result)
             {
                 double x = X(engine.Governing.Position);
@@ -1514,6 +1563,13 @@ else
             Arrow: F<sub>y</sub>. Circle with a dot: F<sub>z</sub> towards you, with a cross: away from you. Triangles: bearings. N: notches.@(Math.Abs(natural - height) > 1 ? " Diameters are not to the scale of the lengths." : "")
         </div>
     };
+
+    /// <summary>A position on the shaft as a dimension from its left end, only seen while its field is in use.</summary>
+    private RenderFragment PositionLine(string field, double x, string note, double axis, double below, double line) =>
+        @<DrawingDimension Quiet Symbol="x" Value="x" Field="@field" Note="@note" Outside="X(x) - Left < 70" From="Left" To="X(x)" At="line" FromEdge="axis" ToEdge="below" />;
+
+    private static string NotchFields(int i) => string.Join(' ', new[] { "position", "type", "root", "radius", "kt", "kts" }.Select(f => Id("notch", i, f)));
+    private static string LoadFields(int i) => string.Join(' ', new[] { "kind", "name", "position", "force-y", "force-z", "torque", "force-x", "couple-y", "couple-z", "flow", "power", "transmitted", "pull", "pitch-diameter", "side-force", "direction", "cone-angle", "tip", "pressure-angle", "helix-angle", "hand", "mass" }.Select(f => Id("load", i, f)));
 
     /// <summary>
     /// One gear, pulley or coupling seen from the left end of the shaft, so that a wrong side or

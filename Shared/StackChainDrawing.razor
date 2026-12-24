@@ -1,0 +1,67 @@
+@using MechanicalCalculatorWeb.Services
+@* The dimension chain as the rows on the form stand: every arrow starts where the last one ended. *@
+@using System.Globalization
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="360" Height="@((int)(Top + RowHeight * (Rows.Count + 1) + 8))" Hint="@Hint"
+              Label="@($"Dimension chain of {Rows.Count} contributors, drawn head to tail. The closing dimension runs from the start of the first arrow to the end of the last.")">
+    <line class="part-ghost" x1="@F(X(0))" y1="4" x2="@F(X(0))" y2="@F(Y(Rows.Count) + 10)" />
+    @for (var i = 0; i < Rows.Count; i++)
+    {
+        double from = X(Ends[i]), to = X(Ends[i + 1]);
+        var row = Rows[i];
+        <g>
+            <path class="part-ghost" d="@P($"M{to} {Y(i)}V{Y(i + 1)}")" />
+            <DrawingMark Load Field="@Fields(i)" Symbol="@Name(i)" X="6" Y="Y(i) + 4.5"
+                         Note="@($"Contributor {i + 1}: {(row.Direction > 0 ? "plus, it makes the closing dimension larger" : "minus, it makes the closing dimension smaller")}.")"
+                         Path="@P($"M{from} {Y(i)}H{to - Math.Sign(to - from) * Math.Min(6, Math.Abs(to - from))}")" Tips="@Tip(from, to, Y(i))" />
+        </g>
+    }
+    <DrawingMark Load Field="required-minimum required-maximum" Symbol="G" Suffix="@(Assumed ? "" : "\u00a0= " + Closing.ToString("0.###", CultureInfo.InvariantCulture).Replace('-', '−'))" X="6" Y="Y(Rows.Count) + 4.5"
+                 Note="The closing dimension: what is left between the start of the first arrow and the end of the last. Its limits are what you require."
+                 Path="@P($"M{X(0)} {Y(Rows.Count) - 6}v12v-6H{X(Ends[^1]) - Math.Sign(X(Ends[^1]) - X(0)) * Math.Min(6, Math.Abs(X(Ends[^1]) - X(0)))}")" Tips="@Tip(X(0), X(Ends[^1]), Y(Rows.Count))" />
+</InputDrawing>
+
+@code {
+    [Parameter] public IReadOnlyList<StackContributor> Rows { get; set; } = [];
+
+    private const double Top = 8, RowHeight = 24, X0 = 128, X1 = 350;
+
+    private static double Y(int row) => Top + RowHeight * (row + 0.5);
+    private bool Assumed => Rows.Any(r => !(r.Nominal > 0) || !double.IsFinite(r.Nominal * r.Coefficient));
+
+    /// <summary>A row without a size yet gets the mean of the others, so that its direction shows.</summary>
+    private double Length(StackContributor row)
+    {
+        var known = Rows.Where(r => r.Nominal > 0 && double.IsFinite(r.Nominal * r.Coefficient)).ToList();
+        var size = known.Contains(row) ? Math.Abs(row.Coefficient) * row.Nominal : known.Count > 0 ? known.Average(r => Math.Abs(r.Coefficient) * r.Nominal) : 10;
+        return row.Direction > 0 ? size : -size;
+    }
+
+    private List<double> Ends
+    {
+        get
+        {
+            var ends = new List<double> { 0 };
+            foreach (var row in Rows) ends.Add(ends[^1] + Length(row));
+            return ends;
+        }
+    }
+
+    private double Closing => Ends[^1];
+    private double X(double value) => X0 + (value - Ends.Min()) / Math.Max(Ends.Max() - Ends.Min(), 1e-9) * (X1 - X0);
+
+    private static string Tip(double from, double to, double y) => Math.Abs(to - from) < 3 ? "" : P($"{to},{y},{(to > from ? 0 : 180)}");
+
+    private static string Fields(int i) => string.Join(' ', new[] { "nominal", "direction", "name", "type", "sym", "upper", "lower", "class", "general", "factor" }.Select(f => $"stack-{i + 1}-{f}"));
+
+    private string Name(int i)
+    {
+        var name = $"A{i + 1} {Rows[i].Name?.Trim()}".Trim();
+        return name.Length > 16 ? name[..15] + "…" : name;
+    }
+
+    private string Hint => Assumed
+        ? "To the right is plus, to the left is minus. Rows without a size are drawn with an assumed one."
+        : "To the right is plus, to the left is minus. Lengths are to scale.";
+}

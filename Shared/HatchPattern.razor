@@ -1,0 +1,11 @@
+@* The hatching of a cut part. Every drawing needs an id of its own, because all of them share one page. *@
+<pattern id="@Id" width="@Spacing" height="@Spacing" patternUnits="userSpaceOnUse" patternTransform="rotate(@(Reverse ? -45 : 45))">
+    <rect width="@Spacing" height="@Spacing" fill="@Ground" /><line x1="0" y1="0" x2="0" y2="@Spacing" stroke="#7b8794" stroke-width="1" />
+</pattern>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter] public bool Reverse { get; set; }
+    [Parameter] public int Spacing { get; set; } = 6;
+    [Parameter] public string Ground { get; set; } = "#fff";
+}

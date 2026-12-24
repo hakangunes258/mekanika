@@ -1,0 +1,80 @@
+@* One disc spring cut along its axis. The cone is drawn much steeper than it is; the side edges are
+   parallel to the axis, so that l0 = h0 + t as in the calculation. *@
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="340" Height="176" Label="@Description">
+    <defs><HatchPattern Id="disc-section" /></defs>
+    <line class="drawing-axis" x1="@Cx" y1="50" x2="@Cx" y2="@(Floor + 8)" />
+    <path class="part-thin" d="@P($"M{Cx - Inner} {Peak}H{Cx + Inner}M{Cx - Inner} {Peak + T}H{Cx + Inner}M{Cx - Outer} {Floor}H{Cx + Outer}")" />
+    <path class="part-cut" fill="url(#disc-section)" d="@Section(-1)" />
+    <path class="part-cut" fill="url(#disc-section)" d="@Section(1)" />
+
+    <path class="part-line strong" d="@P($"M{Cx - Outer} {Floor}h{Flat}M{Cx + Outer} {Floor}h{-Flat}M{Cx - Inner} {Peak}h{-Flat}M{Cx + Inner} {Peak}h{Flat}")"
+          data-field="contact-surfaces" data-note="@ContactNote" />
+
+    <DrawingDimension Symbol="D" Sub="i" Value="InnerDiameter" Field="inner-diameter-d-i"
+                      Note="Inner diameter: the hole, at the upper edge of the cone."
+                      From="Cx - Inner" To="Cx + Inner" At="Peak - 26" FromEdge="Peak" ToEdge="Peak" />
+    <DrawingDimension Symbol="D" Sub="e" Value="OuterDiameter" Field="outer-diameter-d-e"
+                      Note="Outer diameter: the largest one, at the lower edge of the cone."
+                      From="Cx - Outer" To="Cx + Outer" At="Floor + 32" FromEdge="Floor" ToEdge="Floor" />
+    <DrawingDimension Symbol="l" Sub="0" Value="FreeHeight" Field="free-overall-height-l-0" Vertical
+                      Note="Free overall height: the whole height of the disc without load, thickness included."
+                      From="Peak" To="Floor" At="26" FromEdge="Cx - Inner" ToEdge="Cx - Outer" />
+    <DrawingDimension Symbol="h" Sub="0" Value="@(FreeHeight > Thickness && Thickness > 0 ? Math.Round(FreeHeight - Thickness, 3) : 0)" Field="free-overall-height-l-0" Derived Vertical Beside
+                      Note="Cone height: the free height minus the thickness. This is as far as the disc can be pressed."
+                      From="Peak" To="Floor - T" At="276" FromEdge="Cx + Inner" ToEdge="Cx + Outer" />
+    <DrawingMark Symbol="t" Value="Thickness" Field="material-thickness-t" Anchor="end"
+                 Note="Material thickness: of the sheet the disc is made of, square to its surface."
+                 Path="@Across(-1, 34, 20)" Tips="@AcrossTips(-1)" X="AcrossX(-1, 34) - 4" Y="AcrossY(34) + 2" />
+    @if (Contact)
+    {
+        <DrawingMark Symbol="t′" Value="ReducedThickness" Field="reduced-thickness-t"
+                     Note="Reduced thickness: a disc with flats is made a little thinner, so that it still gives the same force."
+                     Path="@Across(1, 34, 20)" Tips="@AcrossTips(1)" X="AcrossX(1, 34) + 4" Y="AcrossY(34) + 2" />
+    }
+</InputDrawing>
+
+@code {
+    [Parameter] public double OuterDiameter { get; set; }
+    [Parameter] public double InnerDiameter { get; set; }
+    [Parameter] public double Thickness { get; set; }
+    [Parameter] public double FreeHeight { get; set; }
+    [Parameter] public bool Contact { get; set; }
+    [Parameter] public double ReducedThickness { get; set; }
+
+    private const double Cx = 154, Outer = 108, Inner = 50, Floor = 134, T = 16, Cone = 40, Peak = Floor - Cone - T;
+    private double Flat => Contact ? 9 : 2;
+
+    private string Section(int side) => Contact
+        ? Poly((Cx + side * Outer, Floor), (Cx + side * Outer, Floor - T + 1), (Cx + side * (Inner + 9), Peak), (Cx + side * Inner, Peak),
+               (Cx + side * Inner, Peak + T - 1), (Cx + side * (Outer - 9), Floor))
+        : Poly((Cx + side * Outer, Floor), (Cx + side * Outer, Floor - T), (Cx + side * Inner, Peak), (Cx + side * Inner, Peak + T));
+
+    // Square to the flank, through its middle.
+    private const double Slope = Cone / (Outer - Inner);
+    private static readonly double Nx = Slope / Math.Sqrt(1 + Slope * Slope), Ny = 1 / Math.Sqrt(1 + Slope * Slope);
+    private const double MidX = (Outer + Inner) / 2, MidY = (Peak + Floor - T) / 2;
+
+    private double AcrossX(int side, double off) => Cx + side * (MidX + Nx * off);
+    private double AcrossY(double off) => MidY - Ny * off;
+
+    private string Across(int side, double above, double below)
+    {
+        var through = -T * Ny;
+        return P($"M{AcrossX(side, above)} {AcrossY(above)}L{AcrossX(side, 0)} {AcrossY(0)}M{AcrossX(side, through)} {AcrossY(through)}L{AcrossX(side, through - below)} {AcrossY(through - below)}");
+    }
+
+    private string AcrossTips(int side)
+    {
+        double through = -T * Ny, down = Math.Atan2(Ny, -side * Nx) * 180 / Math.PI;
+        return P($"{AcrossX(side, 0)},{AcrossY(0)},{down} {AcrossX(side, through)},{AcrossY(through)},{down + 180}");
+    }
+
+    private string ContactNote => Contact
+        ? "Contact surfaces: small flats at the inner upper and the outer lower edge, where the discs touch. Usual above 6 mm thickness."
+        : "No contact surfaces: the discs touch each other on their edges.";
+
+    private string Description => "One disc spring cut along its axis, with the cone drawn steeper than it is. D e outside, D i the hole, t the thickness square to the surface, "
+        + "l 0 the whole free height, h 0 the cone height, l 0 minus t. " + ContactNote;
+}
