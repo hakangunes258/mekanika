@@ -7,7 +7,8 @@
     Joplin spec ("Kategorili, açılır kapanır navigasyon menüsü"), in that order:
     Shaft & Hub, Bearings, Gears, Springs, Fasteners, General, Libraries.
     Tolerances was added between Fasteners and General in Nov 2026 for limits-fits;
-    the tolerance stack-up joined it in Dec 2026.
+    the tolerance stack-up joined it in Dec 2026. The O-ring groove is under General,
+    not in a category of its own.
 
     Two rules the spec names explicitly and the code below implements:
       - the active module's category is open when the page loads, so the visitor
@@ -153,13 +154,10 @@
             new("limits-fits",        "Limits and Fits",    "limits-fits"),
             new("tolerance-stack-up", "Tolerance Stack-Up", "tolerance-stack-up"),
         }),
-        new("Seals", "seal", new NavEntry[]
-        {
-            new("o-ring", "O-Ring Groove", "o-ring"),
-        }),
         new("General", "geometry", new NavEntry[]
         {
             new("moment-of-inertia", "Moment of Inertia", "moment-inertia"),
+            new("o-ring",            "O-Ring Groove",     "o-ring"),
         }),
         new("Libraries", "library", new NavEntry[]
         {
