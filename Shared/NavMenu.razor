@@ -73,13 +73,18 @@
                     </svg>
                 </button>
                 <div class="nav-group-items" id="@panelId">
+                    @* inner clips while the panel opens; well is the sunken surface the
+                       module rows lie on. Two elements, because margin or padding on the
+                       clipping one would stay visible while the category is closed. *@
                     <div class="nav-group-inner">
-                        @foreach (var item in group.Items)
-                        {
-                            <NavLink class="nav-item" href="@item.Href">
-                                <ModuleIcon Type="@item.Icon" Size="medium" Style="default" /> @item.Label
-                            </NavLink>
-                        }
+                        <div class="nav-group-well">
+                            @foreach (var item in group.Items)
+                            {
+                                <NavLink class="nav-item" href="@item.Href">
+                                    <ModuleIcon Type="@item.Icon" Size="medium" Style="default" /> @item.Label
+                                </NavLink>
+                            }
+                        </div>
                     </div>
                 </div>
             </div>
@@ -122,24 +127,24 @@
             new("key-connection",   "Parallel Key",     "key-connection"),
             new("clamp-connection", "Clamp Connection", "clamp-connection"),
         }),
-        new("Bearings", "ball-bearing", new NavEntry[]
+        new("Bearings", "bearing", new NavEntry[]
         {
             new("ball-bearing",   "Ball Bearing Life",   "ball-bearing"),
             new("roller-bearing", "Roller Bearing Life", "roller-bearing"),
         }),
         new("Gears", "gear", new NavEntry[]
         {
-            new("gear-pair",     "Cylindrical Gear Pair", "gear"),
+            new("gear-pair",     "Cylindrical Gear Pair", "gear-pair"),
             new("internal-gear", "Internal Gear Pair",    "internal-gear"),
         }),
-        new("Springs", "spring", new NavEntry[]
+        new("Springs", "springs", new NavEntry[]
         {
             new("compression-spring", "Compression Spring", "spring"),
             new("extension-spring",   "Extension Spring",   "tension"),
             new("torsion-spring",     "Torsion Spring",     "torque"),
             new("disc-spring",        "Disc Spring",        "disc-spring"),
         }),
-        new("Fasteners", "bolt", new NavEntry[]
+        new("Fasteners", "nut", new NavEntry[]
         {
             new("single-bolt", "Single Bolt", "bolt"),
         }),
@@ -148,7 +153,7 @@
             new("limits-fits",        "Limits and Fits",    "limits-fits"),
             new("tolerance-stack-up", "Tolerance Stack-Up", "tolerance-stack-up"),
         }),
-        new("Seals", "o-ring", new NavEntry[]
+        new("Seals", "seal", new NavEntry[]
         {
             new("o-ring", "O-Ring Groove", "o-ring"),
         }),
@@ -156,7 +161,7 @@
         {
             new("moment-of-inertia", "Moment of Inertia", "moment-inertia"),
         }),
-        new("Libraries", "table", new NavEntry[]
+        new("Libraries", "library", new NavEntry[]
         {
             new("materials",     "Material Database", "material"),
             new("bearings",      "Bearing Database",  "bearing-database"),

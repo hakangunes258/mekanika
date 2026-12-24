@@ -48,12 +48,19 @@
 
 /* Page Header Icon - white to match the white heading (inline SVG uses currentColor) */
 .page-header .module-icon {
+    --icon-accent: #8fd6ff;
     color: #ffffff !important;
+}
+
+.page-header .icon-lg {
+    padding: 5px;
 }
 
 /* ── Mekanika inline icon set ──────────────────────────────────────────
    Sizes and style variants for <ModuleIcon>. Icons are inline SVGs using
-   currentColor, so a variant only has to set `color` (no filter hacks). */
+   currentColor, so a variant only has to set `color` (no filter hacks) and
+   --icon-accent, the second tone. Where that is not set, or is currentColor, the
+   icon is one colour. */
 .module-icon {
     display: inline-flex;
     align-items: center;
@@ -70,6 +77,10 @@
     display: block;
 }
 
+.module-icon .icon-accent {
+    color: var(--icon-accent, currentColor);
+}
+
 /* Size variants — padding gives the glyph room inside its box */
 .icon-sm  { width: 28px; height: 28px; padding: 4px; }
 .icon-md  { width: 40px; height: 40px; padding: 7px; }
@@ -80,11 +91,15 @@
 .icon-btn { width: 18px; height: 18px; padding: 0; border-radius: 0; }
 
 /* Style variants */
+.icon-default,
+.icon-transparent,
+.icon-solid       { --icon-accent: #0077be; }
 .icon-default     { color: #495057; background: transparent; }
 .icon-transparent { color: #2c3e50; background: transparent; }
-.icon-solid       { color: #495057; background: #f8f9fa; border: 1px solid #dee2e6; }
+.icon-solid       { color: #2b3550; background: #f8f9fa; border: 1px solid #dee2e6; }
 .icon-outline     { color: #0077be; background: transparent; border: 2px solid #0077be; }
 .icon-gradient {
+    --icon-accent: #8fd6ff;
     color: #ffffff;
     background: linear-gradient(135deg, #0077be 0%, #005a91 100%);
     box-shadow: 0 4px 12px rgba(0, 119, 190, 0.3);
@@ -101,9 +116,16 @@
 /* Icons inside buttons follow the button's text colour (white on a coloured
    button, dark on a light one) and never draw their own box. */
 .btn .module-icon {
+    --icon-accent: currentColor;
     color: inherit;
     background: transparent;
     border: none;
+}
+
+/* Tabs turn blue when active, so their icon goes with the label as well. */
+.tab-btn .module-icon {
+    --icon-accent: currentColor;
+    color: inherit;
 }
 
 /* Page Header Modernization */
@@ -356,13 +378,15 @@
 }
 
 /* The home page lists 12 cards; at the old sizes barely four fitted above the
-   fold. The icon was the tallest element, so it shrinks most (80px -> 52px).
+   fold. The icon was the tallest element, so it shrinks most (80px -> 64px; 52px
+   turned out too small to be what the eye finds first).
    Scoped to .module-card, so .icon-xl keeps its size everywhere else. */
 .module-card .module-icon {
     margin-bottom: 10px;
-    width: 52px;
-    height: 52px;
+    width: 64px;
+    height: 64px;
     padding: 9px;
+    border-radius: 14px;
 }
 
 .module-card h3 {
@@ -409,6 +433,7 @@
 }
 
 .alert .module-icon {
+    --icon-accent: currentColor;
     flex-shrink: 0;
     margin-top: 2px;
 }
