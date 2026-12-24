@@ -1570,12 +1570,14 @@ discs, every part through `lathe`, every sector `[0, 1.5π]`. Four things decide
 ### **Shareable Calculation Links**
 
 Every calculation module can produce a link that reopens it with the same inputs.
-Live on **fifteen of the sixteen calculators** — `single-bolt` has no
-`SharedCalculationLoader`, no `ShareCalculation` and no `ApplyShareState`, which is
-worth knowing before adding one: its `OnInitializedAsync` assigns a page's worth of
-defaults *after* three awaits (see the restore race below), and that is harmless only
-because nothing restores state on its first render. No account and no backend — the inputs ride in
-the URL fragment and the recipient's browser re-runs the engine.
+Live on **every calculator** (single-bolt since 24 Dec 2026). No account and no backend — the
+inputs ride in the URL fragment and the recipient's browser re-runs the engine.
+
+`Tests/ShareStateTests.cs` guards two of the rules below on every page that restores a link: no key
+is read without being written, and nothing is set after the first await of `OnInitializedAsync`
+(the restore race). For single-bolt it also checks that every `@bind` field is in the link.
+**A material the recipient does not have stays empty on single-bolt**, as on the shaft: Calculate
+names it and asks, because a stand-in would change the permissible pressure without saying so.
 
 **Files:**
 - `Services/CalculationState.cs` — a module's inputs as a neutral string map, plus
@@ -3172,8 +3174,8 @@ pages were swept for this — but the sweep looked for *assignments* (`engine.X 
 that finds this one lists **every statement** after the first await, comments stripped
 (strip them first, or a comment containing the word "await" makes the whole block look
 late). Run that way it reports exactly four pages: the two already fixed, three auth
-pages where post-await work is the point, and `single-bolt`, whose block of defaults is
-late but harmless because that page has no share link at all.
+pages where post-await work is the point, and `single-bolt`, whose defaults moved before the
+await when it got its share link (Dec 2026). A test runs this check now.
 
 **BR-02 — the tapered coefficients were not in the share state.** `e`, `Y` and `Y₀` can
 be typed in by hand, and `BuildShareState` carried neither, so a manual tapered link
@@ -3333,9 +3335,8 @@ the engine never read**, the pattern the Nov 2026 review already named:
 bands and now read OK.
 
 **Not done:** SB-08 did not reproduce (the tables scroll with `tabindex`, as built in Nov);
-SB-09's label pairs were already complete; SB-18's tagged PDF and compiled input summary, and
-SB-19's share link, are features rather than fixes. Single bolt still has no share link — see
-the restore-race note in the share section before adding one.
+SB-09's label pairs were already complete; SB-18's tagged PDF and compiled input summary
+is a feature rather than a fix. SB-19's share link was added on 24 Dec 2026.
 
 ### **The Dec 2026 maintenance round — everything that did not need a source**
 
@@ -3392,7 +3393,7 @@ NU314 — the NACHI catalogue the comments name is not in the repo or `reference
 M12 d_w = 18 (ISO 4762), σ_ASV (VDI 2230), js rounding (ISO 286-2), DIN 6885 above 130 mm and
 its length series, and the spring/bearing/disc standards listed under "Still waiting on
 sources". Features still open: 3D quality, a compiled input summary in the
-PDF, a share link for single bolt.
+PDF.
 
 ### **The moment of inertia re-test (5–7 Dec 2026)**
 

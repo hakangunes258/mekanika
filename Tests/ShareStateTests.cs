@@ -43,6 +43,44 @@ public class ShareStateTests
         Assert.Empty(read.Except(written).OrderBy(k => k));
     }
 
+    /// <summary>
+    /// The other direction: a field that is neither written nor read. The form's own bindings
+    /// are the list of what a link has to carry (the washer material sits in a dialog, and was
+    /// nearly missed for exactly that reason).
+    /// </summary>
+    [Fact]
+    public void The_single_bolt_link_carries_every_bound_field()
+    {
+        var text = File.ReadAllText(Path.Combine(PagesDirectory(), "SingleBolt.razor"));
+        int start = text.IndexOf("CalculationState BuildShareState()", StringComparison.Ordinal);
+        int end = text.IndexOf("Task ApplyShareState(", start, StringComparison.Ordinal);
+        var build = text[start..end];
+
+        var bound = Regex.Matches(text, @"@bind=""([^""]+)""").Select(m => m.Groups[1].Value).Distinct().ToList();
+
+        Assert.True(bound.Count >= 30);
+        Assert.Equal(new List<string>(), bound.Where(field => !Regex.IsMatch(build, $@"\b{Regex.Escape(field)}\b")).ToList());
+    }
+
+    /// <summary>
+    /// A page renders at its first await, and the loader restores the link on that render, so a
+    /// default assigned after it overwrites what the link brought (extension spring's hook, ball
+    /// bearing's selection). Only awaited calls may follow the first await.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PagesWithShareState))]
+    public void Nothing_is_set_after_the_first_await_of_the_start(string page)
+    {
+        var text = File.ReadAllText(Path.Combine(PagesDirectory(), page)).Replace("\r", "");
+        var body = Regex.Match(text, @"Task OnInitializedAsync\(\)\s*\{(.*?)\n    \}", RegexOptions.Singleline).Groups[1].Value;
+        body = Regex.Replace(body, @"//[^\n]*", "");
+
+        int first = body.IndexOf("await ", StringComparison.Ordinal);
+        if (first < 0) return;
+
+        Assert.Equal(new List<string>(), body[first..].Split(';').Select(s => s.Trim()).Where(s => s.Length > 0 && !s.StartsWith("await ")).ToList());
+    }
+
     [Fact]
     public void The_scan_finds_the_calculators()
     {

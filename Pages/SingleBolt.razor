@@ -18,6 +18,8 @@
     <p>VDI 2230 systematic calculation of preloaded bolted joints</p>
 </div>
 
+<SharedCalculationLoader Module="single-bolt" OnRestore="ApplyShareState" />
+
 @if (!showResults)
 {
     <div class="form-grid">
@@ -230,6 +232,10 @@
                         <select class="material-select" aria-label="@($"Clamped part {index + 1} material")"
                                 value="@clampedParts[index].MaterialName"
                                 @onchange="@(e => OnMaterialChanged(index, e))">
+                            @if (clampedParts[index].MaterialName == "")
+                            {
+                                <option value="">Select a material</option>
+                            }
                             @foreach (var mat in materials)
                             {
                                 <option value="@mat.Name">@mat.ToString()</option>
@@ -249,7 +255,7 @@
                 {
                     <small class="hint" style="color: #b02a37;">A tapped-hole joint needs at least two rows: the clamped part(s), then the tapped body last.</small>
                 }
-                @if (clampedParts.Count < 5)
+                @if (clampedParts.Count < MaxClampedParts)
                 {
                     <button class="btn btn-sm btn-outline" @onclick="AddPart" style="margin-top: 8px;">+ Add Part</button>
                 }
@@ -797,6 +803,10 @@
                     <div class="form-group">
                         <label for="washer-material">Washer Material</label>
                         <select id="washer-material" @bind="input.WasherMaterial" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #dee2e6; border-radius: 4px;">
+                            @if (input.WasherMaterial == "")
+                            {
+                                <option value="">Select a material</option>
+                            }
                             @foreach (var mat in materials)
                             {
                                 <option value="@mat.Name">@mat.ToString()</option>
@@ -851,7 +861,20 @@ else
                 <span>Save as PDF</span>
             }
         </button>
+        <ShareCalculation Module="single-bolt" State="@BuildShareState()" />
+        <SaveCalculation Module="single-bolt" State="@BuildShareState()" />
     </div>
+
+    @if (openedFromSharedLink)
+    {
+        <div class="alert alert-info" style="margin-bottom: 24px;">
+            <ModuleIcon Type="info" Size="small" Style="default" />
+            <div>
+                <strong>Opened from a shared link.</strong>
+                The inputs below came from the link and were recalculated with the current engine.
+            </div>
+        </div>
+    }
 
     <div id="results-content">
 
@@ -2026,6 +2049,10 @@ else
     private bool showResults = false;
     private bool isCalculating = false;
     private bool isSavingPdf = false;
+    private bool openedFromSharedLink = false;
+
+    // Materials a link named that this visitor's library does not have.
+    private List<string> missingMaterials = new();
 
     private bool showRoughnessInfo = false;
 
@@ -2156,8 +2183,9 @@ else
         // Load module metadata
         moduleInfo = Metadata.GetModule("single-bolt");
 
-        // Track page view
-        await Analytics.TrackPageView("/single-bolt", moduleInfo.Name);
+        // Everything the form starts from is set BEFORE the first await. That await lets the
+        // page render, the loader restores a shared link on that render, and a default
+        // assigned after it would overwrite what the link brought.
 
         input.BoltSize = "M10";
 
@@ -2202,6 +2230,9 @@ else
         // Auto-size bolt length on init
 
         AutoSizeBoltLength();
+
+        // Track page view
+        await Analytics.TrackPageView("/single-bolt", moduleInfo.Name);
 
     }
 
@@ -2382,20 +2413,14 @@ else
     }
 
     private void OnMaterialChanged(int index, ChangeEventArgs e)
+        => SetPartMaterial(index, e.Value?.ToString() ?? "S235JR");
 
+    private void SetPartMaterial(int index, string matName)
     {
-
-        var matName = e.Value?.ToString() ?? "S235JR";
-
         clampedParts[index].MaterialName = matName;
-
         var mat = materials.FirstOrDefault(m => m.Name == matName);
-
         if (mat != null) { clampedParts[index].ElasticModulus = mat.ElasticModulus * 1000; clampedParts[index].ThermalExpansion = mat.ThermalExpansion * 1e-6; }
-
     }
-
-
 
     private double CalculateClampLength()
 
@@ -2429,7 +2454,7 @@ else
 
     {
 
-        if (clampedParts.Count < 5)
+        if (clampedParts.Count < MaxClampedParts)
 
         {
 
@@ -2621,6 +2646,16 @@ else
             // A custom washer is checked when it is applied; a stale one is checked again.
             if (isCustomWasher && (input.UseWasherUnderHead || input.UseWasherUnderNut))
                 validationMessages.AddRange(ValidateWasher(customWasher));
+            // Only a link can leave a material empty: it names one that is not in this
+            // library, and standing in another would change the pressure limit unasked.
+            string fromLink = missingMaterials.Count > 0
+                ? $" This calculation was made with {string.Join(", ", missingMaterials.Select(m => $"\"{m}\""))}, which is not in your material library."
+                : "";
+            for (int i = 0; i < clampedParts.Count; i++)
+                if (clampedParts[i].MaterialName == "")
+                    validationMessages.Add($"Select a material for clamped part {i + 1}.{fromLink}");
+            if (input.WasherMaterial == "" && (input.UseWasherUnderHead || (input.UseWasherUnderNut && input.JointType == JointType.ThroughHole)))
+                validationMessages.Add($"Select the washer material, under Customize.{fromLink}");
             if (input.AxialForceMin > input.AxialForceMax)
                 validationMessages.Add($"The minimum axial force ({input.AxialForceMin:0.#} N) cannot exceed the maximum ({input.AxialForceMax:0.#} N).");
             else if (clampedParts.Any(p => p.Thickness <= 0)) validationMessages.Add("Every clamped part needs a thickness greater than 0.");
@@ -2815,7 +2850,163 @@ else
 
 
 
-    private void BackToInput() => showResults = false;
+    private void BackToInput()
+    {
+        // The next Calculate is the visitor's own, even if these inputs arrived by a link.
+        openedFromSharedLink = false;
+        showResults = false;
+    }
+
+    // ============ SHARE / RESTORE ============
+
+    private const int MaxClampedParts = 5;
+
+    /// <summary>Every input on the form. Materials go in by name; E and alpha follow from it.</summary>
+    private CalculationState BuildShareState()
+    {
+        var state = new CalculationState("single-bolt")
+            .Set("std", boltStandard)
+            .Set("size", input.BoltSize)
+            .Set("cls", input.StrengthClass)
+            .Set("th", threadConfig)
+            .Set("ls", input.ShankLength)
+            .Set("L", boltLength)
+            .Set("jt", input.JointType.ToString())
+            .Set("sv", selectedBoltingType)
+            .Set("wh", input.UseWasherUnderHead)
+            .Set("wn", input.UseWasherUnderNut)
+            .Set("wm", input.WasherMaterial)
+            .Set("wc", isCustomWasher)
+            .Set("w1", customWasher.d1)
+            .Set("w2", customWasher.d2)
+            .Set("wt", customWasher.h)
+            .Set("dh", holeDiameter)
+            .Set("dc", chamferDepth)
+            .Set("DA", clampedPartsOuterDiameter)
+            .Set("rt", roughnessThread)
+            .Set("rh", roughnessHead)
+            .Set("rp", roughnessParts)
+            .Set("mg", frictionThread)
+            .Set("mk", frictionHead)
+            .Set("mt", input.InterfaceFriction)
+            .Set("qF", input.NumberOfInterfaces)
+            .Set("tm", input.TighteningMethod)
+            .Set("nu", yieldUtilizationLimit)
+            .Set("lA", input.Eccentricity)
+            .Set("an", autoLoadFactor)
+            .Set("n", input.LoadIntroductionFactor)
+            .Set("Fi", input.AxialForceMin)
+            .Set("Fa", input.AxialForceMax)
+            .Set("FQ", input.ShearForce)
+            .Set("MB", input.BendingMoment)
+            .Set("FK", input.RequiredResidualClampForce)
+            .Set("N", input.DesignLoadCycles)
+            .Set("np", clampedParts.Count);
+
+        for (int i = 0; i < clampedParts.Count; i++)
+            state.Set($"p{i}", clampedParts[i].Thickness).Set($"m{i}", clampedParts[i].MaterialName);
+
+        return state;
+    }
+
+    /// <summary>
+    /// Restores state produced by <see cref="BuildShareState"/>, then recalculates. What drives a
+    /// lookup is restored before what the lookup would overwrite: the standard before the size,
+    /// the joint type before the load introduction, and that before a factor n typed by hand.
+    /// </summary>
+    private async Task ApplyShareState(CalculationState state)
+    {
+        // Calculate renders once before it runs; without this it would draw the previous
+        // results over the new inputs.
+        showResults = false;
+        showWasherCustomize = false;
+        washerErrors.Clear();
+        missingMaterials.Clear();
+
+        string Pick(string key, string current, IEnumerable<string> options)
+        {
+            var value = state.GetString(key, current);
+            return options.Contains(value) ? value : current;
+        }
+
+        boltStandard = Pick("std", boltStandard, new[] { "ISO4014", "DIN912" });
+        input.BoltSize = Pick("size", input.BoltSize, MetricBolts.Select(b => b.Size));
+        input.StrengthClass = Pick("cls", input.StrengthClass, StrengthClasses.Select(c => c.Class));
+        input.TighteningMethod = Pick("tm", input.TighteningMethod, TighteningMethods.Select(t => t.Method));
+
+        threadConfig = Pick("th", threadConfig, new[] { "Full", "Partial" });
+        input.ShankLength = state.GetDouble("ls", input.ShankLength);
+        OnThreadConfigChanged();
+        boltLength = state.GetDouble("L", boltLength);
+
+        input.UseWasherUnderHead = state.GetBool("wh", input.UseWasherUnderHead);
+        input.UseWasherUnderNut = state.GetBool("wn", input.UseWasherUnderNut);
+        input.WasherMaterial = KnownMaterial(state.GetString("wm", input.WasherMaterial));
+        isCustomWasher = state.GetBool("wc", isCustomWasher);
+        if (isCustomWasher)
+        {
+            customWasher = new WasherDimension
+            {
+                Size = input.BoltSize,
+                d1 = state.GetDouble("w1", customWasher.d1),
+                d2 = state.GetDouble("w2", customWasher.d2),
+                h = state.GetDouble("wt", customWasher.h)
+            };
+        }
+        RefreshSelections();
+
+        holeDiameter = state.GetDouble("dh", holeDiameter);
+        chamferDepth = state.GetDouble("dc", chamferDepth);
+        clampedPartsOuterDiameter = state.GetDouble("DA", clampedPartsOuterDiameter);
+
+        roughnessThread = state.GetDouble("rt", roughnessThread);
+        roughnessHead = state.GetDouble("rh", roughnessHead);
+        roughnessParts = state.GetDouble("rp", roughnessParts);
+        frictionThread = state.GetDouble("mg", frictionThread);
+        frictionHead = state.GetDouble("mk", frictionHead);
+        input.InterfaceFriction = state.GetDouble("mt", input.InterfaceFriction);
+        input.NumberOfInterfaces = state.GetInt("qF", input.NumberOfInterfaces);
+        yieldUtilizationLimit = state.GetDouble("nu", yieldUtilizationLimit);
+
+        autoLoadFactor = state.GetBool("an", autoLoadFactor);
+        input.JointType = Pick("jt", input.JointType.ToString(), Enum.GetNames<JointType>()) == nameof(JointType.TappedHole)
+            ? JointType.TappedHole
+            : JointType.ThroughHole;
+        OnJointTypeChanged();
+        selectedBoltingType = Pick("sv", selectedBoltingType, input.JointType == JointType.TappedHole
+            ? new[] { "SV4", "SV5", "SV6" }
+            : new[] { "SV1", "SV2", "SV3" });
+        OnBoltingTypeChanged();
+        input.LoadIntroductionFactor = state.GetDouble("n", input.LoadIntroductionFactor);
+        input.Eccentricity = state.GetDouble("lA", input.Eccentricity);
+
+        input.AxialForceMin = state.GetDouble("Fi", input.AxialForceMin);
+        input.AxialForceMax = state.GetDouble("Fa", input.AxialForceMax);
+        input.ShearForce = state.GetDouble("FQ", input.ShearForce);
+        input.BendingMoment = state.GetDouble("MB", input.BendingMoment);
+        input.RequiredResidualClampForce = state.GetDouble("FK", input.RequiredResidualClampForce);
+        input.DesignLoadCycles = state.GetDouble("N", input.DesignLoadCycles);
+
+        int parts = Math.Clamp(state.GetInt("np", clampedParts.Count), 1, MaxClampedParts);
+        while (clampedParts.Count > parts) clampedParts.RemoveAt(clampedParts.Count - 1);
+        while (clampedParts.Count < parts) clampedParts.Add(NewPart(10));
+        for (int i = 0; i < parts; i++)
+        {
+            clampedParts[i].Thickness = state.GetDouble($"p{i}", clampedParts[i].Thickness);
+            SetPartMaterial(i, KnownMaterial(state.GetString($"m{i}", clampedParts[i].MaterialName)));
+        }
+
+        openedFromSharedLink = true;
+        await Calculate();
+    }
+
+    /// <summary>The name if this library has it; otherwise empty, and Calculate asks for one.</summary>
+    private string KnownMaterial(string name)
+    {
+        if (name == "" || materials.Any(m => m.Name == name)) return name;
+        if (!missingMaterials.Contains(name)) missingMaterials.Add(name);
+        return "";
+    }
 
 
 
@@ -2865,6 +3056,8 @@ else
     private void ClearForm()
     {
         input = new SingleBoltInput();
+        openedFromSharedLink = false;
+        missingMaterials.Clear();
         validationMessages.Clear();
         washerErrors.Clear();
         clampedParts.Clear();
