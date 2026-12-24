@@ -41,7 +41,7 @@
             <div class="form-group">
                 <label for="wire-diameter-d">Wire Diameter (d)</label>
                 <div class="input-group">
-                    <select id="wire-diameter-d" @bind="engine.WireDiameter" @bind:after="ApplyAutomaticStrength" style="flex: 1; padding: 10px; border: 1px solid #ced4da; border-radius: 8px 0 0 8px;">
+                    <select id="wire-diameter-d" @bind="engine.WireDiameter" @bind:after="ApplyAutomaticStrength">
                         <option value="0">-- Select --</option>
                         @foreach (var d in SpringEngine.StandardWireDiameters)
                         {
@@ -53,7 +53,7 @@
             </div>
             
             <div class="form-group">
-                <label for="mean-coil-diameter-dm">Mean Coil Diameter (Dm)</label>
+                <label for="mean-coil-diameter-dm">Mean Coil Diameter (D<sub>m</sub>)</label>
                 <div class="input-group">
                     <input id="mean-coil-diameter-dm" type="number" step="0.1" @bind="engine.MeanCoilDiameter" placeholder="e.g. 20" />
                     <span class="unit">mm</span>
@@ -103,55 +103,17 @@
             </div>
         </div>
 
-        <!-- Material Card -->
+        <!-- Drawing Card -->
         <div class="card">
             <div class="card-header">
-                <ModuleIcon Type="material" Size="medium" Style="solid" />
-                <h2>Material</h2>
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Dimension Drawing</h2>
             </div>
-
-            <div class="form-group">
-                <label for="material-grade">Material Grade</label>
-                <select id="material-grade" @bind="selectedMaterial" @bind:after="OnMaterialChanged">
-                    @foreach (var mat in SpringEngine.Materials)
-                    {
-                        <option value="@mat.Key">@mat.Value.Name</option>
-                    }
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label for="shear-modulus-g">Shear Modulus (G)</label>
-                <div class="input-group">
-                    <input id="shear-modulus-g" type="number" step="100" @bind="engine.ShearModulus" />
-                    <span class="unit">MPa</span>
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label for="tensile-strength-rm">Tensile Strength (Rm)</label>
-                <div class="input-group">
-                    <input id="tensile-strength-rm" type="number" step="10" @bind="engine.TensileStrength" @bind:after="() => tensileStrengthIsAutomatic = false" />
-                    <span class="unit">MPa</span>
-                </div>
-                <TensileStrengthHint Grade="@selectedMaterial" WireDiameter="@engine.WireDiameter"
-                                     IsAutomatic="@tensileStrengthIsAutomatic" OnReset="UseAutomaticStrength" />
-            </div>
-
-            <div class="form-group">
-                <label>Shot Peening</label>
-                <div class="toggle-row">
-                    @* The wrapping label holds only the input and the slider span, so it
-                       gives the checkbox no accessible name - hence aria-label. The visible
-                       "Shot Peening" above is a heading for the row, not this control's label. *@
-                    <label class="toggle-switch">
-                        <input type="checkbox" aria-label="Shot peening" @bind="engine.ShotPeened" />
-                        <span class="toggle-slider"></span>
-                    </label>
-                    <span class="toggle-label">@(engine.ShotPeened ? "Yes — EN 13906-1 diagram for shot peened wire" : "No — EN 13906-1 diagram for wire that is not shot peened")</span>
-                </div>
-                <small style="color: #6c757d; font-size: 12px;">Affects the fatigue check of a dynamic load only. It works for d &gt; 1 mm, w &lt; 15 and a gap between the coils larger than d.</small>
-            </div>
+            <CompressionSpringDrawing Diameter="@engine.WireDiameter" Mean="@engine.MeanCoilDiameter" FreeLength="@engine.FreeLength"
+                                      Coils="@engine.ActiveCoils" EndType="@engine.EndType"
+                                      WireField="wire-diameter-d" MeanField="mean-coil-diameter-dm" FreeLengthField="free-length-l"
+                                      CoilsField="active-coils-n" EndTypeField="end-type-n-active-working-coils-the-value-yo" />
+            <small class="field-note">In mm, not to scale. Drawn with five active coils, whatever n is.</small>
         </div>
 
         <!-- Operating Conditions Card -->
@@ -164,7 +126,7 @@
             <!-- Load Type -->
             <div class="form-group">
                 <label for="load-type">Load Type</label>
-                <select id="load-type" @bind="loadType" @bind:after="OnLoadTypeChanged" class="form-select" style="padding: 10px; border: 1px solid #ced4da; border-radius: 8px;">
+                <select id="load-type" @bind="loadType" @bind:after="OnLoadTypeChanged">
                     <option value="Static">Static: Constant or slowly varying load</option>
                     <option value="Dynamic">Dynamic: Cyclic / fluctuating load</option>
                 </select>
@@ -189,7 +151,7 @@
                     <option value="OneFixedOneSliding">One end fixed, other free to slide but held parallel (ν = 1.0)</option>
                     <option value="OneFixedOneFree">One end fixed, other end entirely free (ν = 2.0)</option>
                 </select>
-                <small style="color: #6c757d; font-size: 12px;">
+                <small class="field-note">
                     ν is a buckling-length factor, so a <em>larger</em> ν buckles more easily.
                     A guide rod or sleeve prevents buckling altogether and is not one of these cases.
                 </small>
@@ -217,7 +179,7 @@
                         <input id="working-length-l-l-0-free-length-unloaded-l" type="number" step="0.1" @bind="assembledLength" placeholder="e.g. 40" />
                         <span class="unit">mm</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">Spring length at the static working position (under constant load)</small>
+                    <small class="field-note">Spring length at the static working position (under constant load)</small>
                 </div>
             }
             else
@@ -247,7 +209,7 @@
                         <input id="assembled-length-l-l-0-free-length-unloaded" type="number" step="0.1" @bind="assembledLength" placeholder="e.g. 45" />
                         <span class="unit">mm</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">Spring length at preload / minimum compression position</small>
+                    <small class="field-note">Spring length at preload / minimum compression position</small>
                 </div>
                 <div class="form-group">
                     <label for="compressed-length-l">Compressed Length — L₂ <span style="color: #e74c3c;">*</span></label>
@@ -255,10 +217,66 @@
                         <input id="compressed-length-l" type="number" step="0.1" @bind="compressedLength" placeholder="e.g. 35" />
                         <span class="unit">mm</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">Spring length at maximum compression position</small>
+                    <small class="field-note">Spring length at maximum compression position</small>
                 </div>
             }
 
+            <SpringLengthsDrawing FreeLength="@engine.FreeLength" Length1="@assembledLength" Length2="@compressedLength" Two="@(loadType != "Static")"
+                                  FreeLengthField="free-length-l"
+                                  Length1Field="@(loadType == "Static" ? "working-length-l-l-0-free-length-unloaded-l" : "assembled-length-l-l-0-free-length-unloaded")"
+                                  Length2Field="compressed-length-l" />
+
+        </div>
+
+        <!-- Material Card -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="material" Size="medium" Style="solid" />
+                <h2>Material</h2>
+            </div>
+
+            <div class="form-group">
+                <label for="material-grade">Material Grade</label>
+                <select id="material-grade" @bind="selectedMaterial" @bind:after="OnMaterialChanged">
+                    @foreach (var mat in SpringEngine.Materials)
+                    {
+                        <option value="@mat.Key">@mat.Value.Name</option>
+                    }
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="shear-modulus-g">Shear Modulus (G)</label>
+                <div class="input-group">
+                    <input id="shear-modulus-g" type="number" step="100" @bind="engine.ShearModulus" />
+                    <span class="unit">MPa</span>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="tensile-strength-rm">Tensile Strength (R<sub>m</sub>)</label>
+                <div class="input-group">
+                    <input id="tensile-strength-rm" type="number" step="10" @bind="engine.TensileStrength" @bind:after="() => tensileStrengthIsAutomatic = false" />
+                    <span class="unit">MPa</span>
+                </div>
+                <TensileStrengthHint Grade="@selectedMaterial" WireDiameter="@engine.WireDiameter"
+                                     IsAutomatic="@tensileStrengthIsAutomatic" OnReset="UseAutomaticStrength" />
+            </div>
+
+            <div class="form-group">
+                <label>Shot Peening</label>
+                <div class="toggle-row">
+                    @* The wrapping label holds only the input and the slider span, so it
+                       gives the checkbox no accessible name - hence aria-label. The visible
+                       "Shot Peening" above is a heading for the row, not this control's label. *@
+                    <label class="toggle-switch">
+                        <input type="checkbox" aria-label="Shot peening" @bind="engine.ShotPeened" />
+                        <span class="toggle-slider"></span>
+                    </label>
+                    <span class="toggle-label">@(engine.ShotPeened ? "Yes — EN 13906-1 diagram for shot peened wire" : "No — EN 13906-1 diagram for wire that is not shot peened")</span>
+                </div>
+                <small class="field-note">Affects the fatigue check of a dynamic load only. It works for d &gt; 1 mm, w &lt; 15 and a gap between the coils larger than d.</small>
+            </div>
         </div>
     </div>
 
@@ -354,7 +372,7 @@ else
     <!-- Mechanical Properties -->
     <div class="card">
         <div class="card-header">
-            <ModuleIcon Type="gear" Size="medium" Style="solid" />
+            <ModuleIcon Type="settings" Size="medium" Style="solid" />
             <h2>Mechanical Properties</h2>
         </div>
         <table class="results-table">
@@ -368,7 +386,7 @@ else
 
         @if (assembledLength > 0)
         {
-            <h4 style="color: #34495e; margin: 20px 0 12px 0; padding-left: 8px; border-left: 3px solid #3498db;">Working Conditions</h4>
+            <h4 class="card-subhead">Working Conditions</h4>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
@@ -412,7 +430,7 @@ else
             <h2>Stress Analysis</h2>
         </div>
 
-        <h4 style="color: #34495e; margin-bottom: 12px; padding-left: 8px; border-left: 3px solid #3498db;">Shear Stress at Operating Positions</h4>
+        <h4 class="card-subhead">Shear Stress at Operating Positions</h4>
         <table class="results-table">
             <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
             <tbody>
@@ -444,7 +462,7 @@ else
             </tbody>
         </table>
 
-        <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+        <p class="card-note">
             <strong>Static check to EN 13906-1.</strong> These stresses are <em>not</em> corrected for the
             curvature of the wire, because the limit of 0,56&middot;R<sub>m</sub> is set for the uncorrected
             stress. The standard states it for a cold coiled spring at its solid length, and wants every
@@ -549,7 +567,7 @@ else
             </tbody>
         </table>
 
-        <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+        <p class="card-note">
             <strong>Buckling.</strong> EN 13906-1 gives the deflection at which the spring goes unstable,
             s<sub>K</sub> = L₀·(0,5/(1−G/E))·[1 − √(1 − ((1−G/E)/(0,5+G/E))·(πD/(νL₀))²)]. When the term
             under the root is negative the coil is too short and fat for the instability to exist at any
@@ -574,7 +592,7 @@ else
     {
         <div class="card">
             <div class="card-header">
-                <ModuleIcon Type="loading" Size="medium" Style="solid" />
+                <ModuleIcon Type="life-time" Size="medium" Style="solid" />
                 <h2>Fatigue Strength (EN 13906-1)</h2>
             </div>
 
@@ -595,7 +613,7 @@ else
 
             @if (engine.SafetyFactorFatigue is double fatigue)
             {
-                <h4 style="color: #34495e; margin: 20px 0 12px 0; padding-left: 8px; border-left: 3px solid #3498db;">Fatigue Safety</h4>
+                <h4 class="card-subhead">Fatigue Safety</h4>
                 <table class="results-table">
                     <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
                     <tbody>
@@ -613,7 +631,7 @@ else
                         </tr>
                     </tbody>
                 </table>
-                <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+                <p class="card-note">
                     <strong>Limit:</strong> straight-line fit to @engine.FatigueLine!.Source, kept at or just
                     below the printed lines. It holds for 10⁷ cycles; the standard gives no life beyond that and
                     none for a spring that does not reach it, so no other number of cycles is stated. Corrosion,
@@ -623,11 +641,17 @@ else
             }
             else if (engine.FatigueLine != null)
             {
-                <div class="alert alert-info" style="margin-top: 16px;">L₁ and L₂ are the same length, so the stress does not change and there is no fatigue load to check.</div>
+                <div class="alert alert-info" style="margin-top: 16px;">
+                    <ModuleIcon Type="info" Size="small" Style="default" />
+                    <div>L₁ and L₂ are the same length, so the stress does not change and there is no fatigue load to check.</div>
+                </div>
             }
             else
             {
-                <div class="alert alert-warning" style="margin-top: 16px;">⚠️ <strong>No fatigue check.</strong> @engine.FatigueNote</div>
+                <div class="alert alert-warning" style="margin-top: 16px;">
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>No fatigue check.</strong> @engine.FatigueNote</div>
+                </div>
             }
         </div>
     }
@@ -1140,15 +1164,6 @@ else
         background: linear-gradient(135deg, #27ae60 0%, #1e8449 100%) !important;
     }
 
-    /* Button Styles */
-    .btn-info {
-        background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
-        color: white;
-    }
-
-    .btn-info:hover {
-        background: linear-gradient(135deg, #138496 0%, #117a8b 100%);
-    }
 </style>
 
 <ModuleContent Module="compression-spring" />

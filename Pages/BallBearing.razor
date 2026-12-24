@@ -109,23 +109,23 @@
             </div>
 
             <div class="form-group">
-                <label for="radial-load-fr">Radial Load (Fr)</label>
+                <label for="radial-load-fr">Radial Load (F<sub>r</sub>)</label>
                 <div class="input-group">
                     <input id="radial-load-fr" type="number" step="1" @bind="radialLoad" placeholder="e.g. 2500" />
                     <span class="unit">N</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">0 is allowed — pure thrust is a valid load case</small>
+                <small class="field-note">0 is allowed — pure thrust is a valid load case</small>
             </div>
 
             <div class="form-group">
-                <label for="axial-load-fa">Axial Load (Fa)</label>
+                <label for="axial-load-fa">Axial Load (F<sub>a</sub>)</label>
                 <div class="input-group">
                     <input id="axial-load-fa" type="number" step="1" @bind="axialLoad" placeholder="e.g. 500" />
                     <span class="unit">N</span>
                 </div>
                 @if (selectedBearingType == "AngularContact")
                 {
-                    <small style="color: #6c757d; font-size: 12px;">Angular contact bearings support axial loads in one direction</small>
+                    <small class="field-note">Angular contact bearings support axial loads in one direction</small>
                 }
             </div>
 
@@ -141,7 +141,7 @@
                         <option value="single">Single bearing</option>
                         <option value="paired">Matched pair (DB/DF) or double row</option>
                     </select>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         ISO 76 doubles Y₀ and sets X₀ = 1 for a pair, so the static safety depends on this
                     </small>
                 </div>
@@ -159,12 +159,12 @@
         <!-- Factors -->
         <div class="card">
             <div class="card-header">
-                <ModuleIcon Type="info" Size="medium" Style="solid" />
+                <ModuleIcon Type="settings" Size="medium" Style="solid" />
                 <h2>Application Factors</h2>
             </div>
 
             <div class="form-group">
-                <label for="machine-factor-fw">Machine Factor (fw)</label>
+                <label for="machine-factor-fw">Machine Factor (f<sub>w</sub>)</label>
                 <select id="machine-factor-fw" @bind="selectedMachineFactor">
                     @foreach (var mf in BearingService.MachineFactors)
                     {
@@ -316,13 +316,15 @@ else
                 @if (selectedBearingType == "AngularContact" && selectedAngularBearing != null)
                 {
                     <div class="alert alert-warning" style="margin-top: 16px;">
-                        ⚠️ <strong>Speed Warning:</strong> Operating speed (@speed rpm) exceeds grease limiting speed (@bearingLimitSpeed rpm). Consider oil lubrication (limit: @(selectedAngularBearing.LimitSpeedOil) rpm).
+                        <ModuleIcon Type="warning" Size="small" Style="default" />
+                        <div><strong>Speed Warning:</strong> Operating speed (@speed rpm) exceeds grease limiting speed (@bearingLimitSpeed rpm). Consider oil lubrication (limit: @(selectedAngularBearing.LimitSpeedOil) rpm).</div>
                     </div>
                 }
                 else
                 {
                     <div class="alert alert-warning" style="margin-top: 16px;">
-                        ⚠️ <strong>Speed Warning:</strong> Operating speed (@speed rpm) exceeds limiting speed (@bearingLimitSpeed rpm).
+                        <ModuleIcon Type="warning" Size="small" Style="default" />
+                        <div><strong>Speed Warning:</strong> Operating speed (@speed rpm) exceeds limiting speed (@bearingLimitSpeed rpm).</div>
                     </div>
                 }
             }
@@ -420,17 +422,19 @@ else
             @if (basicLifeHours < 3000)
             {
                 <div class="alert alert-warning" style="margin-top: 16px;">
-                    ⚠️ <strong>Short Life:</strong> L₁₀h is below 3 000 hours, which is the threshold this
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>Short Life:</strong> L₁₀h is below 3 000 hours, which is the threshold this
                     page flags. There is no required-life input, so whether that is short depends on the
                     application: a hand tool may want 500 h, an industrial gearbox 20 000 h and a machine
                     tool spindle 30 000. Either accept it against your own target, use a bearing with a
-                    higher load rating, or reduce the load.
+                    higher load rating, or reduce the load.</div>
                 </div>
             }
             else if (basicLifeHours >= 20000)
             {
                 <div class="alert alert-success" style="margin-top: 16px;">
-                    ✓ <strong>Good:</strong> Bearing life is adequate for most applications.
+                    <ModuleIcon Type="check" Size="small" Style="default" />
+                    <div><strong>Good:</strong> Bearing life is adequate for most applications.</div>
                 </div>
             }
         </div>
@@ -455,13 +459,15 @@ else
             @if (staticSafety < 1.0)
             {
                 <div class="alert alert-danger" style="margin-top: 16px;">
-                    ❌ <strong>Danger:</strong> Static safety below 1.0 - risk of brinelling and permanent deformation.
+                    <ModuleIcon Type="error" Size="small" Style="default" />
+                    <div><strong>Danger:</strong> Static safety below 1.0 - risk of brinelling and permanent deformation.</div>
                 </div>
             }
             else if (staticSafety < 1.5)
             {
                 <div class="alert alert-warning" style="margin-top: 16px;">
-                    ⚠️ <strong>Warning:</strong> Static safety is marginal. Consider higher load rating for critical applications.
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>Warning:</strong> Static safety is marginal. Consider higher load rating for critical applications.</div>
                 </div>
             }
 
@@ -522,9 +528,6 @@ else
     .results-table td:nth-child(2) { text-align: center; font-family: 'Times New Roman', serif; font-style: italic; color: #666; }
     .results-table td:nth-child(3) { text-align: right; font-weight: 500; font-family: 'Consolas', 'Courier New', monospace; }
     .results-table td:nth-child(4) { text-align: center; color: #666; }
-
-    .btn-info { background: linear-gradient(135deg, #17a2b8 0%, #138496 100%); color: white; }
-    .btn-info:hover { background: linear-gradient(135deg, #138496 0%, #117a8b 100%); }
 
     .info-btn {
         background: none;

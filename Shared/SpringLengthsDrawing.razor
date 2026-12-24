@@ -1,0 +1,82 @@
+@* The same compression spring without load and at its working length or lengths, side by side, so that it is
+   plain that L1 and L2 are lengths of the spring and not travels. Not to scale. *@
+@using System.Globalization
+
+<InputDrawing Width="262" Height="150" Label="@Description" Hint="L is the length of the spring under load, not its travel.">
+    <line class="ground-face" x1="6" y1="@Floor" x2="256" y2="@Floor" />
+    <line class="drawing-axis" x1="6" y1="@F(Floor - Free)" x2="256" y2="@F(Floor - Free)" />
+    @foreach (var s in Shown)
+    {
+        <g>
+            @foreach (var (path, front) in Coils(s))
+            {
+                <path class="coil-edge" d="@path" stroke-width="7" />
+                <path class="@(front ? "coil-fill front" : "coil-fill")" d="@path" stroke-width="4.6" />
+            }
+            <path class="ground-face" d="@($"M{F(s.X - 22)} {F(Floor - s.Height)}h44")" />
+            @if (s.Index > 0)
+            {
+                <g>
+                    <path class="load-arrow" d="@($"M{F(s.X)} {F(Floor - s.Height - 34)}v24m-4 0h8l-4 9z")" />
+                    <text x="@F(s.X + 6)" y="@F(Floor - s.Height - 20)">F<tspan class="dim-sub" dy="3">@s.Index</tspan></text>
+                </g>
+            }
+        </g>
+        <DrawingDimension Symbol="L" Sub="@s.Index.ToString()" Value="@(Two ? 0 : s.Length)" Field="@s.Field" Note="@s.Note" Vertical
+                          From="@(Floor - s.Height)" To="@Floor" At="@(s.X + 42)" FromEdge="@(s.X + 22)" ToEdge="@(s.X + 22)" />
+    }
+</InputDrawing>
+
+@code {
+    [Parameter] public double FreeLength { get; set; }
+    [Parameter] public double Length1 { get; set; }
+    /// <summary>True when the load swings between two lengths.</summary>
+    [Parameter] public bool Two { get; set; }
+    [Parameter] public double Length2 { get; set; }
+
+    [Parameter, EditorRequired] public string FreeLengthField { get; set; } = "";
+    [Parameter, EditorRequired] public string Length1Field { get; set; } = "";
+    [Parameter] public string Length2Field { get; set; } = "";
+
+    private const double Floor = 142, Free = 130, Radius = 17;
+    private const int Turns = 6;
+
+    private record Spring(int Index, double X, double Height, double Length, string Field, string Note);
+
+    private IEnumerable<Spring> Shown => Two
+        ? new[]
+        {
+            new Spring(0, 30, Free, FreeLength, FreeLengthField, "Free length: end to end with no load on the spring."),
+            new Spring(1, 116, 102, Length1, Length1Field, "Assembled length: the longer one, where the smaller load F1 holds the spring."),
+            new Spring(2, 202, 70, Length2, Length2Field, "Compressed length: the shorter one, where the larger load F2 holds the spring.")
+        }
+        : new[]
+        {
+            new Spring(0, 52, Free, FreeLength, FreeLengthField, "Free length: end to end with no load on the spring."),
+            new Spring(1, 172, 88, Length1, Length1Field, "Working length: end to end while the load F1 holds the spring.")
+        };
+
+    /// <summary>Side view: the half turns behind first, then those in front of them.</summary>
+    private static IEnumerable<(string Path, bool Front)> Coils(Spring s)
+    {
+        const double wire = 7;
+        double YOf(double t) => Floor - wire / 2 - (s.Height - wire) * t / Turns;
+        for (var half = 0; half < 2; half++)
+        for (var turn = 0; turn < Turns; turn++)
+        {
+            var points = Enumerable.Range(0, 13).Select(i =>
+            {
+                var part = i / 12.0;
+                var x = s.X + (half == 0 ? -1 : 1) * Radius * Math.Cos(Math.PI * part);
+                return $"{F(x)} {F(YOf(turn + (half + part) / 2))}";
+            });
+            yield return ("M" + string.Join("L", points), half == 1);
+        }
+    }
+
+    private string Description => "The same spring standing side by side, not to scale: without load at its free length L 0, "
+        + (Two ? "at the assembled length L 1 under the smaller load, and at the compressed length L 2 under the larger load."
+               : "and pressed down to the working length L 1 by the load.");
+
+    private static string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

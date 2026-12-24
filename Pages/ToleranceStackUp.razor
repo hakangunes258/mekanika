@@ -21,12 +21,12 @@
     <!-- INPUT FORM -->
     <div class="form-grid">
         <!-- Contributors -->
-        <div class="card stack-wide">
+        <div class="card card-wide">
             <div class="card-header">
                 <ModuleIcon Type="tolerance-stack-up" Size="medium" Style="solid" />
                 <h2>Contributors</h2>
             </div>
-            <p class="field-note stack-intro">
+            <p class="card-intro">
                 Go round the chain once, from one side of the gap to the other. A dimension that makes the gap
                 larger when it grows is +, one that makes it smaller is −.
             </p>
@@ -172,7 +172,6 @@
 
             <div class="stack-actions">
                 <button type="button" class="btn btn-sm btn-outline" @onclick="AddContributor" disabled="@(engine.Contributors.Count >= ToleranceStackEngine.MaxContributors)">+ Add contributor</button>
-                <button type="button" class="btn btn-sm btn-outline" @onclick="LoadExample">Load example</button>
                 <span class="stack-nominal">Nominal closing dimension: <strong>@Mm(engine.Contributors.Sum(c => c.Coefficient * c.Nominal)) mm</strong></span>
             </div>
         </div>
@@ -278,6 +277,10 @@
                 <ModuleIcon Type="calculate" Size="button" Style="default" />
                 <span>Calculate</span>
             }
+        </button>
+        <button type="button" class="btn btn-secondary" @onclick="LoadExample" disabled="@isCalculating">
+            <ModuleIcon Type="table" Size="button" Style="default" />
+            Load example
         </button>
         <button class="btn btn-secondary" @onclick="ClearForm" disabled="@isCalculating">
             <ModuleIcon Type="clear" Size="button" Style="default" />
@@ -430,7 +433,7 @@ else
                 <ModuleIcon Type="table" Size="medium" Style="solid" />
                 <h2>Contribution to the Variation</h2>
             </div>
-            <h3 class="stack-sub">Share of the worst-case tolerance</h3>
+            <h3 class="card-subhead">Share of the worst-case tolerance</h3>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
@@ -440,7 +443,7 @@ else
                     }
                 </tbody>
             </table>
-            <h3 class="stack-sub">Share of the variance (statistical)</h3>
+            <h3 class="card-subhead">Share of the variance (statistical)</h3>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
@@ -520,10 +523,7 @@ else
 }
 
 <style>
-    .field-note { display: block; color: var(--gray-600-on-tint, #5f666e); font-size: 12px; margin-top: 4px; }
 
-    .stack-wide { grid-column: 1 / -1; }
-    .stack-intro { margin: 0 0 12px; font-size: 13px; }
     .stack-row { border: 1px solid #dee2e6; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
     .stack-row-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .stack-row-tools { display: flex; gap: 6px; }
@@ -531,25 +531,12 @@ else
     .stack-fields .form-group { margin-bottom: 0; min-width: 0; }
     .stack-fields .stack-name { grid-column: span 2; }
     .stack-fields label { white-space: nowrap; }
-    /* Same height for a select, a bare box and a box with a unit tab, so a row lines up. */
-    .stack-fields select, .stack-fields input, .stack-fields .unit { height: 42px; box-sizing: border-box; }
-    /* The shared sheet styles an input only inside .input-group; these boxes have no unit. */
-    .stack-fields .form-group > input, .closing-name-field input {
-        width: 100%; box-sizing: border-box; padding: 11px 14px; border: 1.5px solid #dee2e6;
-        border-radius: 8px; font-size: 14px; background: white; transition: all 0.2s ease;
-    }
-    .stack-fields .form-group > input:focus, .closing-name-field input:focus {
-        outline: none; border-color: #0077be; box-shadow: 0 0 0 3px rgba(0, 119, 190, 0.1);
-    }
     .stack-preview { margin-top: 8px; font-size: 13px; color: #495057; font-family: 'Consolas', 'Courier New', monospace; }
     .stack-preview.error { color: #8a1c1c; font-family: inherit; }
     .stack-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .stack-nominal { margin-left: auto; font-size: 14px; }
-    .btn-outline { background: transparent; border: 1px solid #2471a3; color: #2471a3; margin-left: 0; }
-    .btn-outline:disabled { opacity: 0.45; cursor: default; }
     .stack-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
     .stack-check input { width: auto; }
-    .stack-sub { font-size: 15px; margin: 16px 0 8px; color: #2c3e50; }
 
     .stack-diagram { width: 100%; max-width: 900px; height: auto; display: block; margin: 0 auto; }
     .diagram-caption { color: #6c757d; font-size: 12px; margin: 8px 0 16px; }
@@ -856,7 +843,7 @@ else
 
     private RenderFragment ThermalTable(string state, Func<StackContributor, double> movement, Func<StackContributor, double> temperature) => __builder =>
     {
-        <h3 class="stack-sub">@state</h3>
+        <h3 class="card-subhead">@state</h3>
         <table class="results-table">
             <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
             <tbody>

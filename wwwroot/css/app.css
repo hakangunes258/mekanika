@@ -568,10 +568,24 @@ html, body {
     to { transform: rotate(360deg); }
 }
 
+/* ========== The cards of a calculator's form ==========
+   The only place that lays them out. Three to a row on a desktop, and no card left alone in
+   a row: four cards stand two by two (four abreast on a wide screen), five stand three and
+   two. A card that needs the whole row carries .card-wide, and a form with one keeps the
+   plain three columns. */
 .form-grid {
     display: grid;
     grid-template-columns: 1fr;
     gap: 24px;
+    margin-bottom: 24px;
+}
+
+.form-grid > .card {
+    margin-bottom: 0;
+}
+
+.card-wide {
+    grid-column: 1 / -1;
 }
 
 /* Calculate Button Spinner */
@@ -599,9 +613,37 @@ html, body {
     }
 }
 
+@media (min-width: 768px) and (max-width: 1199px) {
+    .form-grid:not(:has(> .card-wide)) > .card:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+}
+
 @media (min-width: 1200px) {
     .form-grid {
         grid-template-columns: repeat(3, 1fr);
+    }
+
+    .form-grid:not(:has(> .card-wide)):has(> .card:nth-child(4):last-child) {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .form-grid:not(:has(> .card-wide)):has(> .card:nth-child(5):last-child) {
+        grid-template-columns: repeat(6, 1fr);
+    }
+
+    .form-grid:not(:has(> .card-wide)):has(> .card:nth-child(5):last-child) > .card {
+        grid-column: span 2;
+    }
+
+    .form-grid:not(:has(> .card-wide)):has(> .card:nth-child(5):last-child) > .card:nth-child(n + 4) {
+        grid-column: span 3;
+    }
+}
+
+@media (min-width: 1600px) {
+    .form-grid:not(:has(> .card-wide)):has(> .card:nth-child(4):last-child) {
+        grid-template-columns: repeat(4, 1fr);
     }
 }
 

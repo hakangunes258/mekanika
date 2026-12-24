@@ -29,7 +29,7 @@
             <div class="form-group">
                 <label for="wire-diameter-d">Wire Diameter (d)</label>
                 <div class="input-group">
-                    <select id="wire-diameter-d" @bind="engine.WireDiameter" @bind:after="ApplyAutomaticStrength" style="flex: 1; padding: 10px; border: 1px solid #ced4da; border-radius: 8px 0 0 8px;">
+                    <select id="wire-diameter-d" @bind="engine.WireDiameter" @bind:after="ApplyAutomaticStrength">
                         <option value="0">-- Select --</option>
                         @foreach (var d in ExtensionSpringEngine.StandardWireDiameters)
                         {
@@ -41,7 +41,7 @@
             </div>
             
             <div class="form-group">
-                <label for="mean-coil-diameter-dm">Mean Coil Diameter (Dm)</label>
+                <label for="mean-coil-diameter-dm">Mean Coil Diameter (D<sub>m</sub>)</label>
                 <div class="input-group">
                     <input id="mean-coil-diameter-dm" type="number" step="0.1" @bind="engine.MeanCoilDiameter" placeholder="e.g. 15" />
                     <span class="unit">mm</span>
@@ -67,7 +67,7 @@
                         <option value="@hook.Key">@hook.Value.DisplayName</option>
                     }
                 </select>
-                <small style="color: #6c757d; font-size: 12px;">
+                <small class="field-note">
                     @(ExtensionSpringEngine.HookTypes.GetValueOrDefault(selectedHookType)?.Description ?? "")
                 </small>
             </div>
@@ -80,7 +80,7 @@
                         <input id="raise-amount" type="number" step="0.1" @bind="engine.RaiseAmount" placeholder="e.g. 5" />
                         <span class="unit">mm</span>
                     </div>
-                    <small style="color: #856404; font-size: 12px;">Height offset between hook center and body axis (0 = auto)</small>
+                    <small class="field-note">Height offset between hook center and body axis (0 = auto)</small>
                 </div>
             }
             
@@ -92,105 +92,19 @@
                         <input id="thread-length-each-end" type="number" step="0.1" @bind="engine.ThreadLength" placeholder="e.g. 10" />
                         <span class="unit">mm</span>
                     </div>
-                    <small style="color: #0c5460; font-size: 12px;">Length of threaded insert on each end (0 = auto)</small>
+                    <small class="field-note">Length of threaded insert on each end (0 = auto)</small>
                 </div>
             }
-        </div>
-
-        <!-- Hook Info Modal -->
-        @if (showHookInfo)
-        {
-            <div class="modal-overlay" @onclick="ToggleHookInfo">
-                <div class="modal-content" @onclick:stopPropagation="true">
-                    <div class="modal-header">
-                        <h3>Hook Types Guide</h3>
-                        <button class="close-btn" @onclick="ToggleHookInfo">×</button>
-                    </div>
-                    <div class="modal-body">
-                        <div class="hook-grid">
-                            <div class="hook-item">
-                                <div class="hook-name">German Hook</div>
-                                <div class="hook-desc">Full loop, most common type. Good for general use. Hook opening equals inner diameter.</div>
-                                <div class="hook-stress">Stress: Standard</div>
-                            </div>
-                            <div class="hook-item">
-                                <div class="hook-name">English Hook</div>
-                                <div class="hook-desc">Machine formed loop, slightly smaller radius. Lower stress than German hook.</div>
-                                <div class="hook-stress">Stress: 10% lower</div>
-                            </div>
-                            <div class="hook-item" style="background: #d4edda;">
-                                <div class="hook-name">Raised Hook</div>
-                                <div class="hook-desc">Hook center raised above body axis. Significantly reduces stress concentration.</div>
-                                <div class="hook-stress">Stress: 25% lower (recommended)</div>
-                            </div>
-                            <div class="hook-item">
-                                <div class="hook-name">Side Hook</div>
-                                <div class="hook-desc">Hooks at 90° to each other. Useful for compact installations.</div>
-                                <div class="hook-stress">Stress: Standard</div>
-                            </div>
-                            <div class="hook-item">
-                                <div class="hook-name">Double Loop</div>
-                                <div class="hook-desc">Two full coil loops. Higher strength connection, good for high loads.</div>
-                                <div class="hook-stress">Stress: 15% lower</div>
-                            </div>
-                            <div class="hook-item" style="background: #d1ecf1;">
-                                <div class="hook-name">Threaded Insert</div>
-                                <div class="hook-desc">Threaded ends instead of hooks. No hook stress at all - highest strength option!</div>
-                                <div class="hook-stress">Stress: None! (best)</div>
-                            </div>
-                        </div>
-                        <div class="info-box" style="margin-top: 16px; padding: 12px; background: #f8f9fa; border-radius: 8px;">
-                            <strong>Tip:</strong> If hook safety factor is low, try Raised Hook or Threaded Insert for higher strength.
-                        </div>
-                    </div>
-                </div>
-            </div>
-        }
-
-        <!-- Material Card -->
-        <div class="card">
-            <div class="card-header">
-                <ModuleIcon Type="material" Size="medium" Style="solid" />
-                <h2>Material</h2>
-            </div>
-            
-            <div class="form-group">
-                <label for="material-grade">Material Grade</label>
-                <select id="material-grade" @bind="selectedMaterial" @bind:after="OnMaterialChanged">
-                    @foreach (var mat in ExtensionSpringEngine.Materials)
-                    {
-                        <option value="@mat.Key">@mat.Value.Name</option>
-                    }
-                </select>
-            </div>
-            
-            <div class="form-group">
-                <label for="shear-modulus-g">Shear Modulus (G)</label>
-                <div class="input-group">
-                    <input id="shear-modulus-g" type="number" step="100" @bind="engine.ShearModulus" />
-                    <span class="unit">MPa</span>
-                </div>
-            </div>
-            
-            <div class="form-group">
-                <label for="tensile-strength-rm">Tensile Strength (Rm)</label>
-                <div class="input-group">
-                    <input id="tensile-strength-rm" type="number" step="10" @bind="engine.TensileStrength" @bind:after="() => tensileStrengthIsAutomatic = false" />
-                    <span class="unit">MPa</span>
-                </div>
-                <TensileStrengthHint Grade="@selectedMaterial" WireDiameter="@engine.WireDiameter"
-                                     IsAutomatic="@tensileStrengthIsAutomatic" OnReset="UseAutomaticStrength" />
-            </div>
         </div>
 
         <!-- Operating Conditions Card -->
         <div class="card">
             <div class="card-header">
-                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <ModuleIcon Type="loading" Size="medium" Style="solid" />
                 <h2>Operating Conditions (Optional)</h2>
             </div>
             
-            <p style="font-size: 13px; color: #6c757d; margin-bottom: 16px;">
+            <p class="card-intro">
                 Enter deflection amounts to calculate forces and stresses at each position.
             </p>
             
@@ -200,7 +114,7 @@
                     <input id="initial-tension-f" type="number" step="0.1" @bind="engine.InitialTensionInput" placeholder="0 = auto" />
                     <span class="unit">N</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">Built-in preload while the coils touch. 0 = the most that EN 13906-2 gives for the winding method below.</small>
+                <small class="field-note">Built-in preload while the coils touch. 0 = the most that EN 13906-2 gives for the winding method below.</small>
             </div>
 
             <div class="form-group">
@@ -209,7 +123,7 @@
                     <option value="@ExtensionSpringEngine.CoilingAutomatic">Automatic coiler</option>
                     <option value="@ExtensionSpringEngine.CoilingBench">Winding bench</option>
                 </select>
-                <small style="color: #6c757d; font-size: 12px;">Decides how much initial tension can be wound in: about twice as much on a bench.</small>
+                <small class="field-note">Decides how much initial tension can be wound in: about twice as much on a bench.</small>
             </div>
             
             <div class="form-group">
@@ -218,7 +132,7 @@
                     <input id="operating-position-1-deflection-s" type="number" step="0.1" @bind="engine.Deflection1Input" placeholder="e.g. 5" />
                     <span class="unit">mm</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">Extension from free length at first operating position</small>
+                <small class="field-note">Extension from free length at first operating position</small>
             </div>
             
             <div class="form-group">
@@ -227,12 +141,12 @@
                     <input id="operating-position-2-deflection-s" type="number" step="0.1" @bind="engine.Deflection2Input" placeholder="e.g. 15" />
                     <span class="unit">mm</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">Extension from free length at second operating position</small>
+                <small class="field-note">Extension from free length at second operating position</small>
             </div>
             
             @if (engine.Deflection1Input > 0 || engine.Deflection2Input > 0)
             {
-                <div class="info-box" style="padding: 12px; background: #e8f4fc; border-radius: 8px; font-size: 13px;">
+                <div class="note-box below">
                     <strong>Calculated lengths:</strong><br/>
                     @if (engine.MeanCoilDiameter > 0 && engine.WireDiameter > 0 && engine.ActiveCoils > 0)
                     {
@@ -263,7 +177,93 @@
                 </div>
             }
         </div>
+
+        <!-- Material Card -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="material" Size="medium" Style="solid" />
+                <h2>Material</h2>
+            </div>
+            
+            <div class="form-group">
+                <label for="material-grade">Material Grade</label>
+                <select id="material-grade" @bind="selectedMaterial" @bind:after="OnMaterialChanged">
+                    @foreach (var mat in ExtensionSpringEngine.Materials)
+                    {
+                        <option value="@mat.Key">@mat.Value.Name</option>
+                    }
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="shear-modulus-g">Shear Modulus (G)</label>
+                <div class="input-group">
+                    <input id="shear-modulus-g" type="number" step="100" @bind="engine.ShearModulus" />
+                    <span class="unit">MPa</span>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="tensile-strength-rm">Tensile Strength (R<sub>m</sub>)</label>
+                <div class="input-group">
+                    <input id="tensile-strength-rm" type="number" step="10" @bind="engine.TensileStrength" @bind:after="() => tensileStrengthIsAutomatic = false" />
+                    <span class="unit">MPa</span>
+                </div>
+                <TensileStrengthHint Grade="@selectedMaterial" WireDiameter="@engine.WireDiameter"
+                                     IsAutomatic="@tensileStrengthIsAutomatic" OnReset="UseAutomaticStrength" />
+            </div>
+        </div>
     </div>
+
+    <!-- Hook Info Modal -->
+    @if (showHookInfo)
+    {
+        <div class="modal-overlay" @onclick="ToggleHookInfo">
+            <div class="modal-content" @onclick:stopPropagation="true">
+                <div class="modal-header">
+                    <h3>Hook Types Guide</h3>
+                    <button class="close-btn" @onclick="ToggleHookInfo">×</button>
+                </div>
+                <div class="modal-body">
+                    <div class="hook-grid">
+                        <div class="hook-item">
+                            <div class="hook-name">German Hook</div>
+                            <div class="hook-desc">Full loop, most common type. Good for general use. Hook opening equals inner diameter.</div>
+                            <div class="hook-stress">Stress: Standard</div>
+                        </div>
+                        <div class="hook-item">
+                            <div class="hook-name">English Hook</div>
+                            <div class="hook-desc">Machine formed loop, slightly smaller radius. Lower stress than German hook.</div>
+                            <div class="hook-stress">Stress: 10% lower</div>
+                        </div>
+                        <div class="hook-item" style="background: #d4edda;">
+                            <div class="hook-name">Raised Hook</div>
+                            <div class="hook-desc">Hook center raised above body axis. Significantly reduces stress concentration.</div>
+                            <div class="hook-stress">Stress: 25% lower (recommended)</div>
+                        </div>
+                        <div class="hook-item">
+                            <div class="hook-name">Side Hook</div>
+                            <div class="hook-desc">Hooks at 90° to each other. Useful for compact installations.</div>
+                            <div class="hook-stress">Stress: Standard</div>
+                        </div>
+                        <div class="hook-item">
+                            <div class="hook-name">Double Loop</div>
+                            <div class="hook-desc">Two full coil loops. Higher strength connection, good for high loads.</div>
+                            <div class="hook-stress">Stress: 15% lower</div>
+                        </div>
+                        <div class="hook-item" style="background: #d1ecf1;">
+                            <div class="hook-name">Threaded Insert</div>
+                            <div class="hook-desc">Threaded ends instead of hooks. No hook stress at all - highest strength option!</div>
+                            <div class="hook-stress">Stress: None! (best)</div>
+                        </div>
+                    </div>
+                    <div class="info-box" style="margin-top: 16px; padding: 12px; background: #f8f9fa; border-radius: 8px;">
+                        <strong>Tip:</strong> If hook safety factor is low, try Raised Hook or Threaded Insert for higher strength.
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
 
     @* Distinct from validationErrors below: those are DESIGN warnings on a completed
        calculation, these are the inputs that stopped it from running at all. *@
@@ -390,7 +390,7 @@ else
             </tbody>
         </table>
 
-        <div class="info-box" style="margin-top: 16px; padding: 12px; background: #e8f4fc; border-radius: 8px; font-size: 13px;">
+        <div class="note-box below">
             <strong>Note:</strong> Initial tension is the built-in preload when coils are touching.
             The spring won't deflect until the applied force exceeds F₀. The achievable value comes from
             EN 13906-2: τ₀ = (0.135 − 0.00625·w)·Rm on a winding bench and (0.075 − 0.00375·w)·Rm on an automatic
@@ -401,7 +401,7 @@ else
     <!-- Mechanical Properties -->
     <div class="card">
         <div class="card-header">
-            <ModuleIcon Type="gear" Size="medium" Style="solid" />
+            <ModuleIcon Type="settings" Size="medium" Style="solid" />
             <h2>Mechanical Properties</h2>
         </div>
         <table class="results-table">
@@ -428,7 +428,7 @@ else
     {
         <div class="card">
             <div class="card-header">
-                <ModuleIcon Type="info" Size="medium" Style="solid" />
+                <ModuleIcon Type="loading" Size="medium" Style="solid" />
                 <h2>Operating Conditions</h2>
             </div>
             <table class="results-table">
@@ -464,7 +464,7 @@ else
             <h2>Stress Analysis</h2>
         </div>
 
-        <h4 style="margin: 16px 0 12px; color: #495057;">Body Stresses</h4>
+        <h4 class="card-subhead">Body Stresses</h4>
         <table class="results-table">
             <thead>
                 <tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr>
@@ -491,7 +491,7 @@ else
             </tbody>
         </table>
 
-        <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+        <p class="card-note">
             EN 13906-2 compares the stress of a statically loaded spring <em>without</em> the correction for
             the curvature of the wire with 0,45&middot;R<sub>m</sub>.
             @if (!SpringWire.HasSizeDependentStrength(selectedMaterial) && tensileStrengthIsAutomatic)
@@ -501,7 +501,7 @@ else
             }
         </p>
 
-        <h4 style="margin: 24px 0 12px; color: #495057;">Hook Stresses</h4>
+        <h4 class="card-subhead">Hook Stresses</h4>
         @if (engine.HookType == "Threaded")
         {
             <div class="info-box" style="padding: 16px; background: #d4edda; border-radius: 8px; text-align: center;">
@@ -526,7 +526,7 @@ else
                     <tr><td>Allowable Shear</td><td>τ<sub>zul</sub></td><td>@(engine.AllowableShearStress.ToString("F0"))</td><td>MPa</td></tr>
                 </tbody>
             </table>
-            <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+            <p class="card-note">
                 <strong>The hook check goes further than EN 13906-2.</strong> The standard has set its limit for the
                 body low enough to cover bent loops and asks for no separate hook stress. This check is common
                 practice and the stricter of the two, so it decides the maximum force. It keeps a spring that
@@ -577,7 +577,10 @@ else
         </div>
         @if (!engine.HasWorkingPosition)
         {
-            <div class="alert alert-info">No working position was entered, so there is no load to judge. Enter s₁ or s₂ for the safety factors.</div>
+            <div class="alert alert-info">
+                <ModuleIcon Type="info" Size="small" Style="default" />
+                <div>No working position was entered, so there is no load to judge. Enter s₁ or s₂ for the safety factors.</div>
+            </div>
         }
         else
         {
@@ -597,7 +600,7 @@ else
                     }
                 </tbody>
             </table>
-            <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+            <p class="card-note">
                 Body: EN 13906-2. Hook: extra check, see above. Both at the larger working force,
                 @engine.WorkingForce.ToString("F1") N. Below 1,00 is a FAIL, below 1,50 is marginal.
             </p>
@@ -609,7 +612,7 @@ else
     {
         <div class="card">
             <div class="card-header">
-                <ModuleIcon Type="loading" Size="medium" Style="solid" />
+                <ModuleIcon Type="life-time" Size="medium" Style="solid" />
                 <h2>If the Load Changes Often</h2>
             </div>
             <table class="results-table">
@@ -624,12 +627,13 @@ else
                 </tbody>
             </table>
             <div class="alert alert-warning" style="margin-top: 16px;">
-                ⚠️ <strong>No fatigue safety is given, and that is on purpose.</strong>
+                <ModuleIcon Type="warning" Size="small" Style="default" />
+                <div><strong>No fatigue safety is given, and that is on purpose.</strong>
                 EN 13906-2 has no generally valid fatigue values for extension springs: how long one lasts depends
                 on how its ends are formed.
                 @(engine.HookType == "Threaded"
                     ? "Screwed-in ends like these are what the standard advises for a load that changes often. Show the life by a test with the real spring."
-                    : "The standard advises against bent loops for a load that changes often. Use rolled-in or screwed-in ends, or a compression spring, and show the life by a test with the real spring.")
+                    : "The standard advises against bent loops for a load that changes often. Use rolled-in or screwed-in ends, or a compression spring, and show the life by a test with the real spring.")</div>
             </div>
         </div>
     }
@@ -1065,13 +1069,5 @@ else
     }
     .results-table td:nth-child(4) { text-align: center; color: #666; }
 
-    /* Buttons */
-    .btn-info {
-        background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
-        color: white;
-    }
-    .btn-info:hover {
-        background: linear-gradient(135deg, #138496 0%, #117a8b 100%);
-    }
 </style>
 

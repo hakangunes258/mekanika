@@ -142,3 +142,66 @@ window.mekanikaNavOpened = function (open) {
     };
     document.addEventListener('keydown', mekanikaNavEscape);
 };
+
+// ---- the drawing beside the input fields -------------------------------------
+// Shared/InputDrawing.razor draws the part; whatever in it belongs to a field carries
+// data-field="<the field's id>" and data-note="<one sentence>". While a field has the
+// focus or the pointer, its dimension is marked and the sentence is shown under the
+// drawing. A click on the dimension goes to the field. data-goto marks a dimension that
+// follows from a field: a click goes there too, but the field does not mark it.
+//
+// One set of listeners on the document, because Blazor builds and drops the forms. The
+// class lives on elements Blazor owns, but it only rewrites a class that it changes itself.
+(function () {
+    var PARTS = '.input-drawing [data-field], .input-drawing [data-goto]';
+
+    // What belongs to the field id, or the one derived dimension under the pointer.
+    function mark(id, derived) {
+        document.querySelectorAll('.input-drawing').forEach(function (drawing) {
+            var note = '';
+            drawing.querySelectorAll('[data-field], [data-goto]').forEach(function (part) {
+                var on = derived ? part === derived : !!id && part.getAttribute('data-field') === id;
+                part.classList.toggle('is-active', on);
+                if (on) note = part.getAttribute('data-note') || note;
+            });
+            var line = drawing.querySelector('[data-drawing-note]');
+            if (line) line.textContent = note;
+        });
+    }
+
+    function focused() {
+        var el = document.activeElement;
+        return el && el.closest('.form-grid') ? el.id : '';
+    }
+
+    // The dimension under the pointer, or the field the pointer is in.
+    function under(target) {
+        if (!target.closest) return null;
+        var part = target.closest(PARTS);
+        if (part) return { id: part.getAttribute('data-field'), derived: part.hasAttribute('data-goto') ? part : null };
+        var group = target.closest('.form-grid .form-group');
+        var field = group && group.querySelector('input[id], select[id]');
+        return field ? { id: field.id } : null;
+    }
+
+    document.addEventListener('focusin', function () {
+        if (document.querySelector('.input-drawing')) mark(focused());
+    });
+
+    // A new value can change the drawing and its sentence (the end type of a spring does).
+    document.addEventListener('change', function () {
+        if (document.querySelector('.input-drawing')) requestAnimationFrame(function () { mark(focused()); });
+    });
+
+    document.addEventListener('pointerover', function (e) {
+        if (!document.querySelector('.input-drawing')) return;
+        var hit = under(e.target);
+        mark(hit ? hit.id : focused(), hit && hit.derived);
+    });
+
+    document.addEventListener('click', function (e) {
+        var part = e.target.closest && e.target.closest(PARTS);
+        var field = part && document.getElementById(part.getAttribute('data-field') || part.getAttribute('data-goto'));
+        if (field) field.focus();
+    });
+})();

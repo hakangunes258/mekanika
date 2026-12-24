@@ -56,7 +56,7 @@
                     <input id="helix-angle" type="number" step="1" @bind="engine.HelixAngle" @bind:after="OnGeometryChanged" placeholder="e.g. 0 or 25" />
                     <span class="unit">&#176;</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">0&#176; for spur gear, 15-30&#176; for helical</small>
+                <small class="field-note">0&#176; for spur gear, 15-30&#176; for helical</small>
             </div>
 
             @if (Math.Abs(engine.HelixAngle) > 0.01)
@@ -67,7 +67,7 @@
                         <option value="@HelixHand.Right">Right hand</option>
                         <option value="@HelixHand.Left">Left hand</option>
                     </select>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         Gear 2 is @(engine.HelixHand2 == HelixHand.Right ? "right" : "left") hand &#8212;
                         @(Internal ? "a pinion runs in an annulus of the same hand." : "external helical gears mesh only with opposite hands.")
                         It changes no strength result.
@@ -83,7 +83,7 @@
                 </div>
                 @if (engine.ReferenceCentreDistance() > 0)
                 {
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         Reference (&#931;x = 0): @engine.ReferenceCentreDistance().ToString("F3") mm
                         <button type="button" class="btn btn-secondary" style="margin-left: 8px; padding: 2px 10px; font-size: 11px;" @onclick="UseReferenceCentreDistance">Use</button>
                     </small>
@@ -108,7 +108,7 @@
                 @* These two bind to an int, so a fractional entry never parses and the
                    field snaps back to the value it held - which looked like 24,5 being
                    silently truncated to 24 when 24 was simply the previous value. *@
-                <small class="hint">Whole teeth only — a fractional entry is discarded and the field keeps its previous value.</small>
+                <small class="field-note">Whole teeth only — a fractional entry is discarded and the field keeps its previous value.</small>
             </div>
 
             <div class="form-group">
@@ -175,7 +175,7 @@
                            value="@engine.ProfileShiftCoeff2.ToString("F4", Inv)" />
                     <span class="unit">-</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">
+                <small class="field-note">
                     Auto-calculated from center distance.
                     @if (Internal)
                     {
@@ -196,7 +196,7 @@
                         <input id="rim-outside-diameter-d-o" type="number" step="1" min="0" @bind="engine.RingOuterDiameter" placeholder="e.g. 110" />
                         <span class="unit">mm</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         Sets the rim thickness under the root, s<sub>R</sub> = (D<sub>o</sub> &#8722; d<sub>f2</sub>)/2,
                         and through it Y<sub>B</sub> (ISO 6336-3, internal gears). 0 = not checked.
                         @if (InternalRimPreview() is { } rimI)
@@ -237,201 +237,6 @@
 
         </div>
 
-        <!-- Materials & Lubrication Card -->
-        <div class="card">
-            <div class="card-header">
-                <ModuleIcon Type="material" Size="medium" Style="solid" />
-                <h2>Materials</h2>
-            </div>
-
-            <div class="form-group">
-                <label for="pinion-material">Pinion Material</label>
-                <select id="pinion-material" @bind="selectedMaterial1Index">
-                    @for (int i = 0; i < gearMaterials.Count; i++)
-                    {
-                        <option value="@i">@gearMaterials[i].Label@(gearMaterials[i].IsCustom ? " · mine" : "")</option>
-                    }
-                </select>
-                @if (gearMaterials.Any())
-                {
-                    <div class="material-info">
-                        &#963;<sub>Flim</sub> = @gearMaterials[selectedMaterial1Index].BendingFatigueLimit.ToString("F0") MPa |
-                        &#963;<sub>Hlim</sub> = @gearMaterials[selectedMaterial1Index].ContactFatigueLimit.ToString("F0") MPa
-                        (ISO 6336-5 @gearMaterials[selectedMaterial1Index].Quality, @gearMaterials[selectedMaterial1Index].SurfaceHardnessIso.ToString("F0") HV/HBW)
-                    </div>
-                }
-            </div>
-
-            <div class="form-group">
-                <label for="internal-internal-gear-material-wheel-materi">@(Internal ? "Internal Gear Material" : "Wheel Material")</label>
-                <select id="internal-internal-gear-material-wheel-materi" @bind="selectedMaterial2Index">
-                    @for (int i = 0; i < gearMaterials.Count; i++)
-                    {
-                        <option value="@i">@gearMaterials[i].Label@(gearMaterials[i].IsCustom ? " · mine" : "")</option>
-                    }
-                </select>
-                @if (gearMaterials.Any())
-                {
-                    <div class="material-info">
-                        &#963;<sub>Flim</sub> = @gearMaterials[selectedMaterial2Index].BendingFatigueLimit.ToString("F0") MPa |
-                        &#963;<sub>Hlim</sub> = @gearMaterials[selectedMaterial2Index].ContactFatigueLimit.ToString("F0") MPa
-                        (ISO 6336-5 @gearMaterials[selectedMaterial2Index].Quality, @gearMaterials[selectedMaterial2Index].SurfaceHardnessIso.ToString("F0") HV/HBW)
-                    </div>
-                }
-                <small style="color: #6c757d; font-size: 12px;">
-                    Grades, their ISO 6336-5 classification and your own additions live in the
-                    <a href="materials">material database</a>.
-                </small>
-            </div>
-
-        </div>
-
-        <!-- Lubrication Card -->
-        <div class="card">
-            @* The dialog trigger sits in the header rather than beside the select: everything
-               it holds describes the lubricant as a whole, not that one field. *@
-            <div class="card-header">
-                <ModuleIcon Type="lubrication" Size="medium" Style="solid" />
-                <h2>Lubrication</h2>
-                @LubricantDataDialog()
-            </div>
-
-            @* One product select, and every number behind it in a dialog. It used to be six
-               fields on the card - viscosity grade, nu40, nu100, density, base oil type, FZG
-               stage - which is more than the lubricant deserves next to the geometry, and it
-               made "Grease" look like an alternative to "Mineral" rather than something with a
-               mineral base oil of its own. *@
-            <div class="form-group">
-                <label for="lubricant">Lubricant</label>
-                @* Filtered by the lubrication method: greases when the mesh is grease-packed,
-                   oils otherwise. Offering both at once is what made "Grease" read as an
-                   alternative to a base oil type rather than a state the lubricant is in. *@
-                <select id="lubricant" @bind="selectedLubricant" @bind:after="OnLubricantChanged">
-                    @foreach (var l in LubricantPreset.For(engine.LubricationMethod))
-                    {
-                        <option value="@l.Name">@l.Name</option>
-                    }
-                    <option value="@LubricantPreset.CustomName">Custom &#8212; enter data</option>
-                </select>
-                <small style="color: #6c757d; font-size: 12px;">
-                    &#957;<sub>40</sub> = @engine.LubricantViscosity40.ToString("F0") &#183;
-                    &#957;<sub>100</sub> = @(engine.LubricantViscosity100 > 0 ? engine.LubricantViscosity100.ToString("F1") : "est.") &#183;
-                    &#961; = @engine.OilDensity.ToString("F3") &#183; @OilTypeLabel(engine.OilType) &#183;
-                    FZG @engine.FzgLoadStage.ToString("F0")
-                    @if (LubricantPreset.Find(selectedLubricant)?.FzgStageA8390 is null)
-                    {
-                        <text>&#8202;<strong>(not from this product &#8212; check it)</strong></text>
-                    }.
-                    Open the panel for these and for a custom lubricant.
-                </small>
-            </div>
-
-            <div class="form-group">
-                <div class="label-row">
-                    <label for="lubrication-method">Lubrication Method</label>
-                    <DialogButton Title="Lubrication Method &#8212; ISO/TR 13989-1 Eq. (22)" MaxWidth="620">
-                        <Intro>
-                            The method does not change the flash temperature, which is set by the
-                            contact itself. It changes how well the heat leaves the teeth, and so
-                            how hot the <em>bulk</em> runs &#8212; and the contact temperature is the
-                            sum of the two.
-                        </Intro>
-                        <ChildContent>
-                            <table class="info-table">
-                                <thead>
-                                    <tr><th>Method</th><th class="num">X<sub>S</sub></th><th>Effect</th></tr>
-                                </thead>
-                                <tbody>
-                                    <tr class="@(engine.LubricationMethod == LubricationMethod.Spray ? "is-current" : null)">
-                                        <td>Injected spray</td><td class="num">1.2</td>
-                                        <td>Heat transfer into the oil is impeded; the bulk runs hottest</td>
-                                    </tr>
-                                    <tr class="@(engine.LubricationMethod == LubricationMethod.Dip ? "is-current" : null)">
-                                        <td>Dip (splash)</td><td class="num">1.0</td>
-                                        <td>The reference case; also a mesh with an additional cooling spray</td>
-                                    </tr>
-                                    <tr class="@(engine.LubricationMethod == LubricationMethod.Submerged ? "is-current" : null)">
-                                        <td>Submerged in oil</td><td class="num">0.2</td>
-                                        <td>Only with sufficient cooling</td>
-                                    </tr>
-                                    <tr class="@(engine.LubricationMethod == LubricationMethod.Grease ? "is-current" : null)">
-                                        <td>Grease</td><td class="num">1.2</td>
-                                        <td>
-                                            Outside the standard's scope; taken as a spray because
-                                            grease does not circulate. Use the base oil's viscosity
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </ChildContent>
-                        <Footer>
-                            &#920;<sub>M</sub> = &#920;<sub>oil</sub> +
-                            0.47&#183;X<sub>S</sub>&#183;X<sub>mp</sub>&#183;&#920;<sub>flm</sub>.
-                            Scuffing is the only check in this module that the method reaches.
-                        </Footer>
-                    </DialogButton>
-                </div>
-                <select id="lubrication-method" @bind="engine.LubricationMethod" @bind:after="OnLubricationMethodChanged">
-                    <option value="@LubricationMethod.Spray">Injected spray</option>
-                    <option value="@LubricationMethod.Dip">Dip (splash)</option>
-                    <option value="@LubricationMethod.Submerged">Submerged in oil</option>
-                    <option value="@LubricationMethod.Grease">Grease</option>
-                </select>
-                @if (engine.LubricationMethod == LubricationMethod.Grease)
-                {
-                    <small style="color: #8a6d3b; font-size: 12px;">
-                        Grease is taken at X<sub>S</sub> = 1.2, as for a spray &#8212; it does not
-                        circulate, so it carries heat away no better. In the lubricant panel, give
-                        the <strong>base oil's</strong> viscosities and density, not the NLGI
-                        consistency, and <strong>still set a base oil type</strong>: a grease is a
-                        base oil plus a thickener, so it has one. ISO/TR 13989 and ISO/TR 15144 are
-                        written for oils, so the scuffing and micropitting results are a guide
-                        rather than a rating.
-                    </small>
-                }
-            </div>
-
-            <div class="form-group">
-                <label for="oil-temperature-oil">Oil Temperature (&#920;<sub>oil</sub>)</label>
-                <select id="oil-temperature-oil" @bind="OilTemperatureSource">
-                    <option value="direct">Entered directly</option>
-                    <option value="ambient">Estimate: ambient + rise</option>
-                </select>
-            </div>
-
-            @if (engine.OilTemperatureFromAmbient)
-            {
-                <div class="form-group">
-                    <div class="dual-field">
-                        <div class="dual-box">
-                            <span class="dual-cap">Ambient (&#176;C)</span>
-                            <input aria-label="Ambient temperature in degrees C" type="number" step="1" @bind="engine.AmbientTemperature" />
-                        </div>
-                        <div class="dual-box">
-                            <span class="dual-cap">Rise (K)</span>
-                            <input aria-label="Oil temperature rise in K" type="number" step="1" min="0" @bind="engine.OilTemperatureRise" />
-                        </div>
-                    </div>
-                    <small style="color: #6c757d; font-size: 12px;">
-                        &#920;<sub>oil</sub> =
-                        <strong>@((engine.AmbientTemperature + engine.OilTemperatureRise).ToString("F0")) &#176;C</strong>.
-                        The rise is your own figure &#8212; this module does not model a thermal
-                        network, and a guessed one would be worse than asking.
-                    </small>
-                </div>
-            }
-            else
-            {
-                <div class="form-group">
-                    <div class="input-group">
-                        <input aria-label="Oil temperature in degrees C" type="number" step="1" @bind="engine.OilTemperatureDirect" />
-                        <span class="unit">&#176;C</span>
-                    </div>
-                </div>
-            }
-
-        </div>
-
         <!-- Reference Profile Card -->
         <div class="card">
             <div class="card-header">
@@ -461,7 +266,7 @@
                     <input id="root-radius-coefficient-fp" type="number" step="0.05" @bind="engine.RootRadiusCoeff" />
                     <span class="unit">-</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">ISO 53 profile A: 0.38, profile B: 0.30</small>
+                <small class="field-note">ISO 53 profile A: 0.38, profile B: 0.30</small>
             </div>
 
             <div class="form-group">
@@ -481,7 +286,7 @@
                         <input id="k" type="number" step="0.01" @bind="engine.TipAlterationCoeff" />
                         <span class="unit">-</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">Negative shortens the teeth.</small>
+                    <small class="field-note">Negative shortens the teeth.</small>
                 </div>
             }
             else if (engine.TipAlterationMode == TipAlterationSource.Calculated && PreviewTipAlteration() is { } kPreview)
@@ -492,6 +297,7 @@
                 </div>
             }
         </div>
+
         <!-- Tooth Thickness & Backlash Card -->
         <div class="card">
             <div class="card-header">
@@ -512,7 +318,7 @@
                     <option value="din3967">DIN 3967 tolerance zone (e.g. 27cd)</option>
                     <option value="manual">From a measurement or a required backlash&#8230;</option>
                 </select>
-                <small style="color: #6c757d; font-size: 12px;">
+                <small class="field-note">
                     @if (ToleranceSource == "manual")
                     {
                         <text>
@@ -615,7 +421,7 @@
                             }
                         </select>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         Drawing designation = series number + letter, e.g.
                         <strong>@engine.Din3967ToleranceSeries1@engine.Din3967AllowanceSeries</strong> and
                         <strong>@engine.Din3967ToleranceSeries2@engine.Din3967AllowanceSeries</strong>.
@@ -695,7 +501,7 @@
                     </div>
                     <span class="unit">&#956;m</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">
+                <small class="field-note">
                     @if (engine.CentreDistanceToleranceField == "custom")
                     {
                         <text>Entered directly &#8212; for a housing drawing that is not a plain ISO field.</text>
@@ -736,7 +542,7 @@
                     </div>
                     <span class="unit">&#956;m</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">
+                <small class="field-note">
                     Blank-turning tolerances, nominal 0/0. They are carried onto the drawing
                     dimensions in the results; ISO 6336 has no term for them, so they do not move
                     a safety factor.
@@ -744,95 +550,151 @@
             </div>
 
         </div>
-        <!-- Load Factors Card -->
+
+        <!-- Lubrication Card -->
         <div class="card">
+            @* The dialog trigger sits in the header rather than beside the select: everything
+               it holds describes the lubricant as a whole, not that one field. *@
             <div class="card-header">
-                <ModuleIcon Type="loading" Size="medium" Style="solid" />
-                <h2>Load Factors</h2>
+                <ModuleIcon Type="lubrication" Size="medium" Style="solid" />
+                <h2>Lubrication</h2>
+                @LubricantDataDialog()
             </div>
 
+            @* One product select, and every number behind it in a dialog. It used to be six
+               fields on the card - viscosity grade, nu40, nu100, density, base oil type, FZG
+               stage - which is more than the lubricant deserves next to the geometry, and it
+               made "Grease" look like an alternative to "Mineral" rather than something with a
+               mineral base oil of its own. *@
             <div class="form-group">
-                <div class="label-row">
-                    <label for="dynamic-factor-k-v">Dynamic Factor (K<sub>V</sub>)</label>
-                    @DynamicFactorDialog()
-                </div>
-                <div class="input-group">
-                    <input id="dynamic-factor-k-v" type="number" step="0.01" min="1" @bind="KvShown" />
-                    <span class="unit">-</span>
-                </div>
-                <small style="color: #6c757d; font-size: 12px;">
-                    @if (engine.UseDirectDynamicFactor)
+                <label for="lubricant">Lubricant</label>
+                @* Filtered by the lubrication method: greases when the mesh is grease-packed,
+                   oils otherwise. Offering both at once is what made "Grease" read as an
+                   alternative to a base oil type rather than a state the lubricant is in. *@
+                <select id="lubricant" @bind="selectedLubricant" @bind:after="OnLubricantChanged">
+                    @foreach (var l in LubricantPreset.For(engine.LubricationMethod))
                     {
-                        <text>
-                            Entered directly. Open the dialog to calculate it from the tooth
-                            deviations instead (ISO 6336-1 Clause 6, Method B).
-                        </text>
+                        <option value="@l.Name">@l.Name</option>
                     }
-                    else if (engine.DynamicResult is { Valid: true } kvr)
+                    <option value="@LubricantPreset.CustomName">Custom &#8212; enter data</option>
+                </select>
+                <small class="field-note">
+                    &#957;<sub>40</sub> = @engine.LubricantViscosity40.ToString("F0") &#183;
+                    &#957;<sub>100</sub> = @(engine.LubricantViscosity100 > 0 ? engine.LubricantViscosity100.ToString("F1") : "est.") &#183;
+                    &#961; = @engine.OilDensity.ToString("F3") &#183; @OilTypeLabel(engine.OilType) &#183;
+                    FZG @engine.FzgLoadStage.ToString("F0")
+                    @if (LubricantPreset.Find(selectedLubricant)?.FzgStageA8390 is null)
                     {
-                        <text>
-                            Calculated from the deviations: K<sub>V</sub> =
-                            <strong>@kvr.KV.ToString("F3")</strong>.
-                        </text>
-                    }
-                    else
-                    {
-                        <text>Calculated from the deviations after the next calculation.</text>
-                    }
+                        <text>&#8202;<strong>(not from this product &#8212; check it)</strong></text>
+                    }.
+                    Open the panel for these and for a custom lubricant.
                 </small>
             </div>
 
             <div class="form-group">
                 <div class="label-row">
-                    <label for="face-load-factor-k-h">Face Load Factor (K<sub>H&#946;</sub>)</label>
-                    @FaceLoadFactorDialog()
+                    <label for="lubrication-method">Lubrication Method</label>
+                    <DialogButton Title="Lubrication Method &#8212; ISO/TR 13989-1 Eq. (22)" MaxWidth="620">
+                        <Intro>
+                            The method does not change the flash temperature, which is set by the
+                            contact itself. It changes how well the heat leaves the teeth, and so
+                            how hot the <em>bulk</em> runs &#8212; and the contact temperature is the
+                            sum of the two.
+                        </Intro>
+                        <ChildContent>
+                            <table class="info-table">
+                                <thead>
+                                    <tr><th>Method</th><th class="num">X<sub>S</sub></th><th>Effect</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="@(engine.LubricationMethod == LubricationMethod.Spray ? "is-current" : null)">
+                                        <td>Injected spray</td><td class="num">1.2</td>
+                                        <td>Heat transfer into the oil is impeded; the bulk runs hottest</td>
+                                    </tr>
+                                    <tr class="@(engine.LubricationMethod == LubricationMethod.Dip ? "is-current" : null)">
+                                        <td>Dip (splash)</td><td class="num">1.0</td>
+                                        <td>The reference case; also a mesh with an additional cooling spray</td>
+                                    </tr>
+                                    <tr class="@(engine.LubricationMethod == LubricationMethod.Submerged ? "is-current" : null)">
+                                        <td>Submerged in oil</td><td class="num">0.2</td>
+                                        <td>Only with sufficient cooling</td>
+                                    </tr>
+                                    <tr class="@(engine.LubricationMethod == LubricationMethod.Grease ? "is-current" : null)">
+                                        <td>Grease</td><td class="num">1.2</td>
+                                        <td>
+                                            Outside the standard's scope; taken as a spray because
+                                            grease does not circulate. Use the base oil's viscosity
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </ChildContent>
+                        <Footer>
+                            &#920;<sub>M</sub> = &#920;<sub>oil</sub> +
+                            0.47&#183;X<sub>S</sub>&#183;X<sub>mp</sub>&#183;&#920;<sub>flm</sub>.
+                            Scuffing is the only check in this module that the method reaches.
+                        </Footer>
+                    </DialogButton>
                 </div>
-                <div class="input-group">
-                    <input id="face-load-factor-k-h" type="number" step="0.01" min="1" @bind="KhbShown" />
-                    <span class="unit">-</span>
-                </div>
-                <small style="color: #6c757d; font-size: 12px;">
-                    @if (engine.UseDirectFaceLoadFactor)
-                    {
-                        <text>
-                            Entered directly; K<sub>F&#946;</sub> follows from it per ISO 6336-1
-                            Eq. (69). Open the dialog to calculate it from the mesh misalignment
-                            and shaft deflection instead.
-                        </text>
-                    }
-                    else
-                    {
-                        @if (engine.FaceLoadFactorFlank > 0)
-                        {
-                            <text>
-                                Calculated per ISO 6336-1 Clause 7.5, Method C:
-                                K<sub>H&#946;</sub> = <strong>@engine.FaceLoadFactorFlank.ToString("F3")</strong>
-                                after the last calculation.
-                            </text>
-                        }
-                        else
-                        {
-                            <text>
-                                Calculated per ISO 6336-1 Clause 7.5, Method C, from the shaft and
-                                the flank tolerances &#8212; the value appears after the next
-                                calculation.
-                            </text>
-                        }
-                    }
-                </small>
+                <select id="lubrication-method" @bind="engine.LubricationMethod" @bind:after="OnLubricationMethodChanged">
+                    <option value="@LubricationMethod.Spray">Injected spray</option>
+                    <option value="@LubricationMethod.Dip">Dip (splash)</option>
+                    <option value="@LubricationMethod.Submerged">Submerged in oil</option>
+                    <option value="@LubricationMethod.Grease">Grease</option>
+                </select>
+                @if (engine.LubricationMethod == LubricationMethod.Grease)
+                {
+                    <small class="field-note">
+                        Grease is taken at X<sub>S</sub> = 1.2, as for a spray &#8212; it does not
+                        circulate, so it carries heat away no better. In the lubricant panel, give
+                        the <strong>base oil's</strong> viscosities and density, not the NLGI
+                        consistency, and <strong>still set a base oil type</strong>: a grease is a
+                        base oil plus a thickener, so it has one. ISO/TR 13989 and ISO/TR 15144 are
+                        written for oils, so the scuffing and micropitting results are a guide
+                        rather than a rating.
+                    </small>
+                }
             </div>
 
             <div class="form-group">
-                <label for="transverse-load-factor-k-h">Transverse Load Factor (K<sub>H&#945;</sub>)</label>
-                <div class="input-group">
-                    <input id="transverse-load-factor-k-h" type="number" value="@engine.TransverseLoadFactorFlank.ToString("F3")" readonly />
-                    <span class="unit">-</span>
-                </div>
-                <small style="color: #6c757d; font-size: 12px;">
-                    Always from ISO 6336-1 Clause 8 &#8212; it follows from the mesh stiffness,
-                    the tolerance class and the load, with no free choice to make.
-                </small>
+                <label for="oil-temperature-oil">Oil Temperature (&#920;<sub>oil</sub>)</label>
+                <select id="oil-temperature-oil" @bind="OilTemperatureSource">
+                    <option value="direct">Entered directly</option>
+                    <option value="ambient">Estimate: ambient + rise</option>
+                </select>
             </div>
+
+            @if (engine.OilTemperatureFromAmbient)
+            {
+                <div class="form-group">
+                    <div class="dual-field">
+                        <div class="dual-box">
+                            <span class="dual-cap">Ambient (&#176;C)</span>
+                            <input aria-label="Ambient temperature in degrees C" type="number" step="1" @bind="engine.AmbientTemperature" />
+                        </div>
+                        <div class="dual-box">
+                            <span class="dual-cap">Rise (K)</span>
+                            <input aria-label="Oil temperature rise in K" type="number" step="1" min="0" @bind="engine.OilTemperatureRise" />
+                        </div>
+                    </div>
+                    <small class="field-note">
+                        &#920;<sub>oil</sub> =
+                        <strong>@((engine.AmbientTemperature + engine.OilTemperatureRise).ToString("F0")) &#176;C</strong>.
+                        The rise is your own figure &#8212; this module does not model a thermal
+                        network, and a guessed one would be worse than asking.
+                    </small>
+                </div>
+            }
+            else
+            {
+                <div class="form-group">
+                    <div class="input-group">
+                        <input aria-label="Oil temperature in degrees C" type="number" step="1" @bind="engine.OilTemperatureDirect" />
+                        <span class="unit">&#176;C</span>
+                    </div>
+                </div>
+            }
+
         </div>
 
         <!-- Power Data Card -->
@@ -929,7 +791,7 @@
                         <option value="@value">@label</option>
                     }
                 </select>
-                <small style="color: #6c757d; font-size: 12px;">
+                <small class="field-note">
                     The named cases are the row for a uniform prime mover.
                 </small>
             </div>
@@ -992,7 +854,7 @@
                     <input type="checkbox" @bind="engine.OptimumLifeConditions" />
                     <span>Optimum conditions for the long-life range (Y<sub>NT</sub> = Z<sub>NT</sub> = 1.0)</span>
                 </label>
-                <small style="color: #6c757d; font-size: 12px;">
+                <small class="field-note">
                     ISO 6336 allows this only with optimum material, manufacturing and lubrication
                     backed by experience. Leave unchecked for the conservative descending curve.
                 </small>
@@ -1003,7 +865,7 @@
                     <input type="checkbox" @bind="engine.LimitedPittingPermissible" />
                     <span>A certain amount of pitting is permissible on the flank</span>
                 </label>
-                <small style="color: #6c757d; font-size: 12px;">
+                <small class="field-note">
                     Selects the second row of the ISO 6336-2 Table 2 life curve for through- and
                     surface-hardened steels: the knee of Z<sub>NT</sub> moves from 5&#183;10<sup>7</sup>
                     to 10<sup>9</sup> cycles, raising the permissible contact stress in the long-life
@@ -1012,6 +874,145 @@
             </div>
         </div>
 
+        <!-- Load Factors Card -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="settings" Size="medium" Style="solid" />
+                <h2>Load Factors</h2>
+            </div>
+
+            <div class="form-group">
+                <div class="label-row">
+                    <label for="dynamic-factor-k-v">Dynamic Factor (K<sub>V</sub>)</label>
+                    @DynamicFactorDialog()
+                </div>
+                <div class="input-group">
+                    <input id="dynamic-factor-k-v" type="number" step="0.01" min="1" @bind="KvShown" />
+                    <span class="unit">-</span>
+                </div>
+                <small class="field-note">
+                    @if (engine.UseDirectDynamicFactor)
+                    {
+                        <text>
+                            Entered directly. Open the dialog to calculate it from the tooth
+                            deviations instead (ISO 6336-1 Clause 6, Method B).
+                        </text>
+                    }
+                    else if (engine.DynamicResult is { Valid: true } kvr)
+                    {
+                        <text>
+                            Calculated from the deviations: K<sub>V</sub> =
+                            <strong>@kvr.KV.ToString("F3")</strong>.
+                        </text>
+                    }
+                    else
+                    {
+                        <text>Calculated from the deviations after the next calculation.</text>
+                    }
+                </small>
+            </div>
+
+            <div class="form-group">
+                <div class="label-row">
+                    <label for="face-load-factor-k-h">Face Load Factor (K<sub>H&#946;</sub>)</label>
+                    @FaceLoadFactorDialog()
+                </div>
+                <div class="input-group">
+                    <input id="face-load-factor-k-h" type="number" step="0.01" min="1" @bind="KhbShown" />
+                    <span class="unit">-</span>
+                </div>
+                <small class="field-note">
+                    @if (engine.UseDirectFaceLoadFactor)
+                    {
+                        <text>
+                            Entered directly; K<sub>F&#946;</sub> follows from it per ISO 6336-1
+                            Eq. (69). Open the dialog to calculate it from the mesh misalignment
+                            and shaft deflection instead.
+                        </text>
+                    }
+                    else
+                    {
+                        @if (engine.FaceLoadFactorFlank > 0)
+                        {
+                            <text>
+                                Calculated per ISO 6336-1 Clause 7.5, Method C:
+                                K<sub>H&#946;</sub> = <strong>@engine.FaceLoadFactorFlank.ToString("F3")</strong>
+                                after the last calculation.
+                            </text>
+                        }
+                        else
+                        {
+                            <text>
+                                Calculated per ISO 6336-1 Clause 7.5, Method C, from the shaft and
+                                the flank tolerances &#8212; the value appears after the next
+                                calculation.
+                            </text>
+                        }
+                    }
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label for="transverse-load-factor-k-h">Transverse Load Factor (K<sub>H&#945;</sub>)</label>
+                <div class="input-group">
+                    <input id="transverse-load-factor-k-h" type="number" value="@engine.TransverseLoadFactorFlank.ToString("F3")" readonly />
+                    <span class="unit">-</span>
+                </div>
+                <small class="field-note">
+                    Always from ISO 6336-1 Clause 8 &#8212; it follows from the mesh stiffness,
+                    the tolerance class and the load, with no free choice to make.
+                </small>
+            </div>
+        </div>
+
+        <!-- Materials & Lubrication Card -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="material" Size="medium" Style="solid" />
+                <h2>Materials</h2>
+            </div>
+
+            <div class="form-group">
+                <label for="pinion-material">Pinion Material</label>
+                <select id="pinion-material" @bind="selectedMaterial1Index">
+                    @for (int i = 0; i < gearMaterials.Count; i++)
+                    {
+                        <option value="@i">@gearMaterials[i].Label@(gearMaterials[i].IsCustom ? " · mine" : "")</option>
+                    }
+                </select>
+                @if (gearMaterials.Any())
+                {
+                    <div class="material-info">
+                        &#963;<sub>Flim</sub> = @gearMaterials[selectedMaterial1Index].BendingFatigueLimit.ToString("F0") MPa |
+                        &#963;<sub>Hlim</sub> = @gearMaterials[selectedMaterial1Index].ContactFatigueLimit.ToString("F0") MPa
+                        (ISO 6336-5 @gearMaterials[selectedMaterial1Index].Quality, @gearMaterials[selectedMaterial1Index].SurfaceHardnessIso.ToString("F0") HV/HBW)
+                    </div>
+                }
+            </div>
+
+            <div class="form-group">
+                <label for="internal-internal-gear-material-wheel-materi">@(Internal ? "Internal Gear Material" : "Wheel Material")</label>
+                <select id="internal-internal-gear-material-wheel-materi" @bind="selectedMaterial2Index">
+                    @for (int i = 0; i < gearMaterials.Count; i++)
+                    {
+                        <option value="@i">@gearMaterials[i].Label@(gearMaterials[i].IsCustom ? " · mine" : "")</option>
+                    }
+                </select>
+                @if (gearMaterials.Any())
+                {
+                    <div class="material-info">
+                        &#963;<sub>Flim</sub> = @gearMaterials[selectedMaterial2Index].BendingFatigueLimit.ToString("F0") MPa |
+                        &#963;<sub>Hlim</sub> = @gearMaterials[selectedMaterial2Index].ContactFatigueLimit.ToString("F0") MPa
+                        (ISO 6336-5 @gearMaterials[selectedMaterial2Index].Quality, @gearMaterials[selectedMaterial2Index].SurfaceHardnessIso.ToString("F0") HV/HBW)
+                    </div>
+                }
+                <small class="field-note">
+                    Grades, their ISO 6336-5 classification and your own additions live in the
+                    <a href="materials">material database</a>.
+                </small>
+            </div>
+
+        </div>
     </div>
 
     <ValidationAlert Messages="validationMessages" />
@@ -1113,10 +1114,10 @@ else
             @if (engine.ProfileShiftCoeff1 < engine.MinProfileShift1 || engine.ProfileShiftCoeff2 < engine.MinProfileShift2)
             {
                 <div class="alert alert-warning" style="margin: 16px;">
-                    <ModuleIcon Type="warning" Size="small" Style="default" CustomStyle="margin-right: 8px;" />
-                    <strong>Undercut:</strong> at least one gear has x below the undercut limit x<sub>min</sub>.
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>Undercut:</strong> at least one gear has x below the undercut limit x<sub>min</sub>.
                     The generating rack cuts into the involute flank, which shortens the usable profile
-                    and weakens the root. Increase the profile shift or the number of teeth.
+                    and weakens the root. Increase the profile shift or the number of teeth.</div>
                 </div>
             }
         </div>
@@ -1178,10 +1179,10 @@ else
             @if (engine.TipClearance < 0.1 * engine.NormalModule)
             {
                 <div class="alert alert-danger" style="margin: 16px;">
-                    <ModuleIcon Type="warning" Size="small" Style="default" CustomStyle="margin-right: 8px;" />
-                    <strong>Tip clearance too small:</strong> c = @engine.TipClearance.ToString("F3") mm is below
+                    <ModuleIcon Type="error" Size="small" Style="default" />
+                    <div><strong>Tip clearance too small:</strong> c = @engine.TipClearance.ToString("F3") mm is below
                     0.1&#183;m<sub>n</sub>. At this center distance the tip of one gear can foul the root of the
-                    other. Increase the center distance or reduce the tip diameters.
+                    other. Increase the center distance or reduce the tip diameters.</div>
                 </div>
             }
         </div>
@@ -1291,7 +1292,7 @@ else
 
         <!-- Contact Ratios -->
         <div class="card">
-            <div class="card-header"><ModuleIcon Type="contact" Size="medium" Style="solid" /><h2>Contact Ratios &amp; Meshing</h2></div>
+            <div class="card-header"><ModuleIcon Type="gear-pair" Size="medium" Style="solid" /><h2>Contact Ratios &amp; Meshing</h2></div>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Min. Req.</th><th>Status</th></tr></thead>
                 <tbody>
@@ -1359,7 +1360,7 @@ else
 
         <!-- Load Factors -->
         <div class="card">
-            <div class="card-header"><ModuleIcon Type="force" Size="medium" Style="solid" /><h2>Load Factors (ISO 6336-1)</h2></div>
+            <div class="card-header"><ModuleIcon Type="settings" Size="medium" Style="solid" /><h2>Load Factors (ISO 6336-1)</h2></div>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
@@ -1410,7 +1411,7 @@ else
 
             @if (engine.DynamicResult is { Valid: true } dyn)
             {
-                <h4 style="margin: 20px 16px 8px; color: #495057;">K<sub>V</sub> breakdown (ISO 6336-1 Method B)</h4>
+                <h4 class="card-subhead">K<sub>V</sub> breakdown (ISO 6336-1 Method B)</h4>
                 <table class="results-table">
                     <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                     <tbody>
@@ -1431,7 +1432,10 @@ else
 
                 @foreach (var wmsg in dyn.Warnings)
                 {
-                    <div class="alert alert-warning" style="margin: 12px 16px;">@wmsg</div>
+                    <div class="alert alert-warning" style="margin: 12px 16px;">
+                        <ModuleIcon Type="warning" Size="small" Style="default" />
+                        <div>@wmsg</div>
+                    </div>
                 }
                 @if (Internal)
                 {
@@ -1448,7 +1452,10 @@ else
             {
                 @foreach (var n in sdNotes.Notes)
                 {
-                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">@n</div>
+                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">
+                        <ModuleIcon Type="warning" Size="small" Style="default" />
+                        <div>@n</div>
+                    </div>
                 }
             }
 
@@ -1456,7 +1463,10 @@ else
             {
                 @foreach (var n in flNotes.Notes)
                 {
-                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">@n</div>
+                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">
+                        <ModuleIcon Type="warning" Size="small" Style="default" />
+                        <div>@n</div>
+                    </div>
                 }
             }
 
@@ -1491,11 +1501,17 @@ else
 
             @if (engine.Tolerance1?.Warning != null)
             {
-                <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;"><strong>Gear 1:</strong> @engine.Tolerance1.Warning</div>
+                <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>Gear 1:</strong> @engine.Tolerance1.Warning</div>
+                </div>
             }
             @if (engine.Tolerance2?.Warning != null)
             {
-                <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;"><strong>Gear 2:</strong> @engine.Tolerance2.Warning</div>
+                <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>Gear 2:</strong> @engine.Tolerance2.Warning</div>
+                </div>
             }
 
             <div class="note-box">
@@ -1527,7 +1543,7 @@ else
                     </tbody>
                 </table>
 
-                <h4 style="margin: 20px 16px 8px; color: #495057;">Base tangent length (span measurement)</h4>
+                <h4 class="card-subhead">Base tangent length (span measurement)</h4>
                 <table class="results-table">
                     <thead><tr><th>Description</th><th>Symbol</th><th>Gear 1</th><th>Gear 2</th><th>Unit</th></tr></thead>
                     <tbody>
@@ -1547,14 +1563,20 @@ else
                 </table>
                 @if (m1.SpanWarning != null)
                 {
-                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;"><strong>Gear 1:</strong> @m1.SpanWarning</div>
+                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">
+                        <ModuleIcon Type="warning" Size="small" Style="default" />
+                        <div><strong>Gear 1:</strong> @m1.SpanWarning</div>
+                    </div>
                 }
                 @if (m2.SpanWarning != null)
                 {
-                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;"><strong>Gear 2:</strong> @m2.SpanWarning</div>
+                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">
+                        <ModuleIcon Type="warning" Size="small" Style="default" />
+                        <div><strong>Gear 2:</strong> @m2.SpanWarning</div>
+                    </div>
                 }
 
-                <h4 style="margin: 20px 16px 8px; color: #495057;">
+                <h4 class="card-subhead">
                     @if (Internal)
                     {
                         <text>Dimension over balls (gear 1) / between balls M<sub>i</sub> (gear 2)</text>
@@ -1582,14 +1604,20 @@ else
                 </table>
                 @if (m1.BallWarning != null)
                 {
-                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;"><strong>Gear 1:</strong> @m1.BallWarning</div>
+                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">
+                        <ModuleIcon Type="warning" Size="small" Style="default" />
+                        <div><strong>Gear 1:</strong> @m1.BallWarning</div>
+                    </div>
                 }
                 @if (m2.BallWarning != null)
                 {
-                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;"><strong>Gear 2:</strong> @m2.BallWarning</div>
+                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">
+                        <ModuleIcon Type="warning" Size="small" Style="default" />
+                        <div><strong>Gear 2:</strong> @m2.BallWarning</div>
+                    </div>
                 }
 
-                <h4 style="margin: 20px 16px 8px; color: #495057;">Chordal tooth thickness (gear tooth caliper)</h4>
+                <h4 class="card-subhead">Chordal tooth thickness (gear tooth caliper)</h4>
                 <table class="results-table">
                     <thead><tr><th>Description</th><th>Symbol</th><th>Gear 1</th><th>Gear 2</th><th>Unit</th></tr></thead>
                     <tbody>
@@ -1601,11 +1629,17 @@ else
 
                 @foreach (var n in m1.Notes)
                 {
-                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;"><strong>Gear 1:</strong> @n</div>
+                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">
+                        <ModuleIcon Type="warning" Size="small" Style="default" />
+                        <div><strong>Gear 1:</strong> @n</div>
+                    </div>
                 }
                 @foreach (var n in m2.Notes)
                 {
-                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;"><strong>Gear 2:</strong> @n</div>
+                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">
+                        <ModuleIcon Type="warning" Size="small" Style="default" />
+                        <div><strong>Gear 2:</strong> @n</div>
+                    </div>
                 }
             }
         </div>
@@ -1633,7 +1667,10 @@ else
 
                 @foreach (var n in bl.Notes)
                 {
-                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">@n</div>
+                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">
+                        <ModuleIcon Type="warning" Size="small" Style="default" />
+                        <div>@n</div>
+                    </div>
                 }
 
                 @if (engine.AllowanceNote != null)
@@ -1689,7 +1726,8 @@ else
             @if (engine.ToothFormWarning1 != null || engine.ToothFormWarning2 != null)
             {
                 <div class="alert alert-warning" style="margin: 16px;">
-                    <strong>Tooth form note:</strong>
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>Tooth form note:</strong>
                     @if (engine.ToothFormWarning1 != null)
                     {
                         <div>Gear 1: @engine.ToothFormWarning1</div>
@@ -1697,7 +1735,7 @@ else
                     @if (engine.ToothFormWarning2 != null)
                     {
                         <div>Gear 2: @engine.ToothFormWarning2</div>
-                    }
+                    }</div>
                 </div>
             }
             <div class="note-box">
@@ -1749,7 +1787,7 @@ else
 
             @if (engine.LubricantFilmResult is { } film)
             {
-                <h4 style="margin: 20px 16px 8px; color: #495057;">Lubricant film factors (ISO 6336-2 Method B)</h4>
+                <h4 class="card-subhead">Lubricant film factors (ISO 6336-2 Method B)</h4>
                 <table class="results-table">
                     <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                     <tbody>
@@ -1766,20 +1804,26 @@ else
                 </table>
                 @if (film.Warning != null)
                 {
-                    <div class="alert alert-warning" style="margin: 12px 16px;">@film.Warning</div>
+                    <div class="alert alert-warning" style="margin: 12px 16px;">
+                        <ModuleIcon Type="warning" Size="small" Style="default" />
+                        <div>@film.Warning</div>
+                    </div>
                 }
             }
 
             @if (engine.ContactFactorWarning != null)
             {
-                <div class="alert alert-warning" style="margin: 12px 16px;">@engine.ContactFactorWarning</div>
+                <div class="alert alert-warning" style="margin: 12px 16px;">
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div>@engine.ContactFactorWarning</div>
+                </div>
             }
         </div>
 
         <!-- Scuffing -->
         <div class="card">
             <div class="card-header"><ModuleIcon Type="surface" Size="medium" Style="solid" /><h2>Scuffing (ISO/TR 13989)</h2></div>
-            <h3 style="margin: 0 16px 8px; font-size: 15px; color: #2c3e50;">Flash Temperature Method (Part 1)</h3>
+            <h3 class="card-subhead">Flash Temperature Method (Part 1)</h3>
             @if (engine.Scuffing is { Valid: true } sc)
             {
                 <table class="results-table">
@@ -1808,12 +1852,15 @@ else
 
                 @foreach (var n in sc.Notes)
                 {
-                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">@n</div>
+                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">
+                        <ModuleIcon Type="warning" Size="small" Style="default" />
+                        <div>@n</div>
+                    </div>
                 }
 
                 @if (engine.ScuffingIntegral is { Valid: true } si)
                 {
-                    <h3 style="margin: 24px 16px 8px; font-size: 15px; color: #2c3e50;">
+                    <h3 class="card-subhead">
                         Cross-check &#8212; Integral Temperature Method (ISO/TR 13989-2)
                     </h3>
                     <table class="results-table">
@@ -1838,7 +1885,10 @@ else
 
                     @foreach (var n in si.Notes)
                     {
-                        <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">@n</div>
+                        <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">
+                            <ModuleIcon Type="warning" Size="small" Style="default" />
+                            <div>@n</div>
+                        </div>
                     }
 
                     <div class="note-box">
@@ -1922,7 +1972,10 @@ else
 
                 @foreach (var n in mp.Notes)
                 {
-                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">@n</div>
+                    <div class="alert alert-warning" style="margin: 12px 16px; font-size: 13px;">
+                        <ModuleIcon Type="warning" Size="small" Style="default" />
+                        <div>@n</div>
+                    </div>
                 }
 
                 <div class="note-box">
@@ -2111,15 +2164,24 @@ else
             }
             else if (engine.MinRootSafety < GearPairEngine.MinSafetyFactorRoot * 0.8 || engine.MinFlankSafety < GearPairEngine.MinSafetyFactorFlank * 0.8)
             {
-                <div class="alert alert-danger" style="margin-top: 16px;"><ModuleIcon Type="warning" Size="small" Style="default" CustomStyle="margin-right: 8px;" /> <strong>Warning:</strong> Design is unsafe! Safety factor well below the ISO 6336 minimum requirement.</div>
+                <div class="alert alert-danger" style="margin-top: 16px;">
+                    <ModuleIcon Type="error" Size="small" Style="default" />
+                    <div><strong>Warning:</strong> Design is unsafe! Safety factor well below the ISO 6336 minimum requirement.</div>
+                </div>
             }
             else if (engine.MinRootSafety < GearPairEngine.MinSafetyFactorRoot || engine.MinFlankSafety < GearPairEngine.MinSafetyFactorFlank)
             {
-                <div class="alert alert-warning" style="margin-top: 16px;"><ModuleIcon Type="warning" Size="small" Style="default" CustomStyle="margin-right: 8px;" /> <strong>Note:</strong> Safety factors are marginal. Consider increasing module or face width.@ValiditySentence()</div>
+                <div class="alert alert-warning" style="margin-top: 16px;">
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>Note:</strong> Safety factors are marginal. Consider increasing module or face width.@ValiditySentence()</div>
+                </div>
             }
             else if (engine.TransverseContactRatio < 1.2)
             {
-                <div class="alert alert-warning" style="margin-top: 16px;"><ModuleIcon Type="warning" Size="small" Style="default" CustomStyle="margin-right: 8px;" /> <strong>Note:</strong> Contact ratio is below 1.2. Smooth operation may be affected.@ValiditySentence()</div>
+                <div class="alert alert-warning" style="margin-top: 16px;">
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>Note:</strong> Contact ratio is below 1.2. Smooth operation may be affected.@ValiditySentence()</div>
+                </div>
             }
             else if (OtherCriteriaFalling() is var falling && (falling.Count > 0 || engine.OutsideValidatedRange.Count > 0))
             {
@@ -2129,13 +2191,19 @@ else
                    but they do stop it claiming everything passed. The same goes for a result
                    calculated outside the standard's validated range (Nov 2026 gear report,
                    D-03/D-11): the default internal pair, at Σx = −0,59, read "meet ISO 6336". *@
-                <div class="alert alert-warning" style="margin-top: 16px;"><ModuleIcon Type="warning" Size="small" Style="default" CustomStyle="margin-right: 8px;" /> <strong>Note:</strong> @("The tooth root and flank safety factors meet the required minima"
+                <div class="alert alert-warning" style="margin-top: 16px;">
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>Note:</strong> @("The tooth root and flank safety factors meet the required minima"
                     + (falling.Count > 0 ? ", but " + string.Join("; ", falling) : "") + "."
                     + ValiditySentence()) Read those sections before accepting the design.</div>
+                </div>
             }
             else
             {
-                <div class="alert alert-success" style="margin-top: 16px;"><ModuleIcon Type="check" Size="small" Style="default" CustomStyle="margin-right: 8px;" /> <strong>OK:</strong> Tooth root and flank meet ISO 6336, and the scuffing and micropitting checks above are satisfied.</div>
+                <div class="alert alert-success" style="margin-top: 16px;">
+                    <ModuleIcon Type="check" Size="small" Style="default" />
+                    <div><strong>OK:</strong> Tooth root and flank meet ISO 6336, and the scuffing and micropitting checks above are satisfied.</div>
+                </div>
             }
 
             <div class="note-box below">
@@ -2195,13 +2263,6 @@ else
 }
 
 <style>
-    .material-info {
-        font-size: 11px;
-        color: #6c757d;
-        margin-top: 4px;
-        padding-left: 4px;
-    }
-
     .results-table {
         width: 100%;
         border-collapse: collapse;
@@ -2364,14 +2425,6 @@ else
         text-align: center !important;
     }
 
-    .btn-info {
-        background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
-        color: white;
-    }
-
-    .btn-info:hover {
-        background: linear-gradient(135deg, #138496 0%, #117a8b 100%);
-    }
 </style>
 
 <ModuleContent Module="@ModuleKey" />
@@ -2506,7 +2559,7 @@ else
                         <input aria-label="Gear 2 allowance A_sni2" type="number" step="1" max="0" @bind="asni2Micron" style="margin-left:8px;" />
                         <span class="unit">&#956;m</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         Both negative (teeth are thinned from nominal), upper first.
                     </small>
                 </div>
@@ -2520,7 +2573,7 @@ else
                         <input aria-label="Backlash, maximum" type="number" step="1" min="0" @bind="jMaxMicron" style="margin-left:8px;" />
                         <span class="unit">&#956;m</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         Leave the maximum at 0 to let the tolerance width come from the two gears'
                         ISO 1328-1 cumulative pitch tolerances F<sub>p</sub>.
                     </small>
@@ -2533,7 +2586,7 @@ else
                         <option value="@BacklashSplit.PinionOnly">All on the pinion</option>
                         <option value="@BacklashSplit.WheelOnly">All on the wheel</option>
                     </select>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         A backlash figure fixes only the <em>sum</em> of the two gears' allowances.
                     </small>
                 </div>
@@ -2552,7 +2605,7 @@ else
                             <input aria-label="Teeth spanned k, gear 2" type="number" step="1" min="0" @bind="engine.SpanTeeth2" />
                         </div>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         0 lets the calculator choose the k that puts the contact at mid-flank.
                         A W<sub>k</sub> dimension only means anything against the k it was measured
                         over, so enter the k from the drawing if it states one. The results show
@@ -2576,7 +2629,7 @@ else
                         <input aria-label="Gear 2 W_k, smallest permitted" type="number" step="0.001" min="0" @bind="engine.SpanLimitLower2" style="margin-left:8px;" />
                         <span class="unit">mm</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         Both sit <strong>below</strong> the theoretical W<sub>k</sub>, because the teeth are
                         thinned from nominal.
                         @if (RecommendedSpanTeeth(1) is { } k1 && RecommendedSpanTeeth(2) is { } k2)
@@ -2609,7 +2662,7 @@ else
                         <input aria-label="Gear 2, smallest permitted dimension between balls" type="number" step="0.001" min="0" @bind="engine.BallLimitLower2" style="margin-left:8px;" />
                         <span class="unit">mm</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         @if (Internal)
                         {
                             <text>
@@ -3047,7 +3100,7 @@ else
                             <option value="@LubricantType.PhosphateEster">Phosphate ester</option>
                             <option value="@LubricantType.TractionFluid">Traction fluid</option>
                         </select>
-                        <small style="color: #6c757d; font-size: 12px;">
+                        <small class="field-note">
                             A grease has one too &#8212; it is a base oil plus a thickener.
                             The base oil scales the friction coefficient and the scuffing
                             temperature through X<sub>L</sub>; it does not reach the pitting
@@ -3076,7 +3129,7 @@ else
                                    disabled="@(lp is not null)" />
                             <span class="unit">mm&#178;/s</span>
                         </div>
-                        <small style="color: #6c757d; font-size: 12px;">
+                        <small class="field-note">
                             What ISO 6336-2 uses, through the film factors Z<sub>L</sub>,
                             Z<sub>v</sub> and Z<sub>R</sub>. For a grease this is the
                             <strong>base oil's</strong> viscosity, not its NLGI consistency.
@@ -3090,7 +3143,7 @@ else
                                    placeholder="leave 0 to estimate" disabled="@(lp is not null)" />
                             <span class="unit">mm&#178;/s</span>
                         </div>
-                        <small style="color: #6c757d; font-size: 12px;">
+                        <small class="field-note">
                             The second data sheet point fixes the viscosity&#8211;temperature
                             slope, and so the viscosity at the operating temperature. Left at
                             0 it is estimated for a mineral oil &#8212; a synthetic has a
@@ -3105,7 +3158,7 @@ else
                                    disabled="@(lp is not null)" />
                             <span class="unit">kg/dm&#179;</span>
                         </div>
-                        <small style="color: #6c757d; font-size: 12px;">
+                        <small class="field-note">
                             Turns the kinematic viscosity into the dynamic one the scuffing
                             and micropitting equations need (&#951; = &#957;&#183;&#961;).
                             ~0.89 for a mineral oil, above 1.0 for a polyglycol.
@@ -3119,7 +3172,7 @@ else
                                    disabled="@(lp != null && lp.FzgStageA8390 != null)" />
                             <span class="unit">stage</span>
                         </div>
-                        <small style="color: #6c757d; font-size: 12px;">
+                        <small class="field-note">
                             <strong>The test variant matters.</strong> ISO/TR 13989 is
                             calibrated to <strong>A/8,3/90</strong> (ISO 14635-1). Data sheets
                             often also quote A/16,6/90; the two are different tests and their
@@ -3143,7 +3196,7 @@ else
                                 <input aria-label="Permissible film thickness lambda_GFP, entered directly" type="number" step="0.01" min="0" @bind="engine.PermissibleFilmThickness" />
                             </div>
                         </div>
-                        <small style="color: #6c757d; font-size: 12px;">
+                        <small class="field-note">
                             Leave &#955;<sub>GFP</sub> at 0 to read it off ISO/TR 15144-1 Annex A
                             Figure A.1 for this oil's grade and stage. That annex is informative
                             and the figure has to be digitised, so a test result for the oil in
@@ -3156,7 +3209,7 @@ else
                             <input type="checkbox" @bind="engine.AntiScuffAdditives" />
                             <span>Oil has anti-scuff (EP) additives</span>
                         </label>
-                        <small style="color: #6c757d; font-size: 12px;">
+                        <small class="field-note">
                             With EP additives a short contact exposure time raises the scuffing
                             temperature (Clause 10.3). That margin only holds while the exposure
                             time does not increase.
@@ -3201,7 +3254,7 @@ else
                     <option value="class">From the wheel's ISO 1328-1 class &#8212; Clause 6.4.3</option>
                     <option value="measured">Measured on the gears &#8212; enter them below</option>
                 </select>
-                <small style="color: #6c757d; font-size: 12px;">
+                <small class="field-note">
                     @if (engine.UseMeasuredDeviations)
                     {
                         <text>
@@ -3246,7 +3299,7 @@ else
                            readonly="@(!engine.UseMeasuredDeviations)" style="margin-left:8px;" />
                     <span class="unit">&#956;m</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">0 is conservative (no running-in benefit)</small>
+                <small class="field-note">0 is conservative (no running-in benefit)</small>
             </div>
 
             @if (!engine.UseMeasuredDeviations && engine.BasePitchDeviation <= 0)
@@ -3320,7 +3373,7 @@ else
                         <option value="@ShaftDeflectionSource.Manual">Enter f_sh directly (from a shaft analysis)</option>
                         <option value="@ShaftDeflectionSource.Neglected">Neglect &#8212; rigid shaft, f_sh = 0</option>
                     </select>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         This calculator does not model shafts. Eq. 57 is the standard's approximate
                         method: it reduces the shaft to a span, an offset and a diameter.
                         <strong>Neglecting f_sh is not conservative.</strong>
@@ -3345,7 +3398,7 @@ else
                             <input id="bearing-span-l" type="number" step="1" min="0" @bind="engine.ShaftBearingSpan" />
                             <span class="unit">mm</span>
                         </div>
-                        <small style="color: #6c757d; font-size: 12px;">
+                        <small class="field-note">
                             0 = assume 3&#183;b. Distance between the pinion shaft bearings.
                         </small>
                     </div>
@@ -3356,7 +3409,7 @@ else
                             <input id="pinion-offset-s" type="number" step="1" min="0" @bind="engine.PinionOffset" />
                             <span class="unit">mm</span>
                         </div>
-                        <small style="color: #6c757d; font-size: 12px;">
+                        <small class="field-note">
                             From the pinion mid-plane to the middle of the bearing span. 0 = centred.
                             Eq. 57 is drawn for s/l &#8804; 0.3.
                         </small>
@@ -3369,7 +3422,7 @@ else
                             <input aria-label="Shaft bore diameter" type="number" step="1" min="0" @bind="engine.ShaftBoreDiameter" style="margin-left:8px;" />
                             <span class="unit">mm</span>
                         </div>
-                        <small style="color: #6c757d; font-size: 12px;">
+                        <small class="field-note">
                             Outside diameter for bending, then the bore (0 = solid).
                             0 = assume d<sub>1</sub>/1.15.
                         </small>
@@ -3383,7 +3436,7 @@ else
                                 <option value="@a">@Iso6336ShaftDeflection.Description(a)</option>
                             }
                         </select>
-                        <small style="color: #6c757d; font-size: 12px;">
+                        <small class="field-note">
                             Match your layout against Figure 13, which shows where the torqued end sits
                             relative to the pinion. The sign of K&#8242; decides whether bending and torsion
                             add or partly cancel.
@@ -3395,7 +3448,7 @@ else
                             <input type="checkbox" @bind="engine.PinionCanStiffenShaft" />
                             <span>Pinion body can stiffen the shaft span</span>
                         </label>
-                        <small style="color: #6c757d; font-size: 12px;">
+                        <small class="field-note">
                             Uncheck for a pinion sliding on a feather key or a normal shrink fit.
                             Otherwise stiffening is taken when d<sub>1</sub>/d<sub>sh</sub> &#8805; 1.15.
                         </small>
@@ -3437,7 +3490,7 @@ else
                             <option value="@r.Key">@r.Label</option>
                         }
                     </select>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         Fills the two roughness fields with values typical of that route. They stay
                         editable &#8212; measured values always win.
                     </small>
@@ -3451,7 +3504,7 @@ else
                                @onchange="e => SetFlankRz(gear, e.Value?.ToString())" />
                         <span class="unit">&#956;m</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         Drives Z<sub>R</sub>. If you have R<sub>a</sub>, use R<sub>z</sub> &#8776; 6&#183;R<sub>a</sub>.
                     </small>
                 </div>
@@ -3465,7 +3518,7 @@ else
                                @onchange="e => SetFlankRa(gear, e.Value?.ToString())" />
                         <span class="unit">&#956;m</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         Drives the coefficient of friction in the scuffing and micropitting checks,
                         as R<sub>a</sub><sup>0.25</sup>. Left blank it is taken as R<sub>z</sub>/6 &#8212;
                         a rule of thumb, not a measurement: a drawing calling out R<sub>z</sub> 4.8 with
@@ -3481,7 +3534,7 @@ else
                                @onchange="e => SetTipRelief(gear, e.Value?.ToString())" />
                         <span class="unit">&#956;m</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         0 = unmodified profile. Both scuffing methods use it. ISO/TR 13989-2 only
                         credits it for ISO 1328-1 grade 6 or better, and says so in the results when
                         the grade is coarser than that.
@@ -3496,7 +3549,7 @@ else
                                @onchange="e => SetRootRz(gear, e.Value?.ToString())" />
                         <span class="unit">&#956;m</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         Drives Y<sub>RrelT</sub>. 10 &#956;m is the ISO 6336-3 reference test gear.
                     </small>
                 </div>
@@ -3509,7 +3562,7 @@ else
                                @onchange="e => SetBallDiameter(gear, e.Value?.ToString())" />
                         <span class="unit">mm</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         @if (Internal && gear == 2)
                         {
                             <text>
@@ -3552,7 +3605,7 @@ else
                                @onchange="e => SetBore(gear, e.Value?.ToString())" />
                         <span class="unit">mm</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         0 = solid. The only body dimension the calculation uses.
                     </small>
                 </div>
@@ -3596,7 +3649,7 @@ else
                                    @onchange="e => SetWebThickness(gear, e.Value?.ToString())" />
                             <span class="unit">mm</span>
                         </div>
-                        <small style="color: #6c757d; font-size: 12px;">
+                        <small class="field-note">
                             Less than the face width, or the web fills the blank.
                         </small>
                     </div>

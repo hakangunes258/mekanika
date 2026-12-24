@@ -85,7 +85,7 @@
                         <input id="axial-load-factor-e" type="number" step="0.01" @bind="eFactor" placeholder="e.g. 0.37" />
                         <span class="unit">-</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">From the bearing catalogue. Fa/Fr &gt; e switches to X = 0.4.</small>
+                    <small class="field-note">From the bearing catalogue. Fa/Fr &gt; e switches to X = 0.4.</small>
                 </div>
 
                 <div class="form-group">
@@ -102,7 +102,7 @@
                         <input id="static-axial-factor-y" type="number" step="0.01" @bind="y0Factor" placeholder="e.g. 0.88" />
                         <span class="unit">-</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">Used for P₀ = 0.5·F<sub>r</sub> + Y₀·F<sub>a</sub> (ISO 76).</small>
+                    <small class="field-note">Used for P₀ = 0.5·F<sub>r</sub> + Y₀·F<sub>a</sub> (ISO 76).</small>
                 </div>
             }
         </div>
@@ -115,7 +115,7 @@
             </div>
 
             <div class="form-group">
-                <label for="radial-load-fr">Radial Load (Fr)</label>
+                <label for="radial-load-fr">Radial Load (F<sub>r</sub>)</label>
                 <div class="input-group">
                     <input id="radial-load-fr" type="number" step="1" @bind="radialLoad" placeholder="e.g. 5000" />
                     <span class="unit">N</span>
@@ -123,14 +123,14 @@
             </div>
 
             <div class="form-group">
-                <label for="axial-load-fa">Axial Load (Fa)</label>
+                <label for="axial-load-fa">Axial Load (F<sub>a</sub>)</label>
                 @if (selectedBearingType == "Cylindrical")
                 {
                     <div class="input-group">
                         <input id="axial-load-fa" type="number" value="0" disabled style="background: #f8f9fa;" />
                         <span class="unit">N</span>
                     </div>
-                    <small style="color: #6c757d;">Cylindrical roller bearings support radial load only</small>
+                    <small class="field-note">Cylindrical roller bearings support radial load only</small>
                 }
                 else
                 {
@@ -138,7 +138,7 @@
                         <input type="number" step="1" @bind="axialLoad" placeholder="e.g. 2000" />
                         <span class="unit">N</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">Tapered bearings support both radial and axial loads</small>
+                    <small class="field-note">Tapered bearings support both radial and axial loads</small>
                 }
             </div>
 
@@ -154,12 +154,12 @@
         <!-- Factors -->
         <div class="card">
             <div class="card-header">
-                <ModuleIcon Type="info" Size="medium" Style="solid" />
+                <ModuleIcon Type="settings" Size="medium" Style="solid" />
                 <h2>Application Factors</h2>
             </div>
 
             <div class="form-group">
-                <label for="machine-factor-fw">Machine Factor (fw)</label>
+                <label for="machine-factor-fw">Machine Factor (f<sub>w</sub>)</label>
                 <select id="machine-factor-fw" @bind="selectedMachineFactor">
                     @foreach (var mf in BearingService.MachineFactors)
                     {
@@ -277,7 +277,8 @@ else
             @if (bearingLimitSpeed > 0 && speed > bearingLimitSpeed)
             {
                 <div class="alert alert-warning" style="margin-top: 16px;">
-                    ⚠️ <strong>Speed Warning:</strong> Operating speed (@speed rpm) exceeds limiting speed (@bearingLimitSpeed rpm).
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>Speed Warning:</strong> Operating speed (@speed rpm) exceeds limiting speed (@bearingLimitSpeed rpm).</div>
                 </div>
             }
             else if (bearingLimitSpeed <= 0)
@@ -363,13 +364,15 @@ else
             @if (basicLifeHours < 3000)
             {
                 <div class="alert alert-warning" style="margin-top: 16px;">
-                    ⚠️ <strong>Short Life (below 3 000 h, the threshold this page flags):</strong> Consider using a bearing with higher load rating.
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>Short Life (below 3 000 h, the threshold this page flags):</strong> Consider using a bearing with higher load rating.</div>
                 </div>
             }
             else if (basicLifeHours >= 20000)
             {
                 <div class="alert alert-success" style="margin-top: 16px;">
-                    ✓ <strong>Good:</strong> Bearing life is adequate for most applications.
+                    <ModuleIcon Type="check" Size="small" Style="default" />
+                    <div><strong>Good:</strong> Bearing life is adequate for most applications.</div>
                 </div>
             }
         </div>
@@ -399,13 +402,15 @@ else
             @if (staticSafety < 1.0)
             {
                 <div class="alert alert-danger" style="margin-top: 16px;">
-                    ❌ <strong>Danger:</strong> Static safety below 1.0 - risk of brinelling.
+                    <ModuleIcon Type="error" Size="small" Style="default" />
+                    <div><strong>Danger:</strong> Static safety below 1.0 - risk of brinelling.</div>
                 </div>
             }
             else if (staticSafety < 2.0)
             {
                 <div class="alert alert-warning" style="margin-top: 16px;">
-                    ⚠️ <strong>Note:</strong> Static safety is marginal. Consider higher load rating for shock loads.
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>Note:</strong> Static safety is marginal. Consider higher load rating for shock loads.</div>
                 </div>
             }
 
@@ -461,8 +466,6 @@ else
     .results-table td:nth-child(3) { text-align: right; font-weight: 500; font-family: 'Consolas', 'Courier New', monospace; }
     .results-table td:nth-child(4) { text-align: center; color: #666; }
 
-    .btn-info { background: linear-gradient(135deg, #17a2b8 0%, #138496 100%); color: white; }
-    .btn-info:hover { background: linear-gradient(135deg, #138496 0%, #117a8b 100%); }
 </style>
 
 <ModuleContent Module="roller-bearing" />

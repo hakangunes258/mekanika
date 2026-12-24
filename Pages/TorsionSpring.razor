@@ -25,7 +25,7 @@
             <div class="form-group">
                 <label for="wire-diameter-d">Wire Diameter (d)</label>
                 <div class="input-group">
-                    <select id="wire-diameter-d" @bind="engine.WireDiameter" @bind:after="ApplyAutomaticStrength" style="flex: 1; padding: 10px; border: 1px solid #ced4da; border-radius: 8px 0 0 8px;">
+                    <select id="wire-diameter-d" @bind="engine.WireDiameter" @bind:after="ApplyAutomaticStrength">
                         <option value="0">-- Select --</option>
                         @foreach (var d in TorsionSpringEngine.StandardWireDiameters)
                         {
@@ -37,7 +37,7 @@
             </div>
 
             <div class="form-group">
-                <label for="mean-coil-diameter-dm">Mean Coil Diameter (Dm)</label>
+                <label for="mean-coil-diameter-dm">Mean Coil Diameter (D<sub>m</sub>)</label>
                 <div class="input-group">
                     <input id="mean-coil-diameter-dm" type="number" step="0.1" @bind="engine.MeanCoilDiameter" placeholder="e.g. 15" />
                     <span class="unit">mm</span>
@@ -58,7 +58,7 @@
                     <option value="Right">Right-hand (clockwise)</option>
                     <option value="Left">Left-hand (counter-clockwise)</option>
                 </select>
-                <small style="color: #6c757d; font-size: 12px;">
+                <small class="field-note">
                     Drawing and manufacturing information. Either hand can be loaded either way, so this
                     on its own does not decide whether the coil tightens or opens &mdash; that is the next field.
                 </small>
@@ -73,7 +73,7 @@
                     <option value="Closing">Closing &mdash; the load winds the coil tighter (usual)</option>
                     <option value="Opening">Opening &mdash; the load unwinds the coil</option>
                 </select>
-                <small style="color: #6c757d; font-size: 12px;">
+                <small class="field-note">
                     A closing load shrinks the bore onto the mandrel. An opening load grows it, and the
                     curvature of the wire then counts in the stress; the spring also settles more and lasts shorter.
                 </small>
@@ -85,7 +85,7 @@
                     <input id="mandrel-diameter" type="number" step="0.1" @bind="engine.MandrelDiameter" placeholder="optional" />
                     <span class="unit">mm</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">
+                <small class="field-note">
                     Leave blank to skip the binding check. Without it the clearance cannot be computed.
                 </small>
             </div>
@@ -125,6 +125,53 @@
             </div>
         </div>
 
+        <!-- Operating Conditions Card -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="force" Size="medium" Style="solid" />
+                <h2>Operating Conditions</h2>
+            </div>
+
+            <p class="card-intro">
+                Enter angular deflections to calculate torques and stresses at each position.
+            </p>
+
+            <div class="form-group">
+                <label for="position-1-deflection-angle">Position 1 - Deflection Angle (α₁)</label>
+                <div class="input-group">
+                    <input id="position-1-deflection-angle" type="number" step="1" @bind="engine.Angle1Input" placeholder="e.g. 30" />
+                    <span class="unit">°</span>
+                </div>
+                <small class="field-note">Preload position (minimum operating angle)</small>
+            </div>
+
+            <div class="form-group">
+                <label for="position-2-deflection-angle">Position 2 - Deflection Angle (α₂)</label>
+                <div class="input-group">
+                    <input id="position-2-deflection-angle" type="number" step="1" @bind="engine.Angle2Input" placeholder="e.g. 90" />
+                    <span class="unit">°</span>
+                </div>
+                <small class="field-note">Maximum operating angle</small>
+            </div>
+
+            @if (engine.MeanCoilDiameter > 0 && engine.WireDiameter > 0 && engine.ActiveCoils > 0)
+            {
+                var tempRate = (engine.ElasticModulus * Math.Pow(engine.WireDiameter, 4)) /
+                               (3667 * engine.MeanCoilDiameter * engine.ActiveCoils);
+                <div class="note-box below">
+                    <strong>Estimated values:</strong><br />
+                    @if (engine.Angle1Input > 0)
+                    {
+                        <text>M₁ ≈ @((tempRate * engine.Angle1Input).ToString("F1")) Nmm (@((tempRate * engine.Angle1Input / 1000).ToString("F3")) Nm)<br /></text>
+                    }
+                    @if (engine.Angle2Input > 0)
+                    {
+                        <text>M₂ ≈ @((tempRate * engine.Angle2Input).ToString("F1")) Nmm (@((tempRate * engine.Angle2Input / 1000).ToString("F3")) Nm)</text>
+                    }
+                </div>
+            }
+        </div>
+
         <!-- Material Card -->
         <div class="card">
             <div class="card-header">
@@ -151,7 +198,7 @@
             </div>
 
             <div class="form-group">
-                <label for="tensile-strength-rm">Tensile Strength (Rm)</label>
+                <label for="tensile-strength-rm">Tensile Strength (R<sub>m</sub>)</label>
                 <div class="input-group">
                     <input id="tensile-strength-rm" type="number" step="10" @bind="engine.TensileStrength" @bind:after="() => tensileStrengthIsAutomatic = false" />
                     <span class="unit">MPa</span>
@@ -159,53 +206,6 @@
                 <TensileStrengthHint Grade="@selectedMaterial" WireDiameter="@engine.WireDiameter"
                                      IsAutomatic="@tensileStrengthIsAutomatic" OnReset="UseAutomaticStrength" />
             </div>
-        </div>
-
-        <!-- Operating Conditions Card -->
-        <div class="card">
-            <div class="card-header">
-                <ModuleIcon Type="force" Size="medium" Style="solid" />
-                <h2>Operating Conditions</h2>
-            </div>
-
-            <p style="font-size: 13px; color: #6c757d; margin-bottom: 16px;">
-                Enter angular deflections to calculate torques and stresses at each position.
-            </p>
-
-            <div class="form-group">
-                <label for="position-1-deflection-angle">Position 1 - Deflection Angle (α₁)</label>
-                <div class="input-group">
-                    <input id="position-1-deflection-angle" type="number" step="1" @bind="engine.Angle1Input" placeholder="e.g. 30" />
-                    <span class="unit">°</span>
-                </div>
-                <small style="color: #6c757d; font-size: 12px;">Preload position (minimum operating angle)</small>
-            </div>
-
-            <div class="form-group">
-                <label for="position-2-deflection-angle">Position 2 - Deflection Angle (α₂)</label>
-                <div class="input-group">
-                    <input id="position-2-deflection-angle" type="number" step="1" @bind="engine.Angle2Input" placeholder="e.g. 90" />
-                    <span class="unit">°</span>
-                </div>
-                <small style="color: #6c757d; font-size: 12px;">Maximum operating angle</small>
-            </div>
-
-            @if (engine.MeanCoilDiameter > 0 && engine.WireDiameter > 0 && engine.ActiveCoils > 0)
-            {
-                var tempRate = (engine.ElasticModulus * Math.Pow(engine.WireDiameter, 4)) /
-                               (3667 * engine.MeanCoilDiameter * engine.ActiveCoils);
-                <div class="info-box" style="padding: 12px; background: #e8f4fc; border-radius: 8px; font-size: 13px;">
-                    <strong>Estimated values:</strong><br />
-                    @if (engine.Angle1Input > 0)
-                    {
-                        <text>M₁ ≈ @((tempRate * engine.Angle1Input).ToString("F1")) Nmm (@((tempRate * engine.Angle1Input / 1000).ToString("F3")) Nm)<br /></text>
-                    }
-                    @if (engine.Angle2Input > 0)
-                    {
-                        <text>M₂ ≈ @((tempRate * engine.Angle2Input).ToString("F1")) Nmm (@((tempRate * engine.Angle2Input / 1000).ToString("F3")) Nm)</text>
-                    }
-                </div>
-            }
         </div>
     </div>
 
@@ -344,7 +344,7 @@ else
                         <tr><td>Recommended Mandrel Diameter (0,85·D<sub>i,min</sub>)</td><td>-</td><td>@engine.RecommendedMandrelDiameter.ToString("F2")</td><td>mm</td></tr>
                     </tbody>
                 </table>
-                <div class="info-box" style="margin-top: 16px; padding: 12px; background: #fff8e1; border-radius: 8px; font-size: 13px;">
+                <div class="note-box below">
                     <strong>Note:</strong> For a closing spring (wound in direction of load), the inner diameter decreases with deflection.
                     Ensure adequate mandrel clearance to prevent binding.
                 </div>
@@ -354,7 +354,7 @@ else
         <!-- Mechanical Properties -->
         <div class="card">
             <div class="card-header">
-                <ModuleIcon Type="geometry" Size="medium" Style="solid" />
+                <ModuleIcon Type="settings" Size="medium" Style="solid" />
                 <h2>Mechanical Properties</h2>
             </div>
             <table class="results-table">
@@ -405,7 +405,7 @@ else
         <!-- Stress Analysis -->
         <div class="card">
             <div class="card-header">
-                <ModuleIcon Type="force" Size="medium" Style="solid" />
+                <ModuleIcon Type="stress" Size="medium" Style="solid" />
                 <h2>Stress Analysis</h2>
             </div>
             <table class="results-table">
@@ -424,7 +424,7 @@ else
                 </tbody>
             </table>
 
-            <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+            <p class="card-note">
                 @(engine.LoadDirection == "Opening"
                     ? "The load opens the coil, so these stresses include the correction factor q for the curvature of the wire, as EN 13906-3 asks. The spring will also settle more than under a closing load."
                     : "The load closes the coil and is taken as static, so EN 13906-3 leaves the correction factor q for the curvature of the wire out of these stresses. The values for a changing load include it.")
@@ -444,7 +444,10 @@ else
             </div>
             @if (!engine.HasWorkingPosition)
             {
-                <div class="alert alert-info">No working angle was entered, so there is no load to judge. Enter α₁ or α₂ for the safety factors.</div>
+                <div class="alert alert-info">
+                    <ModuleIcon Type="info" Size="small" Style="default" />
+                    <div>No working angle was entered, so there is no load to judge. Enter α₁ or α₂ for the safety factors.</div>
+                </div>
             }
             else
             {
@@ -466,7 +469,8 @@ else
                 @if (engine.SafetyFactorStatic < 1.2)
                 {
                     <div class="alert alert-warning" style="margin-top: 16px;">
-                        <ModuleIcon Type="safety" Size="small" Style="default" /> <strong>Warning:</strong> Static safety factor is below 1.2. Consider using thicker wire or reducing deflection.
+                        <ModuleIcon Type="warning" Size="small" Style="default" />
+                        <div><strong>Warning:</strong> Static safety factor is below 1.2. Consider using thicker wire or reducing deflection.</div>
                     </div>
                 }
             }
@@ -477,7 +481,7 @@ else
         {
             <div class="card">
                 <div class="card-header">
-                    <ModuleIcon Type="force" Size="medium" Style="solid" />
+                    <ModuleIcon Type="life-time" Size="medium" Style="solid" />
                     <h2>If the Load Changes Often (EN 13906-3)</h2>
                 </div>
                 <table class="results-table">
@@ -496,7 +500,7 @@ else
 
                 @if (engine.SafetyFactorFatigue is double fatigue)
                 {
-                    <h4 style="color: #34495e; margin: 20px 0 12px 0; padding-left: 8px; border-left: 3px solid #3498db;">Fatigue Safety</h4>
+                    <h4 class="card-subhead">Fatigue Safety</h4>
                     <table class="results-table">
                         <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
                         <tbody>
@@ -514,7 +518,7 @@ else
                             </tr>
                         </tbody>
                     </table>
-                    <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+                    <p class="card-note">
                         <strong>Limit:</strong> straight-line fit to @engine.FatigueLine!.Source, kept at or just below
                         the printed lines. It covers the coil body, not a sharp bend in a leg, and a coil that does
                         not rub on its mandrel. It holds for 10⁷ cycles; no other number of cycles is stated because
@@ -524,7 +528,10 @@ else
                 }
                 else
                 {
-                    <div class="alert alert-warning" style="margin-top: 16px;">⚠️ <strong>No fatigue check.</strong> @engine.FatigueNote</div>
+                    <div class="alert alert-warning" style="margin-top: 16px;">
+                        <ModuleIcon Type="warning" Size="small" Style="default" />
+                        <div><strong>No fatigue check.</strong> @engine.FatigueNote</div>
+                    </div>
                 }
             </div>
         }
@@ -641,15 +648,6 @@ else
     }
 
     .results-table td:nth-child(4) { text-align: center; color: #666; }
-
-    .btn-info {
-        background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
-        color: white;
-    }
-
-    .btn-info:hover {
-        background: linear-gradient(135deg, #138496 0%, #117a8b 100%);
-    }
 
     .info-box {
         background: #e8f4fc;

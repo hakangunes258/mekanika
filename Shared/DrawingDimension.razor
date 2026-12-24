@@ -1,0 +1,77 @@
+@* One dimension on an InputDrawing, drawn the way a workshop drawing has it: two extension lines, a
+   line with arrows, the symbol and the value. Horizontal, or vertical with the text read from the
+   right. A dimension too short for its arrows has them outside (Outside), with the text at the
+   end of the first extension line. *@
+@using System.Globalization
+
+<g class="dim" data-field="@(Derived ? null : Field)" data-goto="@(Derived ? Field : null)" data-note="@Note">
+    <path class="dim-hit" d="@HitPath" />
+    <path class="dim-ext" d="@ExtensionPath" />
+    <path class="dim-line" d="@LinePath" />
+    <path class="dim-arrow" d="@ArrowPath" />
+    <text x="@F(TextX)" y="@F(TextY)" text-anchor="@(Outside ? "end" : "middle")" transform="@(Vertical && !Outside ? $"rotate(-90 {F(TextX)} {F(TextY)})" : null)">@Symbol<tspan class="dim-sub" dy="3">@Sub</tspan><tspan dy="-3">@(Value > 0 ? $" = {Value.ToString("0.###", CultureInfo.InvariantCulture)}" : "")@Suffix</tspan></text>
+</g>
+
+@code {
+    /// <summary>The id of the input this dimension belongs to.</summary>
+    [Parameter] public string? Field { get; set; }
+    /// <summary>Not an input itself but worked out from Field: a click still goes there, but the field does not mark it.</summary>
+    [Parameter] public bool Derived { get; set; }
+    [Parameter] public string? Note { get; set; }
+    [Parameter] public string Symbol { get; set; } = "";
+    [Parameter] public string Sub { get; set; } = "";
+    [Parameter] public string Suffix { get; set; } = "";
+    /// <summary>Printed after the symbol when it is above zero.</summary>
+    [Parameter] public double Value { get; set; }
+
+    [Parameter] public bool Vertical { get; set; }
+    [Parameter] public bool Outside { get; set; }
+
+    /// <summary>The two ends, along the dimension, the smaller number first.</summary>
+    [Parameter] public double From { get; set; }
+    [Parameter] public double To { get; set; }
+    /// <summary>Where the dimension line lies, across the dimension.</summary>
+    [Parameter] public double At { get; set; }
+    /// <summary>Where the extension lines leave the part, across the dimension.</summary>
+    [Parameter] public double FromEdge { get; set; }
+    [Parameter] public double ToEdge { get; set; }
+
+    private const double Arrow = 8, Half = 2.4;
+
+    private double Mid => (From + To) / 2;
+    /// <summary>Clear of the line, and a little more where a subscript hangs down.</summary>
+    private double Gap => Sub == "" ? 5 : 8;
+    private double TextX => Vertical ? (Outside ? At - 5 : At - Gap) : Mid;
+    private double TextY => Vertical ? (Outside ? From - 4 : Mid) : At - Gap;
+
+    private string LinePath => Outside
+        ? $"M{P(From - 18, At)}L{P(From, At)}M{P(To, At)}L{P(To + 18, At)}"
+        : $"M{P(From, At)}L{P(To, At)}";
+
+    private string HitPath => $"M{P(From - (Outside ? 18 : 0), At)}L{P(To + (Outside ? 18 : 0), At)}";
+
+    private string ExtensionPath => Extension(From, FromEdge) + Extension(To, ToEdge)
+        + (Outside ? $"M{P(From, At)}L{P(From, At - 48)}" : "");
+
+    private string ArrowPath
+    {
+        get
+        {
+            var direction = Outside ? -1 : 1;
+            return Tip(From, direction) + Tip(To, -direction);
+        }
+    }
+
+    private string Extension(double along, double edge)
+    {
+        var way = Math.Sign(At - edge);
+        return $"M{P(along, edge + 2 * way)}L{P(along, At + 5 * way)}";
+    }
+
+    private string Tip(double along, int direction)
+        => $"M{P(along, At)}L{P(along + direction * Arrow, At - Half)}L{P(along + direction * Arrow, At + Half)}Z";
+
+    private string P(double along, double across) => Vertical ? $"{F(across)} {F(along)}" : $"{F(along)} {F(across)}";
+
+    private static string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

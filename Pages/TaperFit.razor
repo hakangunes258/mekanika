@@ -23,7 +23,7 @@
             </div>
             
             <div class="form-group">
-                <label for="mean-diameter-dm">Mean Diameter (dm)</label>
+                <label for="mean-diameter-dm">Mean Diameter (d<sub>m</sub>)</label>
                 <div class="input-group">
                     <input id="mean-diameter-dm" type="number" step="0.001" @bind="engine.MeanDiameter" placeholder="e.g. 50" />
                     <span class="unit">mm</span>
@@ -39,7 +39,7 @@
             </div>
             
             <div class="form-group">
-                <label for="shaft-inner-diameter-di-for-hollow-shaft">Shaft Inner Diameter (di) - for hollow shaft</label>
+                <label for="shaft-inner-diameter-di-for-hollow-shaft">Shaft Inner Diameter (d<sub>i</sub>) - for hollow shaft</label>
                 <div class="input-group">
                     <input id="shaft-inner-diameter-di-for-hollow-shaft" type="number" step="0.001" @bind="engine.ShaftInnerDiameter" placeholder="0 for solid" />
                     <span class="unit">mm</span>
@@ -47,7 +47,7 @@
             </div>
             
             <div class="form-group">
-                <label for="hub-outer-diameter-da">Hub Outer Diameter (Da)</label>
+                <label for="hub-outer-diameter-da">Hub Outer Diameter (D<sub>a</sub>)</label>
                 <div class="input-group">
                     <input id="hub-outer-diameter-da" type="number" step="0.001" @bind="engine.HubOuterDiameter" placeholder="e.g. 90" />
                     <span class="unit">mm</span>
@@ -59,7 +59,7 @@
         <div class="card">
             <div class="card-header">
                 <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
-                <h2>Taper Settings & Surface</h2>
+                <h2>Taper, Surface & Friction</h2>
             </div>
             
             <div class="form-group">
@@ -82,8 +82,6 @@
                 </div>
             </div>
             
-            <hr style="margin: 16px 0; border: none; border-top: 1px solid #eee;" />
-            
             <div class="form-group">
                 <label for="axial-displacement-s">Axial Displacement (Δs)</label>
                 <div class="input-group">
@@ -92,10 +90,8 @@
                 </div>
             </div>
 
-            <hr style="margin: 16px 0; border: none; border-top: 1px solid #eee;" />
-
             <div class="form-group">
-                <label for="shaft-surface-roughness-rz">Shaft Surface Roughness (Rz)</label>
+                <label for="shaft-surface-roughness-rz">Shaft Surface Roughness (R<sub>z</sub>)</label>
                 <div class="input-group">
                     <input id="shaft-surface-roughness-rz" type="number" step="0.1" @bind="engine.ShaftRoughnessRz" />
                     <span class="unit">μm</span>
@@ -103,23 +99,15 @@
             </div>
             
             <div class="form-group">
-                <label for="hub-surface-roughness-rz">Hub Surface Roughness (Rz)</label>
+                <label for="hub-surface-roughness-rz">Hub Surface Roughness (R<sub>z</sub>)</label>
                 <div class="input-group">
                     <input id="hub-surface-roughness-rz" type="number" step="0.1" @bind="engine.HubRoughnessRz" />
                     <span class="unit">μm</span>
                 </div>
             </div>
-        </div>
-
-        <!-- Surface & Loading Card -->
-        <div class="card">
-            <div class="card-header">
-                <ModuleIcon Type="surface" Size="medium" Style="solid" />
-                <h2>Loading</h2>
-            </div>
 
             <div class="form-group">
-                <label for="static-friction-coefficient-s">Static Friction Coefficient (μs)</label>
+                <label for="static-friction-coefficient-s">Static Friction Coefficient (μ<sub>s</sub>)</label>
                 <div class="input-group">
                     <input id="static-friction-coefficient-s" type="number" step="0.01" @bind="engine.FrictionCoefficientStatic" />
                     <span class="unit">-</span>
@@ -127,15 +115,21 @@
             </div>
 
             <div class="form-group">
-                <label for="dynamic-friction-coefficient-d">Dynamic Friction Coefficient (μd)</label>
+                <label for="dynamic-friction-coefficient-d">Dynamic Friction Coefficient (μ<sub>d</sub>)</label>
                 <div class="input-group">
                     <input id="dynamic-friction-coefficient-d" type="number" step="0.01" @bind="engine.FrictionCoefficientDynamic" />
                     <span class="unit">-</span>
                 </div>
             </div>
+        </div>
 
-            <hr style="margin: 16px 0; border: none; border-top: 1px solid #eee;" />
-            
+        <!-- Loading Card -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="loading" Size="medium" Style="solid" />
+                <h2>Loading</h2>
+            </div>
+
             <div class="form-group">
                 <label for="applied-torque">Applied Torque</label>
                 <div class="input-group">
@@ -270,7 +264,7 @@ else
 
         <!-- Taper Geometry -->
         <div class="card">
-            <div class="card-header"><ModuleIcon Type="dimensions" Size="medium" Style="solid" /><h2>Taper Geometry</h2></div>
+            <div class="card-header"><ModuleIcon Type="geometry" Size="medium" Style="solid" /><h2>Taper Geometry</h2></div>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
@@ -291,7 +285,7 @@ else
 
         <!-- Interference Values -->
         <div class="card">
-            <div class="card-header"><ModuleIcon Type="info" Size="medium" Style="solid" /><h2>Interference & Contact</h2></div>
+            <div class="card-header"><ModuleIcon Type="interference-fit" Size="medium" Style="solid" /><h2>Interference & Contact</h2></div>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
@@ -322,7 +316,7 @@ else
 
         <!-- Stresses -->
         <div class="card">
-            <div class="card-header"><ModuleIcon Type="force" Size="medium" Style="solid" /><h2>Stresses & Contact Pressure</h2></div>
+            <div class="card-header"><ModuleIcon Type="stress" Size="medium" Style="solid" /><h2>Stresses & Contact Pressure</h2></div>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
@@ -341,7 +335,7 @@ else
 
             @if (engine.Sections.Count > 0)
             {
-                <h3 style="margin: 20px 0 8px 0; font-size: 15px; color: #2c3e50;">Along the cone</h3>
+                <h3 class="card-subhead">Along the cone</h3>
                 <table class="results-table">
                     <thead><tr><th>Section</th><th>d</th><th>p</th><th>σ<sub>v,hub</sub></th></tr></thead>
                     <tbody>
@@ -356,7 +350,7 @@ else
                         }
                     </tbody>
                 </table>
-                <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+                <p class="card-note">
                     The diametral interference Δs/X is the same at every section, but the local pressure is
                     not: with a constant hub outside diameter it <strong>rises towards the small end</strong>,
                     where the diameter is least. The values above are reported from the governing section, not
@@ -416,7 +410,7 @@ else
                     </div>
                 </div>
             }
-            <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+            <p class="card-note">
                 The <strong>static</strong> coefficient governs assembly, extraction and self-locking — all
                 break-loose conditions. The <strong>dynamic</strong> coefficient governs sliding in service,
                 so it is the one in the torque and axial capacities.
@@ -477,23 +471,26 @@ else
             @if (hasWarning)
             {
                 <div class="alert alert-warning" style="margin-top: 16px;">
-                    ⚠️ <strong>Warning:</strong> One or more safety factors are below the recommended minimum of 1.5.
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>Warning:</strong> One or more safety factors are below the recommended minimum of 1.5.</div>
                 </div>
             }
             @if (!engine.IsSelfLocking)
             {
                 <div class="alert alert-danger" style="margin-top: 16px;">
-                    ⚠️ <strong>Warning:</strong> This taper is not self-locking at μ<sub>s</sub> =
+                    <ModuleIcon Type="error" Size="small" Style="default" />
+                    <div><strong>Warning:</strong> This taper is not self-locking at μ<sub>s</sub> =
                     @engine.FrictionCoefficientStatic.ToString("F2"), so it needs a retaining nut.
-                    See the Load Capacities card for the force it has to supply.
+                    See the Load Capacities card for the force it has to supply.</div>
                 </div>
             }
             else if (engine.ExtractionForce < 0.15 * engine.RequiredAssemblyForce)
             {
                 <div class="alert alert-warning" style="margin-top: 16px;">
-                    ⚡ <strong>Note:</strong> Self-locking only just holds — the extraction force is a small
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>Note:</strong> Self-locking only just holds — the extraction force is a small
                     fraction of the assembly force, so a modest drop in the friction coefficient releases the
-                    joint. Self-locking depends on μ<sub>s</sub>, not on the taper ratio alone.
+                    joint. Self-locking depends on μ<sub>s</sub>, not on the taper ratio alone.</div>
                 </div>
             }
         </div>
@@ -504,13 +501,6 @@ else
 
 
 <style>
-    .material-info {
-        font-size: 12px;
-        color: #6c757d;
-        margin-top: 4px;
-        padding-left: 4px;
-    }
-
     /* Results Header - Summary Cards */
     .results-header {
         display: grid;
@@ -571,15 +561,6 @@ else
         font-family: 'Consolas', 'Courier New', monospace;
     }
     .results-table td:nth-child(4) { text-align: center; color: #666; }
-
-    /* Buttons */
-    .btn-info {
-        background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
-        color: white;
-    }
-    .btn-info:hover {
-        background: linear-gradient(135deg, #138496 0%, #117a8b 100%);
-    }
 
     .content-section {
         margin-top: 48px;

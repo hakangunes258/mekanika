@@ -62,7 +62,7 @@
                     <input id="profile-length" type="number" step="1" @bind="engine.Length" placeholder="1000" />
                     <span class="unit">mm</span>
                 </div>
-                <small class="hint">For weight calculation</small>
+                <small class="field-note">For weight calculation</small>
             </div>
         </div>
 
@@ -317,7 +317,7 @@ else
 
         <!-- Section Modulus -->
         <div class="card">
-            <div class="card-header"><ModuleIcon Type="force" Size="medium" Style="solid" /><h2>Section Modulus</h2></div>
+            <div class="card-header"><ModuleIcon Type="stress" Size="medium" Style="solid" /><h2>Section Modulus</h2></div>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
@@ -337,7 +337,7 @@ else
             </table>
             @if (engine.SectionIsAsymmetricAboutX || engine.SectionIsAsymmetricAboutY)
             {
-                <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+                <p class="card-note">
                     This section is not symmetric about its centroidal axis, so the two extreme fibres have
                     different moduli. W<sub>x</sub> and W<sub>y</sub> report the <strong>smaller</strong> of
                     each pair, which is what a symmetric allowable stress needs. Use the individual values
@@ -361,7 +361,7 @@ else
                     }
                 </tbody>
             </table>
-            <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+            <p class="card-note">
                 A column buckles about its weak <strong>principal</strong> axis.
                 @if (engine.AxesArePrincipal)
                 {
@@ -461,13 +461,6 @@ else
         overflow: hidden;
     }
 
-    .material-info {
-        font-size: 12px;
-        color: #5f666e;
-        margin-top: 4px;
-        padding-left: 4px;
-    }
-
     .hint {
         font-size: 11px;
         color: #6c757d;
@@ -529,14 +522,6 @@ else
         font-family: 'Consolas', 'Courier New', monospace;
     }
 
-    .btn-info {
-        background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
-        color: white;
-    }
-
-    .btn-info:hover {
-        background: linear-gradient(135deg, #138496 0%, #117a8b 100%);
-    }
 </style>
 
 <ModuleContent Module="moment-of-inertia" />

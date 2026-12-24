@@ -51,7 +51,7 @@
                         <ModuleIcon Type="gear" Size="small" Style="default" />
                     </button>
                 </div>
-                <small class="hint">Click <ModuleIcon Type="gear" Size="button" Style="default" CustomStyle="vertical-align:middle;" /> to auto-size based on applied load (VDI 2230)</small>
+                <small class="field-note">Click <ModuleIcon Type="gear" Size="button" Style="default" CustomStyle="vertical-align:middle;" /> to auto-size based on applied load (VDI 2230)</small>
             </div>
 
 
@@ -82,7 +82,7 @@
                         <input id="unthreaded-shank-length" type="number" step="0.5" min="0" @bind="input.ShankLength" />
                         <span class="unit">mm</span>
                     </div>
-                    <small class="hint">Plain shank under the head. It must end inside the clamped length, or the nut (or the tapped thread) would sit on plain shank.</small>
+                    <small class="field-note">Plain shank under the head. It must end inside the clamped length, or the nut (or the tapped thread) would sit on plain shank.</small>
                 </div>
             }
 
@@ -95,7 +95,7 @@
                         <ModuleIcon Type="gear" Size="small" Style="default" />
                     </button>
                 </div>
-                <small class="hint">Click <ModuleIcon Type="gear" Size="button" Style="default" CustomStyle="vertical-align:middle;" /> to auto-size based on clamped parts, washers and nuts</small>
+                <small class="field-note">Click <ModuleIcon Type="gear" Size="button" Style="default" CustomStyle="vertical-align:middle;" /> to auto-size based on clamped parts, washers and nuts</small>
             </div>
 
             @if (selectedBolt != null)
@@ -166,7 +166,7 @@
                 @if ((input.UseWasherUnderHead || input.UseWasherUnderNut) && selectedWasher != null)
                 {
                     <div style="margin-top: 8px; display: flex; align-items: center; justify-content: space-between;">
-                        <small class="hint" style="flex: 1;">
+                        <small class="field-note" style="flex: 1;">
                             @if (isCustomWasher)
                             {
                                 <span style="color: #ff9800; font-weight: 500;"><ModuleIcon Type="settings" Size="button" Style="default" CustomStyle="color:inherit;vertical-align:middle;" /> Custom:</span>
@@ -181,7 +181,7 @@
             </div>
 
             <div class="form-group">
-                <label for="hole-diameter-dh">Hole Diameter (dh)</label>
+                <label for="hole-diameter-dh">Hole Diameter (d<sub>h</sub>)</label>
                 <div class="input-group">
                     <input id="hole-diameter-dh" type="number" step="0.1" @bind="holeDiameter" @bind:after="OnHoleDiameterChanged" />
                     <span class="unit">mm</span>
@@ -189,25 +189,25 @@
                         <ModuleIcon Type="gear" Size="small" Style="default" />
                     </button>
                 </div>
-                <small class="hint">Clearance hole through clamped parts</small>
+                <small class="field-note">Clearance hole through clamped parts</small>
             </div>
 
             <div class="form-group">
-                <label for="chamfer-diameter-dc">Chamfer Diameter (dc)</label>
+                <label for="chamfer-diameter-dc">Chamfer Diameter (d<sub>c</sub>)</label>
                 <div class="input-group">
                     <input id="chamfer-diameter-dc" type="number" step="0.1" min="0" @bind="chamferDepth" />
                     <span class="unit">mm</span>
                 </div>
-                <small class="hint">Countersink diameter of the hole at the bearing face (0 = none, typically hole dia + 1-2 mm). It takes bearing area away from under the head or washer (VDI 2230 R9).</small>
+                <small class="field-note">Countersink diameter of the hole at the bearing face (0 = none, typically hole dia + 1-2 mm). It takes bearing area away from under the head or washer (VDI 2230 R9).</small>
             </div>
 
             <div class="form-group">
-                <label for="outer-diameter-of-clamped-parts-da">Outer Diameter of Clamped Parts (DA)</label>
+                <label for="outer-diameter-of-clamped-parts-da">Outer Diameter of Clamped Parts (D<sub>A</sub>)</label>
                 <div class="input-group">
                     <input id="outer-diameter-of-clamped-parts-da" type="number" step="1" min="0" @bind="clampedPartsOuterDiameter" />
                     <span class="unit">mm</span>
                 </div>
-                <small class="hint">Outer diameter of clamped assembly (0 = auto calculate from cone angle). Required when a bending moment is entered: the gapping check needs the real interface.</small>
+                <small class="field-note">Outer diameter of clamped assembly (0 = auto calculate from cone angle). Required when a bending moment is entered: the gapping check needs the real interface.</small>
             </div>
 
             <div class="form-group">
@@ -248,12 +248,12 @@
                     </div>
                     @if (IsTappedBodyRow(index))
                     {
-                        <small class="hint" style="margin: -2px 0 6px 34px;">Part @(index + 1) is the tapped body: it carries the internal thread and is not part of the clamped length.</small>
+                        <small class="field-note" style="margin: -2px 0 6px 34px;">Part @(index + 1) is the tapped body: it carries the internal thread and is not part of the clamped length.</small>
                     }
                 }
                 @if (input.JointType == JointType.TappedHole && clampedParts.Count < 2)
                 {
-                    <small class="hint" style="color: #b02a37;">A tapped-hole joint needs at least two rows: the clamped part(s), then the tapped body last.</small>
+                    <small class="field-note" style="color: #b02a37;">A tapped-hole joint needs at least two rows: the clamped part(s), then the tapped body last.</small>
                 }
                 @if (clampedParts.Count < MaxClampedParts)
                 {
@@ -262,7 +262,7 @@
             </div>
 
             <div class="info-highlight">
-                <span>Clamping Length (lK):</span>
+                <span>Clamping Length (l<sub>K</sub>):</span>
                 <strong>@CalculateClampLength().ToString("F1") mm</strong>
             </div>
         </div>
@@ -275,14 +275,14 @@
             </div>
 
             <div class="form-group">
-                <label for="surface-roughness-rz">Surface Roughness (Rz)
+                <label for="surface-roughness-rz">Surface Roughness (R<sub>z</sub>)
                     <button type="button" class="info-btn" @onclick="ToggleRoughnessInfo" title="Show roughness values table"><ModuleIcon Type="info" Size="button" Style="default" /></button>
                 </label>
                 <div class="input-group">
                     <input id="surface-roughness-rz" type="number" step="0.5" min="1" max="40" @bind="roughnessThread" />
                     <span class="unit">μm</span>
                 </div>
-                <small class="hint">Thread roughness (typical: 6.3 μm for rolled threads)</small>
+                <small class="field-note">Thread roughness (typical: 6.3 μm for rolled threads)</small>
             </div>
 
             <div class="form-group">
@@ -308,16 +308,18 @@
             </div>
 
             <div class="form-group">
-                <label for="thread-g">Thread (μG)</label>
+                <label for="thread-g">Thread (μ<sub>G</sub>)</label>
                 <div class="input-group">
                     <input id="thread-g" type="number" step="0.01" min="0.04" max="0.40" @bind="frictionThread" class="no-spinner" />
+                    <span class="unit">-</span>
                 </div>
             </div>
 
             <div class="form-group">
-                <label for="head-nut-k">Head/Nut (μK)</label>
+                <label for="head-nut-k">Head/Nut (μ<sub>K</sub>)</label>
                 <div class="input-group">
                     <input id="head-nut-k" type="number" step="0.01" min="0.04" max="0.40" @bind="frictionHead" class="no-spinner" />
+                    <span class="unit">-</span>
                 </div>
             </div>
 
@@ -325,6 +327,7 @@
                 <label for="interface-friction-clamped-parts">Interface Friction (Clamped Parts)</label>
                 <div class="input-group">
                     <input id="interface-friction-clamped-parts" type="number" step="0.01" min="0.05" max="0.50" @bind="input.InterfaceFriction" class="no-spinner" />
+                    <span class="unit">-</span>
                 </div>
             </div>
 
@@ -335,15 +338,16 @@
                 <label for="slip-interfaces-q-f">Slip Interfaces (q<sub>F</sub>)</label>
                 <div class="input-group">
                     <input id="slip-interfaces-q-f" type="number" step="1" min="1" max="10" @bind="input.NumberOfInterfaces" />
+                    <span class="unit">-</span>
                 </div>
-                <small class="hint">Faces that transmit the transverse force F<sub>Q</sub> by friction (1 for two plates, 2 for a plate sandwiched between two).</small>
+                <small class="field-note">Faces that transmit the transverse force F<sub>Q</sub> by friction (1 for two plates, 2 for a plate sandwiched between two).</small>
             </div>
         </div>
 
         <!-- Assembly Card -->
         <div class="card">
             <div class="card-header">
-                <ModuleIcon Type="gear" Size="medium" Style="solid" />
+                <ModuleIcon Type="settings" Size="medium" Style="solid" />
                 <h2>Assembly</h2>
             </div>
 
@@ -363,7 +367,7 @@
                     <input id="yield-strength-utilization-limit" type="number" step="1" min="50" max="100" @bind="yieldUtilizationLimit" />
                     <span class="unit">%</span>
                 </div>
-                <small class="hint">Share of the yield strength the assembly preload may use, ν in VDI 2230 (typical: 90%). It sets F<sub>M,zul</sub> and the tightening torque.</small>
+                <small class="field-note">Share of the yield strength the assembly preload may use, ν in VDI 2230 (typical: 90%). It sets F<sub>M,zul</sub> and the tightening torque.</small>
             </div>
 
             <div class="form-group">
@@ -403,7 +407,7 @@
                     <input id="load-introduction-distance-l-a" type="number" step="0.5" min="0" @bind="input.Eccentricity" />
                     <span class="unit">mm</span>
                 </div>
-                <small class="hint">
+                <small class="field-note">
                     VDI 2230 Table 5.2/1: distance from the bolt axis to where the service load
                     <em>enters the clamped parts</em>, used to find n. <strong>Not</strong> the
                     eccentricity of the load line &mdash; eccentric loading (R3&ndash;R5) is not
@@ -428,7 +432,7 @@
                         <span class="unit">-</span>
                     </div>
                 }
-                <small class="hint">From VDI 2230 Table 5.2/1 based on bolting type and geometry</small>
+                <small class="field-note">From VDI 2230 Table 5.2/1 based on bolting type and geometry</small>
             </div>
         </div>
 
@@ -439,60 +443,55 @@
                 <h2>Loading</h2>
             </div>
 
-            <!-- Axial Force Input -->
-            <div class="load-section">
-                <span class="section-label">Axial & Transverse Loads</span>
-                <div class="form-group">
-                    <label for="min-axial-force-fa-min">Min Axial Force (FA,min)</label>
-                    <div class="input-group">
-                        <input id="min-axial-force-fa-min" type="number" step="100" @bind="input.AxialForceMin" />
-                        <span class="unit">N</span>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label for="max-axial-force-fa-max">Max Axial Force (FA,max)</label>
-                    <div class="input-group">
-                        <input id="max-axial-force-fa-max" type="number" step="100" @bind="input.AxialForceMax" />
-                        <span class="unit">N</span>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label for="transverse-force-fq">Transverse Force (FQ)</label>
-                    <div class="input-group">
-                        <input id="transverse-force-fq" type="number" step="100" @bind="input.ShearForce" />
-                        <span class="unit">N</span>
-                    </div>
-                    <small class="hint">Shear force perpendicular to bolt axis</small>
-                </div>
-
-                <div class="form-group">
-                    <label for="bending-moment-mb">Bending Moment (MB)</label>
-                    <div class="input-group">
-                        <input id="bending-moment-mb" type="number" step="100" @bind="input.BendingMoment" />
-                        <span class="unit">Nmm</span>
-                    </div>
-                    <small class="hint">Working moment at the joint</small>
-                </div>
-                
-                <div class="form-group">
-                    <label for="required-residual-clamp-force-f-kerf">Required Residual Clamp Force (F<sub>Kerf</sub>)</label>
-                    <div class="input-group">
-                        <input id="required-residual-clamp-force-f-kerf" type="number" step="100" min="0" @bind="input.RequiredResidualClampForce" />
-                        <span class="unit">N</span>
-                    </div>
-                    <small class="hint">Clamp force that must remain in service for sealing or to keep the interface closed. Leave 0 if only slip resistance matters.</small>
-                </div>
-
-                <div class="form-group">
-                    <label for="number-of-load-cycles-n">Number of Load Cycles (N)</label>
-                    <div class="input-group">
-                        <input id="number-of-load-cycles-n" type="number" step="1000000" min="1000" @bind="input.DesignLoadCycles" />
-                        <span class="unit">cycles</span>
-                    </div>
-                    <small class="hint">Design life in load cycles (typical: 10⁶ - 10⁷). Only used when FA,min and FA,max differ.</small>
+            <div class="form-group">
+                <label for="min-axial-force-fa-min">Min Axial Force (F<sub>A,min</sub>)</label>
+                <div class="input-group">
+                    <input id="min-axial-force-fa-min" type="number" step="100" @bind="input.AxialForceMin" />
+                    <span class="unit">N</span>
                 </div>
             </div>
+            <div class="form-group">
+                <label for="max-axial-force-fa-max">Max Axial Force (F<sub>A,max</sub>)</label>
+                <div class="input-group">
+                    <input id="max-axial-force-fa-max" type="number" step="100" @bind="input.AxialForceMax" />
+                    <span class="unit">N</span>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="transverse-force-fq">Transverse Force (F<sub>Q</sub>)</label>
+                <div class="input-group">
+                    <input id="transverse-force-fq" type="number" step="100" @bind="input.ShearForce" />
+                    <span class="unit">N</span>
+                </div>
+                <small class="field-note">Shear force perpendicular to bolt axis</small>
+            </div>
 
+            <div class="form-group">
+                <label for="bending-moment-mb">Bending Moment (M<sub>B</sub>)</label>
+                <div class="input-group">
+                    <input id="bending-moment-mb" type="number" step="100" @bind="input.BendingMoment" />
+                    <span class="unit">Nmm</span>
+                </div>
+                <small class="field-note">Working moment at the joint</small>
+            </div>
+            
+            <div class="form-group">
+                <label for="required-residual-clamp-force-f-kerf">Required Residual Clamp Force (F<sub>Kerf</sub>)</label>
+                <div class="input-group">
+                    <input id="required-residual-clamp-force-f-kerf" type="number" step="100" min="0" @bind="input.RequiredResidualClampForce" />
+                    <span class="unit">N</span>
+                </div>
+                <small class="field-note">Clamp force that must remain in service for sealing or to keep the interface closed. Leave 0 if only slip resistance matters.</small>
+            </div>
+
+            <div class="form-group">
+                <label for="number-of-load-cycles-n">Number of Load Cycles (N)</label>
+                <div class="input-group">
+                    <input id="number-of-load-cycles-n" type="number" step="1000000" min="1000" @bind="input.DesignLoadCycles" />
+                    <span class="unit">cycles</span>
+                </div>
+                <small class="field-note">Design life in load cycles (typical: 10⁶ - 10⁷). Only used when FA,min and FA,max differ.</small>
+            </div>
         </div>
     </div>
 
@@ -779,7 +778,7 @@
                             <input id="inner-diameter-d" type="number" step="0.01" min="1" @bind="customWasher.d1" />
                             <span class="unit">mm</span>
                         </div>
-                        <small class="hint">Washer inner diameter (clearance for bolt)</small>
+                        <small class="field-note">Washer inner diameter (clearance for bolt)</small>
                     </div>
 
                     <div class="form-group">
@@ -788,7 +787,7 @@
                             <input id="outer-diameter-d" type="number" step="0.01" min="1" @bind="customWasher.d2" />
                             <span class="unit">mm</span>
                         </div>
-                        <small class="hint">Washer outer diameter (bearing surface)</small>
+                        <small class="field-note">Washer outer diameter (bearing surface)</small>
                     </div>
 
                     <div class="form-group">
@@ -797,7 +796,7 @@
                             <input id="thickness-h" type="number" step="0.1" min="0.1" @bind="customWasher.h" />
                             <span class="unit">mm</span>
                         </div>
-                        <small class="hint">Washer thickness</small>
+                        <small class="field-note">Washer thickness</small>
                     </div>
 
                     <div class="form-group">
@@ -812,7 +811,7 @@
                                 <option value="@mat.Name">@mat.ToString()</option>
                             }
                         </select>
-                        <small class="hint">Select the washer material from the library.</small>
+                        <small class="field-note">Select the washer material from the library.</small>
                     </div>
 
 
@@ -949,7 +948,7 @@ else
         </div>
 
         <div class="card">
-            <div class="card-header"><ModuleIcon Type="gear" Size="medium" Style="solid" /><h2>Bolt Assembly</h2></div>
+            <div class="card-header"><ModuleIcon Type="settings" Size="medium" Style="solid" /><h2>Bolt Assembly</h2></div>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
@@ -969,7 +968,7 @@ else
         @if (input.JointType == JointType.ThroughHole)
         {
             <div class="card">
-                <div class="card-header"><ModuleIcon Type="bolt" Size="medium" Style="solid" /><h2>Nut Specifications</h2></div>
+                <div class="card-header"><ModuleIcon Type="nut" Size="medium" Style="solid" /><h2>Nut Specifications</h2></div>
                 <table class="results-table">
                     <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                     <tbody>
@@ -1110,7 +1109,7 @@ else
 
         <!-- Three Force Scenarios Section -->
         <div class="card">
-            <div class="card-header"><ModuleIcon Type="gear" Size="medium" Style="solid" /><h2>Assembly Preload Analysis</h2></div>
+            <div class="card-header"><ModuleIcon Type="settings" Size="medium" Style="solid" /><h2>Assembly Preload Analysis</h2></div>
             <p style="padding: 0 16px; color: #666; font-size: 13px; margin-bottom: 16px;">
                 Results calculated for three critical force scenarios according to VDI 2230
             </p>
@@ -1335,7 +1334,7 @@ else
             </table>
             @* The bands were not stated anywhere, so a FAIL at 1,11 next to a "Low" at
                1,28 read as a bug rather than as two different thresholds. *@
-            <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+            <p class="card-note">
                 <strong>Thresholds.</strong> Each row fails below 1,00 and is marked low up to the
                 reserve the check wants: 1,10 for yielding and slipping, 1,20 for the clamp force
                 margin and for fatigue, 1,00 for surface pressure. The clamp and slip rows are both
@@ -1348,7 +1347,7 @@ else
         @if (result.FatigueRelevant)
         {
             <div class="card">
-                <div class="card-header"><ModuleIcon Type="loading" Size="medium" Style="solid" /><h2>Fatigue Analysis</h2></div>
+                <div class="card-header"><ModuleIcon Type="life-time" Size="medium" Style="solid" /><h2>Fatigue Analysis</h2></div>
                  <table class="results-table">
                      <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                      <tbody>
@@ -1380,7 +1379,7 @@ else
                         <tr class="@(GetSafetyRowClass(result.SF_fatigue, 1.2))"><td>Fatigue Safety Factor</td><td>SF<sub>fatigue</sub></td><td>@result.SF_fatigue.ToString("F2")</td><td>-</td></tr>
                      </tbody>
                 </table>
-                <p style="margin: 12px 0 0 0; font-size: 13px; color: #5f666e;">
+                <p class="card-note">
                     <strong>How σ<sub>ASV</sub> is obtained here.</strong> It is a step in the nominal diameter
                     (55 MPa up to 8 mm, then 50, 45, 40, 35), scaled by a strength-class factor (0,85 to 1,20)
                     and halved when the thread roughness exceeds Rz 16 µm, which stands in for a cut thread.
@@ -1394,7 +1393,7 @@ else
         else
         {
             <div class="card">
-                <div class="card-header"><ModuleIcon Type="loading" Size="medium" Style="solid" /><h2>Fatigue Analysis</h2></div>
+                <div class="card-header"><ModuleIcon Type="life-time" Size="medium" Style="solid" /><h2>Fatigue Analysis</h2></div>
                 <div class="alert alert-info" style="margin: 16px;">
                     <ModuleIcon Type="info" Size="small" Style="default" />
                     <div>
@@ -1416,7 +1415,6 @@ else
     /* Grid layout follows global form-grid (2-column default) */
 
 
-    /* PDF Results - prevent empty first page */
 
     #results-content {
 
@@ -1424,14 +1422,6 @@ else
 
     }
 
-
-    #results-content > .card:first-child {
-
-        margin-top: 0;
-
-        padding-top: 0;
-
-    }
 
 
     #results-content .results-table {
@@ -1504,9 +1494,7 @@ else
 
     .btn-remove { width: 26px; height: 26px; border: none; background: #fee; color: #c00; border-radius: 4px; cursor: pointer; }
 
-    .btn-outline { background: transparent; border: 1px dashed #2471a3; color: #2471a3; }
 
-    .hint { display: block; font-size: 11px; color: #5f666e; margin-top: 4px; } /* #888 was 3,5:1 on white (SB-16) */
 
 
 
@@ -1516,43 +1504,6 @@ else
 
 
 
-    /* Load section styling */
-
-    .load-section {
-
-        background: #f8f9fa;
-
-        padding: 12px;
-
-        border-radius: 8px;
-
-        margin-top: 12px;
-
-    }
-
-    .load-section .section-label {
-
-        color: #2471a3; /* #3498db was 3,0:1 on the section tint (SB-16) */
-
-        font-size: 13px;
-
-        margin-bottom: 12px;
-
-        display: flex;
-
-        align-items: center;
-
-        gap: 6px;
-
-    }
-
-    .load-section .section-label::before {
-
-        content: "●";
-
-        font-size: 8px;
-
-    }
 
     .friction-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 
@@ -1696,21 +1647,7 @@ else
 
 
 
-    .btn-info {
 
-        background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
-
-        color: white;
-
-    }
-
-
-
-    .btn-info:hover {
-
-        background: linear-gradient(135deg, #138496 0%, #117a8b 100%);
-
-    }
 
 
 

@@ -21,7 +21,7 @@
     <!-- INPUT FORM -->
     <div class="form-grid">
         <!-- Segments -->
-        <div class="card shaft-wide">
+        <div class="card card-wide">
             <div class="card-header">
                 <ModuleIcon Type="shaft" Size="medium" Style="solid" />
                 <h2>Shaft Geometry</h2>
@@ -30,7 +30,7 @@
             {
                 @Sketch(false)
             }
-            <p class="field-note shaft-intro">
+            <p class="card-intro">
                 Enter the shaft from left to right. All positions below are measured from its left end.
             </p>
             <div class="shaft-rows">
@@ -78,7 +78,6 @@
             </div>
             <div class="shaft-actions">
                 <button type="button" class="btn btn-sm btn-outline" @onclick="() => InsertSegment(engine.Segments.Count - 1)" disabled="@(engine.Segments.Count >= ShaftEngine.MaxSegments)">+ Add segment</button>
-                <button type="button" class="btn btn-sm btn-outline" @onclick="LoadExample">Load example</button>
                 <span class="shaft-total">Total length: <strong>@N(engine.TotalLength, "0.###") mm</strong></span>
             </div>
         </div>
@@ -190,6 +189,49 @@
             </div>
         </div>
 
+        <!-- Operation -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="operation-conditions" Size="medium" Style="solid" />
+                <h2>Operation</h2>
+            </div>
+            <div class="form-group">
+                <label for="shaft-speed">Speed (n)</label>
+                <div class="input-group">
+                    <input id="shaft-speed" type="number" step="10" min="0" @bind="engine.Speed" />
+                    <span class="unit">rpm</span>
+                </div>
+                <small class="field-note">Compared with the critical speed. 0 skips the comparison.</small>
+            </div>
+            <div class="form-group">
+                <label for="torque-cycle">Torque Over Time</label>
+                <select id="torque-cycle" @bind="engine.TorqueCycle">
+                    <option value="@ShaftTorqueCycle.Steady">Steady</option>
+                    <option value="@ShaftTorqueCycle.Pulsating">Pulsating, 0 to T</option>
+                    <option value="@ShaftTorqueCycle.Reversing">Reversing, −T to +T</option>
+                </select>
+                <small class="field-note">Bending is always taken as fully reversed, because the shaft turns under a load that stands still.</small>
+            </div>
+            <div class="form-group">
+                <label for="overload-factor">Overload Factor (yield check)</label>
+                <input id="overload-factor" type="number" step="0.1" min="1" @bind="engine.OverloadFactor" />
+                <small class="field-note">Highest load that ever occurs, over the load entered.</small>
+            </div>
+            <div class="form-group">
+                <label for="allowable-deflection">Allowable Deflection (optional)</label>
+                <div class="input-group">
+                    <input id="allowable-deflection" type="number" step="0.01" min="0" @bind="engine.AllowableDeflection" placeholder="no limit" />
+                    <span class="unit">mm</span>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="shaft-check" for="include-weight">
+                    <input id="include-weight" type="checkbox" @bind="engine.IncludeWeight" />
+                    <span>Include weight (horizontal shaft)</span>
+                </label>
+            </div>
+        </div>
+
         <!-- Material -->
         <div class="card">
             <div class="card-header">
@@ -238,56 +280,13 @@
             </div>
         </div>
 
-        <!-- Operation -->
-        <div class="card">
-            <div class="card-header">
-                <ModuleIcon Type="operation-conditions" Size="medium" Style="solid" />
-                <h2>Operation</h2>
-            </div>
-            <div class="form-group">
-                <label for="shaft-speed">Speed (n)</label>
-                <div class="input-group">
-                    <input id="shaft-speed" type="number" step="10" min="0" @bind="engine.Speed" />
-                    <span class="unit">rpm</span>
-                </div>
-                <small class="field-note">Compared with the critical speed. 0 skips the comparison.</small>
-            </div>
-            <div class="form-group">
-                <label for="torque-cycle">Torque Over Time</label>
-                <select id="torque-cycle" @bind="engine.TorqueCycle">
-                    <option value="@ShaftTorqueCycle.Steady">Steady</option>
-                    <option value="@ShaftTorqueCycle.Pulsating">Pulsating, 0 to T</option>
-                    <option value="@ShaftTorqueCycle.Reversing">Reversing, −T to +T</option>
-                </select>
-                <small class="field-note">Bending is always taken as fully reversed, because the shaft turns under a load that stands still.</small>
-            </div>
-            <div class="form-group">
-                <label for="overload-factor">Overload Factor (yield check)</label>
-                <input id="overload-factor" type="number" step="0.1" min="1" @bind="engine.OverloadFactor" />
-                <small class="field-note">Highest load that ever occurs, over the load entered.</small>
-            </div>
-            <div class="form-group">
-                <label for="allowable-deflection">Allowable Deflection (optional)</label>
-                <div class="input-group">
-                    <input id="allowable-deflection" type="number" step="0.01" min="0" @bind="engine.AllowableDeflection" placeholder="no limit" />
-                    <span class="unit">mm</span>
-                </div>
-            </div>
-            <div class="form-group">
-                <label class="shaft-check" for="include-weight">
-                    <input id="include-weight" type="checkbox" @bind="engine.IncludeWeight" />
-                    <span>Include weight (horizontal shaft)</span>
-                </label>
-            </div>
-        </div>
-
         <!-- Loads -->
-        <div class="card shaft-wide">
+        <div class="card card-wide">
             <div class="card-header">
                 <ModuleIcon Type="loading" Size="medium" Style="solid" />
                 <h2>Loads</h2>
             </div>
-            <p class="field-note shaft-intro">
+            <p class="card-intro">
                 One row for each gear, pulley or coupling. The forces and their directions are worked out from the torque, the diameter and where the other part lies.
                 Directions are read like a clock, looking at the shaft from its left end: 0° is up, 90° towards you, 180° down, 270° away from you.
             </p>
@@ -444,7 +443,7 @@
             }
             @if (engine.Loads.Any(l => l.HasTeeth))
             {
-                <p class="field-note shaft-intro">
+                <p class="card-intro">
                     Gears are external gears. For a pinion that runs inside a ring gear, the direction is that of the tooth contact. Enter the forces of a ring gear or a worm by hand.
                 </p>
             }
@@ -458,12 +457,12 @@
         </div>
 
         <!-- Notches -->
-        <div class="card shaft-wide">
+        <div class="card card-wide">
             <div class="card-header">
-                <ModuleIcon Type="stress" Size="medium" Style="solid" />
+                <ModuleIcon Type="key-connection" Size="medium" Style="solid" />
                 <h2>Keyways, Grooves and Other Notches</h2>
             </div>
-            <p class="field-note shaft-intro">Every step in diameter is checked on its own. Add here what is cut into the shaft besides.</p>
+            <p class="card-intro">Every step in diameter is checked on its own. Add here what is cut into the shaft besides.</p>
             <div class="shaft-rows">
             @for (int i = 0; i < engine.Notches.Count; i++)
             {
@@ -553,6 +552,10 @@
                 <span>Calculate</span>
             }
         </button>
+        <button type="button" class="btn btn-secondary" @onclick="LoadExample" disabled="@isCalculating">
+            <ModuleIcon Type="table" Size="button" Style="default" />
+            Load example
+        </button>
         <button class="btn btn-secondary" @onclick="ClearForm" disabled="@isCalculating">
             <ModuleIcon Type="clear" Size="button" Style="default" />
             Clear
@@ -625,35 +628,6 @@ else
             </div>
         </div>
 
-        <!-- Safety -->
-        <div class="card">
-            <div class="card-header">
-                <ModuleIcon Type="safety" Size="medium" Style="solid" />
-                <h2>Safety Factors</h2>
-            </div>
-            <h3 class="shaft-sub">Fatigue, for unlimited life (Goodman)</h3>
-            <table class="results-table">
-                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
-                <tbody>
-                    @foreach (var s in engine.Sections)
-                    {
-                        <tr class="@SafetyClass(s.FatigueSafety)"><td>@Where(s)</td><td>n<sub>f</sub></td><td>@Safety(s.FatigueSafety)</td><td>@SafetyStatus(s.FatigueSafety)</td></tr>
-                    }
-                </tbody>
-            </table>
-            <h3 class="shaft-sub">Yield, at the highest load@(engine.OverloadFactor > 1 ? $" ({N(engine.OverloadFactor, "0.##")} times the load entered)" : "")</h3>
-            <table class="results-table">
-                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
-                <tbody>
-                    @foreach (var s in engine.Sections)
-                    {
-                        <tr class="@SafetyClass(s.YieldSafety)"><td>@Where(s)</td><td>n<sub>y</sub></td><td>@Safety(s.YieldSafety)</td><td>@SafetyStatus(s.YieldSafety)</td></tr>
-                    }
-                </tbody>
-            </table>
-            <p class="field-note">OK from the target of @N(engine.TargetSafety, "0.##"), marginal from 1.00, fail below. The smooth shaft is listed where its safety factor is lowest.</p>
-        </div>
-
         <!-- Forces -->
         <div class="card">
             <div class="card-header">
@@ -669,7 +643,7 @@ else
             }
             @if (engine.Loads.Any(l => l.Kind != ShaftLoadKind.Force))
             {
-                <h3 class="shaft-sub">Forces on the shaft from gears, pulleys and couplings</h3>
+                <h3 class="card-subhead">Forces on the shaft from gears, pulleys and couplings</h3>
                 <table class="results-table">
                     <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                     <tbody>
@@ -699,7 +673,7 @@ else
                         }
                     </tbody>
                 </table>
-                <h3 class="shaft-sub">Bearing forces and highest loads</h3>
+                <h3 class="card-subhead">Bearing forces and highest loads</h3>
             }
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
@@ -794,7 +768,7 @@ else
                     <tr class="highlight"><td>First critical speed in bending</td><td>n<sub>c</sub></td><td>@N(engine.CriticalSpeed, "0")</td><td>rpm</td></tr>
                 </tbody>
             </table>
-            <h3 class="shaft-sub">Checks</h3>
+            <h3 class="card-subhead">Checks</h3>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
                 <tbody>
@@ -811,6 +785,35 @@ else
                     }
                 </tbody>
             </table>
+        </div>
+
+        <!-- Safety -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="safety" Size="medium" Style="solid" />
+                <h2>Safety Factors</h2>
+            </div>
+            <h3 class="card-subhead">Fatigue, for unlimited life (Goodman)</h3>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var s in engine.Sections)
+                    {
+                        <tr class="@SafetyClass(s.FatigueSafety)"><td>@Where(s)</td><td>n<sub>f</sub></td><td>@Safety(s.FatigueSafety)</td><td>@SafetyStatus(s.FatigueSafety)</td></tr>
+                    }
+                </tbody>
+            </table>
+            <h3 class="card-subhead">Yield, at the highest load@(engine.OverloadFactor > 1 ? $" ({N(engine.OverloadFactor, "0.##")} times the load entered)" : "")</h3>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var s in engine.Sections)
+                    {
+                        <tr class="@SafetyClass(s.YieldSafety)"><td>@Where(s)</td><td>n<sub>y</sub></td><td>@Safety(s.YieldSafety)</td><td>@SafetyStatus(s.YieldSafety)</td></tr>
+                    }
+                </tbody>
+            </table>
+            <p class="field-note">OK from the target of @N(engine.TargetSafety, "0.##"), marginal from 1.00, fail below. The smooth shaft is listed where its safety factor is lowest.</p>
         </div>
 
         <!-- Recommendation -->
@@ -949,10 +952,7 @@ else
 }
 
 <style>
-    .field-note { display: block; color: var(--gray-600-on-tint, #5f666e); font-size: 12px; margin-top: 4px; }
 
-    .shaft-wide { grid-column: 1 / -1; }
-    .shaft-intro { margin: 0 0 12px; font-size: 13px; }
     .shaft-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 0 12px; }
     .shaft-row { border: 1px solid #dee2e6; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
     .shaft-row-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
@@ -966,25 +966,10 @@ else
     .shaft-endview { flex: 0 0 150px; }
     .shaft-endview svg { width: 150px; height: 150px; display: block; }
     .shaft-fields label { white-space: nowrap; }
-    /* A subscript would make its label taller and push the box below out of line. */
-    .shaft-fields label sub { line-height: 0; }
-    /* Same height for a select, a bare box and a box with a unit tab, so a row lines up. */
-    .shaft-fields select, .shaft-fields input, .shaft-fields .unit { height: 42px; box-sizing: border-box; }
-    /* The shared sheet styles an input only inside .input-group; these boxes have no unit. */
-    .shaft-fields .form-group > input, #target-safety-factor, #overload-factor {
-        width: 100%; box-sizing: border-box; padding: 11px 14px; border: 1.5px solid #dee2e6;
-        border-radius: 8px; font-size: 14px; background: white; transition: all 0.2s ease;
-    }
-    .shaft-fields .form-group > input:focus, #target-safety-factor:focus, #overload-factor:focus {
-        outline: none; border-color: #0077be; box-shadow: 0 0 0 3px rgba(0, 119, 190, 0.1);
-    }
     .shaft-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .shaft-total { margin-left: auto; font-size: 14px; }
-    .btn-outline { background: transparent; border: 1px solid #2471a3; color: #2471a3; margin-left: 0; }
-    .btn-outline:disabled { opacity: 0.45; cursor: default; }
     .shaft-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
     .shaft-check input { width: auto; }
-    .shaft-sub { font-size: 15px; margin: 16px 0 8px; color: #2c3e50; }
     .shaft-section-select { max-width: 480px; }
     .shaft-findings { margin: 8px 0 0; padding-left: 20px; }
 
@@ -1371,7 +1356,7 @@ else
 
     private RenderFragment SectionDetail(ShaftSection s) => __builder =>
     {
-        <h3 class="shaft-sub">@Where(s)</h3>
+        <h3 class="card-subhead">@Where(s)</h3>
         <table class="results-table">
             <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
             <tbody>
@@ -1409,7 +1394,7 @@ else
                 <tr><td>Tensile and yield strength</td><td>S<sub>ut</sub>, S<sub>y</sub></td><td>@N(engine.Material.TensileStrength, "0"), @N(engine.Material.YieldStrength, "0")</td><td>MPa</td></tr>
             </tbody>
         </table>
-        <h3 class="shaft-sub">Fatigue safety by criterion</h3>
+        <h3 class="card-subhead">Fatigue safety by criterion</h3>
         <table class="results-table">
             <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
             <tbody>

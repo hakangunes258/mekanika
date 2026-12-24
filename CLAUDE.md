@@ -109,7 +109,7 @@ Based on `Pages/KeyConnection.razor` and `Services/KeyConnectionEngine.cs`:
                     <input type="number" step="1" @bind="engine.KeyLength" placeholder="e.g. 50" />
                     <span class="unit">mm</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">Effective length = l - b</small>
+                <small class="field-note">Effective length = l - b</small>
             </div>
         </div>
 
@@ -397,16 +397,6 @@ else
     .results-table td:nth-child(4) {
         text-align: center;
         color: #666;
-    }
-
-    /* PDF Button styling */
-    .btn-info {
-        background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
-        color: white;
-    }
-
-    .btn-info:hover {
-        background: linear-gradient(135deg, #138496 0%, #117a8b 100%);
     }
 </style>
 
@@ -3757,6 +3747,33 @@ bearings' L10 and S₀) are the ones whose values sit in plain sight. **Do not c
 on the strength of an external audit without re-running the inputs on the page first** — the
 three real items that came out of this one were all in the interface, not the arithmetic.
 
+### **Form layout and input drawings (25 Dec 2026)**
+
+The calculators had drifted apart because each page restyled the shared parts in its own `<style>`
+block. Those parts are now styled only in `app.css` and `modern-icons.css`, and
+`Tests/LayoutTests.cs` fails when a page does it again.
+
+- **Card order:** geometry, details (tolerances, surface, friction), loading or operation, material last.
+  Results: geometry, forces, stresses, safety, recommendation, notes. O-ring, limits and fits,
+  tolerance stack-up and the shaft put the result first, on purpose.
+- **`.form-grid` decides the columns from the number of cards**, so that no card stands alone in a row: four
+  are 2 × 2 (four abreast from 1600 px), five are 3 + 2. A card across the whole row has `.card-wide`.
+- **Text:** `.field-note` under a field, `.card-intro` above the fields, `.card-note` under a table,
+  `.card-subhead` for a heading inside a card. Every field is 44 px high (the browser tests check it).
+- **An alert is a `ModuleIcon` and one `<div>`.** Loose text beside a `<strong>` falls into columns.
+- "Load example" stands beside Calculate and Clear. Symbols in labels use `<sub>`; the field's id stays.
+
+**Input drawings** show which dimension is which, next to the fields. The compression spring is the
+sample (`CompressionSpringDrawing`, `SpringLengthsDrawing`); the other modules are to follow.
+
+- `InputDrawing` is the frame, `DrawingDimension` one dimension with its field's id and a sentence.
+  `js/shell.js` marks the dimension of the field in use and goes to the field on a click. Nothing to
+  write in JavaScript for a new module. Mark in blue, not in orange.
+- **Fixed proportions, never to scale**, and the page says so. Values are printed at the symbols.
+- `Derived` is for a dimension that follows from a field (D_e, D_i from D_m): the field does not mark it.
+- `Tests/DrawingTests.cs` checks that every field a drawing names exists; the browser tests go through each one.
+- Give SVG pattern and clip ids a name of their own per drawing.
+
 ### **Navigation menu, and the one warm colour (Nov 2026)**
 
 The sidebar is **categorised and collapsible**, to the structure agreed in the Joplin
@@ -3829,7 +3846,7 @@ outlines before them closed up at menu size, and the springs and the two bearing
 - **Look at a new icon at 22 px beside its neighbours**, on the dark sidebar, on white and on the
   blue gradient.
 - **An unknown icon name draws nothing and reports nothing.** The extension spring's page header
-  had none for that reason. Check that a new `Type` has a drawing or an alias.
+  had none for that reason. `Tests/IconTests.cs` fails on such a name.
 - **A toothed ring is a real outline, never `stroke-dasharray`.** Dashes on a ring are what a
   bearing is made of, and the first internal gear read as one. The outlines come from
   `docs/design-assets/icons/2026-12-redraw/gears.py`; change the numbers there, not the paths.
@@ -4066,8 +4083,8 @@ Aggressive:
 
 ---
 
-**Last Updated:** 2026-12-24
-**Template Version:** 3.26 (two-tone icons, sunken menu panel)
+**Last Updated:** 2026-12-25
+**Template Version:** 3.27 (one form layout, input drawings)
 **Standard Format:** `Pages/KeyConnection.razor` + `Services/KeyConnectionEngine.cs`
 **Contact:** contact@mekanika.org
 **YouTube:** youtube@mekanika.org

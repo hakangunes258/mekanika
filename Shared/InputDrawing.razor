@@ -1,0 +1,28 @@
+@* The drawing beside a calculator's input fields: which dimension is which.
+
+   The drawing itself is the child content. Whatever in it belongs to an input carries
+   data-field="<the input's id>" and data-note="<one sentence>" (DrawingDimension does both).
+   js/shell.js then marks the dimension while its field has the focus or the pointer, shows the
+   sentence below, and moves to the field when the dimension is clicked. data-goto instead of
+   data-field is for a dimension that follows from a field and is not one itself.
+
+   The span with data-drawing-note is filled by that script, so it has to stay empty here. *@
+
+<div class="input-drawing">
+    <svg viewBox="0 0 @Width @Height" role="img" aria-label="@Label" style="max-width: @(Width * 1.3)px;">
+        @ChildContent
+    </svg>
+    <p class="drawing-note"><span data-drawing-note></span><span class="drawing-hint">@Hint</span></p>
+</div>
+
+@code {
+    [Parameter] public int Width { get; set; } = 262;
+    [Parameter] public int Height { get; set; } = 300;
+
+    /// <summary>What a screen reader says in place of the picture.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    [Parameter] public string Hint { get; set; } = "Click a field to see it here, or a dimension to go to its field.";
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -52,7 +52,7 @@
                     <input id="free-overall-height-l-0" type="number" step="0.05" @bind="engine.FreeHeight" placeholder="e.g. 3.15" />
                     <span class="unit">mm</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">
+                <small class="field-note">
                     The whole free height of the disc, thickness included &mdash; not the cone height.
                     The cone height h&#8320; = l&#8320; &minus; t is what the disc can deflect.
                 </small>
@@ -91,7 +91,7 @@
                     <option value="Plain">No contact surfaces &mdash; t' = t, K&#8324; = 1</option>
                     <option value="Contact">With contact surfaces and reduced thickness t'</option>
                 </select>
-                <small style="color: #6c757d; font-size: 12px;">
+                <small class="field-note">
                     DIN 2093 gives its Group 3 sizes (t above 6 mm) ground contact surfaces, which shorten
                     the lever arm and stiffen the disc. The thickness is then reduced to bring the force
                     back &mdash; the two effects pull opposite ways, so neither can be left out.
@@ -106,7 +106,7 @@
                         <input id="reduced-thickness-t" type="number" step="0.01" @bind="engine.ReducedThickness" placeholder="blank = @AutoThicknessRatio.ToString("F2") t" />
                         <span class="unit">mm</span>
                     </div>
-                    <small style="color: #6c757d; font-size: 12px;">
+                    <small class="field-note">
                         Leave blank for the DIN 2093 ratio: 0.94&nbsp;t for series A and B, 0.96&nbsp;t for the
                         tall series C (h&#8320;/t from 0.95). Your maker's value is better if you have it.
                         @if (engine.Thickness > 0 && engine.FreeHeight > engine.Thickness)
@@ -123,7 +123,7 @@
                     <input id="discs-in-parallel-n" type="number" step="1" min="1" @bind="engine.ParallelCount" />
                     <span class="unit">discs</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">Nested the same way round. Multiplies force, not travel.</small>
+                <small class="field-note">Nested the same way round. Multiplies force, not travel.</small>
             </div>
 
             <div class="form-group">
@@ -132,7 +132,104 @@
                     <input id="sets-in-series-i" type="number" step="1" min="1" @bind="engine.SeriesCount" />
                     <span class="unit">sets</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">Alternating, face to face. Multiplies travel, not force.</small>
+                <small class="field-note">Alternating, face to face. Multiplies travel, not force.</small>
+            </div>
+        </div>
+
+        <!-- Loading -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="loading" Size="medium" Style="solid" />
+                <h2>Working Positions</h2>
+            </div>
+
+            <div class="form-group">
+                <label for="given-as">Given As</label>
+                <select id="given-as" @bind="loadInputMode" @bind:after="OnLoadInputChanged">
+                    <option value="Deflection">Deflection of one disc (s&#8321;, s&#8322;)</option>
+                    <option value="Force">Force on the whole stack (F&#8321;, F&#8322;)</option>
+                </select>
+            </div>
+
+            @if (engine.LoadInput == DiscSpringLoadInput.Deflection)
+            {
+                <div class="form-group">
+                    <label for="position-1-deflection-s">Position 1 &mdash; Deflection (s&#8321;)</label>
+                    <div class="input-group">
+                        <input id="position-1-deflection-s" type="number" step="0.01" @bind="engine.Deflection1" placeholder="e.g. 0.225" />
+                        <span class="unit">mm</span>
+                    </div>
+                    <small class="field-note">Preloaded rest position, per disc.</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="position-2-deflection-s">Position 2 &mdash; Deflection (s&#8322;)</label>
+                    <div class="input-group">
+                        <input id="position-2-deflection-s" type="number" step="0.01" @bind="engine.Deflection2" placeholder="e.g. 0.675" />
+                        <span class="unit">mm</span>
+                    </div>
+                    @if (PreviewConeHeight > 0)
+                    {
+                        <small class="field-note">
+                            0.75&nbsp;h&#8320; = @((0.75 * (engine.FreeHeight - engine.Thickness)).ToString("F3")) mm is the
+                            recommended travel limit; flat is @PreviewConeHeight.ToString("F3") mm.
+                        </small>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="form-group">
+                    <label for="position-1-stack-force-f">Position 1 &mdash; Stack Force (F&#8321;)</label>
+                    <div class="input-group">
+                        <input id="position-1-stack-force-f" type="number" step="10" @bind="engine.Force1Input" placeholder="e.g. 2300" />
+                        <span class="unit">N</span>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="position-2-stack-force-f">Position 2 &mdash; Stack Force (F&#8322;)</label>
+                    <div class="input-group">
+                        <input id="position-2-stack-force-f" type="number" step="10" @bind="engine.Force2Input" placeholder="e.g. 6500" />
+                        <span class="unit">N</span>
+                    </div>
+                    <small class="field-note">
+                        The force the whole column carries. The deflection is found by inverting the
+                        characteristic, which is a cubic &mdash; see the note in the results if the shape
+                        number is large enough for it to turn over.
+                    </small>
+                </div>
+            }
+
+            @* String-backed for the same reason as the other two selects. *@
+            <div class="form-group">
+                <label for="load-over-life">Load over the Life</label>
+                <select id="load-over-life" @bind="dutyMode" @bind:after="OnDutyChanged">
+                    <option value="static">Stands still or seldom changes</option>
+                    <option value="1e5">Changing, 100 000 cycles</option>
+                    <option value="5e5">Changing, 500 000 cycles</option>
+                    <option value="2e6">Changing, 2 million cycles or more</option>
+                </select>
+                <small class="field-note">
+                    A changing load is checked for fatigue between position 1 and position 2.
+                    @if (engine.IsCyclic && engine.Thickness > 0 && engine.FreeHeight > engine.Thickness)
+                    {
+                        <text>It needs a preload: s&#8321; at least 0.15&nbsp;h&#8320; =
+                        @((0.15 * (engine.FreeHeight - engine.Thickness)).ToString("F3")) mm.</text>
+                    }
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label for="permissible-upper-stress-o-zul">Own Fatigue Limit, Upper Stress (&sigma;<sub>O,zul</sub>)</label>
+                <div class="input-group">
+                    <input id="permissible-upper-stress-o-zul" type="number" step="50" @bind="engine.PermissibleUpperStress" placeholder="optional" />
+                    <span class="unit">MPa</span>
+                </div>
+                <small class="field-note">
+                    Leave at 0 to use the DIN 2093 fatigue lines. Enter your maker's value for shot peened
+                    discs, for another material or for discs in parallel.
+                </small>
             </div>
         </div>
 
@@ -167,7 +264,7 @@
                     <input id="poisson-s-ratio" type="number" step="0.01" @bind="engine.PoissonRatio" />
                     <span class="unit">-</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">
+                <small class="field-note">
                     Enters every force and every stress through 1/(1 &minus; &nu;&sup2;). A disc spring result is
                     far more sensitive to E and &nu; than to the grade name, which is why both are editable.
                 </small>
@@ -180,7 +277,7 @@
                            placeholder="@(engine.IsDin2093SpringSteel ? "blank = 1600" : "from your spring maker")" />
                     <span class="unit">MPa</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">
+                <small class="field-note">
                     @if (engine.IsDin2093SpringSteel)
                     {
                         <text>Leave blank for 1600 MPa, the DIN 2093 limit for spring steel. It is set for the stress
@@ -191,103 +288,6 @@
                         <text>DIN 2093 has no limit for this material. Without your maker's value the stress is
                         shown but not judged.</text>
                     }
-                </small>
-            </div>
-        </div>
-
-        <!-- Loading -->
-        <div class="card">
-            <div class="card-header">
-                <ModuleIcon Type="loading" Size="medium" Style="solid" />
-                <h2>Working Positions</h2>
-            </div>
-
-            <div class="form-group">
-                <label for="given-as">Given As</label>
-                <select id="given-as" @bind="loadInputMode" @bind:after="OnLoadInputChanged">
-                    <option value="Deflection">Deflection of one disc (s&#8321;, s&#8322;)</option>
-                    <option value="Force">Force on the whole stack (F&#8321;, F&#8322;)</option>
-                </select>
-            </div>
-
-            @if (engine.LoadInput == DiscSpringLoadInput.Deflection)
-            {
-                <div class="form-group">
-                    <label for="position-1-deflection-s">Position 1 &mdash; Deflection (s&#8321;)</label>
-                    <div class="input-group">
-                        <input id="position-1-deflection-s" type="number" step="0.01" @bind="engine.Deflection1" placeholder="e.g. 0.225" />
-                        <span class="unit">mm</span>
-                    </div>
-                    <small style="color: #6c757d; font-size: 12px;">Preloaded rest position, per disc.</small>
-                </div>
-
-                <div class="form-group">
-                    <label for="position-2-deflection-s">Position 2 &mdash; Deflection (s&#8322;)</label>
-                    <div class="input-group">
-                        <input id="position-2-deflection-s" type="number" step="0.01" @bind="engine.Deflection2" placeholder="e.g. 0.675" />
-                        <span class="unit">mm</span>
-                    </div>
-                    @if (PreviewConeHeight > 0)
-                    {
-                        <small style="color: #6c757d; font-size: 12px;">
-                            0.75&nbsp;h&#8320; = @((0.75 * (engine.FreeHeight - engine.Thickness)).ToString("F3")) mm is the
-                            recommended travel limit; flat is @PreviewConeHeight.ToString("F3") mm.
-                        </small>
-                    }
-                </div>
-            }
-            else
-            {
-                <div class="form-group">
-                    <label for="position-1-stack-force-f">Position 1 &mdash; Stack Force (F&#8321;)</label>
-                    <div class="input-group">
-                        <input id="position-1-stack-force-f" type="number" step="10" @bind="engine.Force1Input" placeholder="e.g. 2300" />
-                        <span class="unit">N</span>
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label for="position-2-stack-force-f">Position 2 &mdash; Stack Force (F&#8322;)</label>
-                    <div class="input-group">
-                        <input id="position-2-stack-force-f" type="number" step="10" @bind="engine.Force2Input" placeholder="e.g. 6500" />
-                        <span class="unit">N</span>
-                    </div>
-                    <small style="color: #6c757d; font-size: 12px;">
-                        The force the whole column carries. The deflection is found by inverting the
-                        characteristic, which is a cubic &mdash; see the note in the results if the shape
-                        number is large enough for it to turn over.
-                    </small>
-                </div>
-            }
-
-            @* String-backed for the same reason as the other two selects. *@
-            <div class="form-group">
-                <label for="load-over-life">Load over the Life</label>
-                <select id="load-over-life" @bind="dutyMode" @bind:after="OnDutyChanged">
-                    <option value="static">Stands still or seldom changes</option>
-                    <option value="1e5">Changing, 100 000 cycles</option>
-                    <option value="5e5">Changing, 500 000 cycles</option>
-                    <option value="2e6">Changing, 2 million cycles or more</option>
-                </select>
-                <small style="color: #6c757d; font-size: 12px;">
-                    A changing load is checked for fatigue between position 1 and position 2.
-                    @if (engine.IsCyclic && engine.Thickness > 0 && engine.FreeHeight > engine.Thickness)
-                    {
-                        <text>It needs a preload: s&#8321; at least 0.15&nbsp;h&#8320; =
-                        @((0.15 * (engine.FreeHeight - engine.Thickness)).ToString("F3")) mm.</text>
-                    }
-                </small>
-            </div>
-
-            <div class="form-group">
-                <label for="permissible-upper-stress-o-zul">Own Fatigue Limit, Upper Stress (&sigma;<sub>O,zul</sub>)</label>
-                <div class="input-group">
-                    <input id="permissible-upper-stress-o-zul" type="number" step="50" @bind="engine.PermissibleUpperStress" placeholder="optional" />
-                    <span class="unit">MPa</span>
-                </div>
-                <small style="color: #6c757d; font-size: 12px;">
-                    Leave at 0 to use the DIN 2093 fatigue lines. Enter your maker's value for shot peened
-                    discs, for another material or for discs in parallel.
                 </small>
             </div>
         </div>
@@ -411,7 +411,7 @@ else
                     </tr>
                 </tbody>
             </table>
-            <p style="font-size: 13px; color: #6c757d; margin: 12px 0 0 0;">
+            <p class="card-note">
                 The series is a resemblance test on h<sub>0</sub>/t &mdash; A is about 0.40,
                 B 0.75 and C 1.30. The DIN 2093 size tables themselves are not reproduced here, so these are
                 your own dimensions throughout.
@@ -479,7 +479,7 @@ else
                     <tr><td>Energy per Disc at s<sub>2</sub></td><td>W</td><td>@engine.Position2.Energy.ToString("F1")</td><td>Nmm</td></tr>
                 </tbody>
             </table>
-            <p style="font-size: 13px; color: #6c757d; margin: 12px 0 0 0;">
+            <p class="card-note">
                 The tangent rate is dF/ds at that one deflection; the secant rate is the average over the
                 stroke. A disc spring's characteristic is a cubic, so the two differ &mdash; take the tangent
                 for stability and resonance, the secant for what a stroke costs in force.
@@ -517,7 +517,7 @@ else
                     <tr><td>Energy, Whole Stack to Flat</td><td>W<sub>c,stack</sub></td><td>@((engine.Flat.Energy * engine.DiscCount).ToString("F1"))</td><td>Nmm</td></tr>
                 </tbody>
             </table>
-            <p style="font-size: 13px; color: #6c757d; margin: 12px 0 0 0;">
+            <p class="card-note">
                 The rate <em>falls</em> along the travel on every disc spring with a shape number worth
                 having &mdash; that is what a disc spring is for, and it is why the force at 75 % of the
                 travel is well above three quarters of the force at flat.
@@ -577,7 +577,7 @@ else
                     <tr><td>Upper Face, Outer Edge</td><td>&sigma;<sub>IV</sub></td><td>@engine.Flat.StressIV.ToString("F1")</td><td>MPa</td></tr>
                 </tbody>
             </table>
-            <p style="font-size: 13px; color: #6c757d; margin: 12px 0 0 0;">
+            <p class="card-note">
                 &sigma;<sub>OM</sub> grows in proportion to the deflection. The edge stresses do not: at half
                 the travel &sigma;<sub>I</sub> and &sigma;<sub>III</sub> are still above half of their value
                 at flat.
@@ -641,7 +641,7 @@ else
                 </tbody>
             </table>
 
-            <p style="font-size: 13px; color: #6c757d; margin: 12px 0 0 0;">
+            <p class="card-note">
                 <strong>Bands:</strong> below 1.00 fails, below 1.10 is low, at or above 1.10 is OK. There is
                 no 1.5 here: the limits below already are the permissible values, and the DIN 2093 series A
                 discs are made to reach the static one just at flat.
@@ -649,7 +649,7 @@ else
 
             @if (engine.StaticLimitKnown)
             {
-                <p style="font-size: 13px; color: #6c757d; margin: 12px 0 0 0;">
+                <p class="card-note">
                     <strong>Static.</strong> |&sigma;<sub>OM</sub>| at s<sub>2</sub> is
                     @engine.StaticStressAtPosition2.ToString("F0") MPa against
                     @engine.PermissibleStaticStress.ToString("F0") MPa
@@ -660,7 +660,7 @@ else
             }
             @if (engine.SafetyFactorFatigue is not null)
             {
-                <p style="font-size: 13px; color: #6c757d; margin: 12px 0 0 0;">
+                <p class="card-note">
                     <strong>Fatigue.</strong> The factor is the allowed stress range divided by the actual one:
                     from @engine.LowerStress.ToString("F0") MPa the stress may rise to
                     @engine.FatigueUpperLimit.ToString("F0") MPa and rises to
@@ -702,7 +702,7 @@ else
 
             @if (engine.FatigueLimits.Count > 0)
             {
-                <p style="font-size: 13px; color: #6c757d; margin: 12px 0 0 0;">
+                <p class="card-note">
                     <strong>Where the limits come from:</strong> straight-line fits to
                     @DiscSpringEngine.FatigueLine(engine.Thickness, engine.Duty).Source, kept at or just below the
                     printed lines. They hold for discs that are <em>not</em> shot peened, at room temperature,
@@ -988,15 +988,6 @@ else
     }
 
     .results-table td:nth-child(4) { text-align: center; color: #666; }
-
-    .btn-info {
-        background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
-        color: white;
-    }
-
-    .btn-info:hover {
-        background: linear-gradient(135deg, #138496 0%, #117a8b 100%);
-    }
 
     .info-box {
         background: #e8f4fc;

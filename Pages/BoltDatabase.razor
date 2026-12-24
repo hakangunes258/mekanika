@@ -45,7 +45,7 @@
         <ModuleIcon Type="bolt" Size="small" Style="default" /> Bolt Dimensions
     </button>
     <button class="tab-btn @(activeTab == "nuts" ? "active" : "")" @onclick="@(() => activeTab = "nuts")">
-        <ModuleIcon Type="bolt" Size="small" Style="default" /> Nuts
+        <ModuleIcon Type="nut" Size="small" Style="default" /> Nuts
     </button>
     <button class="tab-btn @(activeTab == "washers" ? "active" : "")" @onclick="@(() => activeTab = "washers")">
         <ModuleIcon Type="diameter" Size="small" Style="default" /> Washers
@@ -103,7 +103,7 @@
 {
     <div class="card">
         <div class="card-header">
-            <ModuleIcon Type="bolt" Size="medium" Style="solid" />
+            <ModuleIcon Type="nut" Size="medium" Style="solid" />
             <h2>Hex Nuts (ISO 4032 / DIN 934)</h2>
         </div>
         <div class="table-responsive">

@@ -98,12 +98,34 @@ async function checkPage(tab, where) {
             const named = e.getAttribute('aria-label') || e.title || [...e.labels ?? []].some(l => l.innerText.trim());
             if (!named && e.offsetParent) found.push(`a field without a name: ${e.id || e.outerHTML.slice(0, 90)}`);
         }
+        const heights = [...new Set([...document.querySelectorAll('main .form-grid .form-group :is(input, select):not([type=checkbox], [type=radio])')]
+            .filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().height)))];
+        if (heights.length > 1) found.push(`fields of different heights: ${heights.join(', ')} px`);
         if (/\bNaN\b|Infinity/.test(document.querySelector('main').innerText)) found.push('NaN or Infinity on the page');
         const crashed = document.getElementById('blazor-error-ui');
         if (crashed && getComputedStyle(crashed).display !== 'none') found.push('the app reports an unhandled error');
         return found;
     });
     check(!faults.length, `${where}: ${faults.join('; ')}`);
+}
+
+/** Going to a field has to mark its dimension in the drawing beside it, with the sentence that explains it. */
+async function checkDrawing(tab) {
+    const faults = await tab.run(async () => {
+        const found = [];
+        const fields = new Set([...document.querySelectorAll('.input-drawing [data-field]')].map(e => e.dataset.field));
+        for (const id of fields) {
+            const field = document.getElementById(id);
+            if (!field) { found.push(`no field ${id}`); continue; }
+            field.focus();
+            await new Promise(r => setTimeout(r, 20));
+            const marked = [...document.querySelectorAll('.input-drawing .is-active')];
+            const notes = [...document.querySelectorAll('[data-drawing-note]')].map(e => e.textContent).join('');
+            if (!marked.length || marked.some(e => e.dataset.field !== id) || !notes) found.push(`${id} is not marked`);
+        }
+        return found;
+    });
+    check(!faults.length, `drawing: ${faults.join('; ')}`);
 }
 
 async function checkPhone(tab, where) {
@@ -147,6 +169,7 @@ for (const [name, spec] of Object.entries(CALCULATORS)) TESTS[name] = async (vis
 
     if (spec.example) await press(tab, 'Load example');
     await fill(tab, spec.type);
+    await checkDrawing(tab);
     await formIsUp(tab);
     await press(tab, 'Calculate');
     const results = await resultsAreUp(tab);

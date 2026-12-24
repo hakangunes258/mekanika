@@ -61,7 +61,6 @@
                     <small class="field-note">A suggested groove is then wide enough for one of them.</small>
                 }
             </div>
-            <button type="button" class="btn btn-sm btn-outline" @onclick="LoadExample">Load example</button>
         </div>
 
         <!-- O-ring -->
@@ -201,7 +200,7 @@
         </div>
 
         <!-- Housing -->
-        <div class="card oring-wide">
+        <div class="card card-wide">
             <div class="card-header">
                 <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
                 <h2>Housing Dimensions</h2>
@@ -303,6 +302,10 @@
                 <ModuleIcon Type="calculate" Size="button" Style="default" />
                 <span>Calculate</span>
             }
+        </button>
+        <button type="button" class="btn btn-secondary" @onclick="LoadExample" disabled="@isCalculating">
+            <ModuleIcon Type="table" Size="button" Style="default" />
+            Load example
         </button>
         <button class="btn btn-secondary" @onclick="ClearForm" disabled="@isCalculating">
             <ModuleIcon Type="clear" Size="button" Style="default" />
@@ -522,9 +525,7 @@ else
 }
 
 <style>
-    .field-note { display: block; color: var(--gray-600-on-tint, #5f666e); font-size: 12px; margin-top: 4px; }
 
-    .oring-wide { grid-column: 1 / -1; }
     .oring-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
     .oring-check input { width: auto; margin: 0; }
     .oring-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
@@ -550,7 +551,6 @@ else
         .oring-dim { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
-    .btn-outline { background: transparent; border: 1px solid #2471a3; color: #2471a3; margin-left: 0; }
 
     .results-table { width: 100%; border-collapse: collapse; font-size: 14px; }
     .results-table th { background: #f8f9fa; padding: 12px 16px; text-align: left; font-weight: 600; color: #2c3e50; border-bottom: 2px solid #dee2e6; }

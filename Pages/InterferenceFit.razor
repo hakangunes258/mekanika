@@ -37,14 +37,14 @@
                 </div>
             </div>
             <div class="form-group">
-                <label for="shaft-inner-diameter-di">Shaft Inner Diameter (di)</label>
+                <label for="shaft-inner-diameter-di">Shaft Inner Diameter (d<sub>i</sub>)</label>
                 <div class="input-group">
                     <input id="shaft-inner-diameter-di" type="number" step="0.001" @bind="engine.ShaftInnerDiameter" placeholder="0 for solid" />
                     <span class="unit">mm</span>
                 </div>
             </div>
             <div class="form-group">
-                <label for="hub-outer-diameter-da">Hub Outer Diameter (Da)</label>
+                <label for="hub-outer-diameter-da">Hub Outer Diameter (D<sub>a</sub>)</label>
                 <div class="input-group">
                     <input id="hub-outer-diameter-da" type="number" step="0.001" @bind="engine.HubOuterDiameter" placeholder="e.g. 80" />
                     <span class="unit">mm</span>
@@ -82,7 +82,6 @@
                 <label for="shaft-lower-deviation-ei">Shaft Lower Deviation (ei)</label>
                 <div class="input-group"><input id="shaft-lower-deviation-ei" type="number" step="0.1" @bind="engine.ShaftLowerDeviation" disabled="@(!isCustomShaft)" /><span class="unit">μm</span></div>
             </div>
-            <hr />
             <div class="form-group">
                 <label for="hub-fit">Hub Fit</label>
                 <select id="hub-fit" @bind="selectedHubFit" @bind:after="UpdateTolerances">
@@ -101,9 +100,34 @@
             </div>
         </div>
 
+        <!-- Surface & Friction Card -->
+        <div class="card">
+            <div class="card-header"><ModuleIcon Type="surface" Size="medium" Style="solid" /><h2>Surface & Friction</h2></div>
+            <div class="form-group">
+                <label for="shaft-surface-roughness-rz">Shaft Surface Roughness (R<sub>z</sub>)</label>
+                <div class="input-group"><input id="shaft-surface-roughness-rz" type="number" step="0.1" @bind="engine.ShaftRoughness" /><span class="unit">μm</span></div>
+                <small class="field-note">Peak-to-valley height</small>
+            </div>
+            <div class="form-group">
+                <label for="hub-surface-roughness-rz">Hub Surface Roughness (R<sub>z</sub>)</label>
+                <div class="input-group"><input id="hub-surface-roughness-rz" type="number" step="0.1" @bind="engine.HubRoughness" /><span class="unit">μm</span></div>
+                <small class="field-note">Peak-to-valley height</small>
+            </div>
+            <div class="form-group">
+                <label for="friction-coefficient-rotation-torque">Friction Coefficient (Rotation/Torque)</label>
+                <div class="input-group"><input id="friction-coefficient-rotation-torque" type="number" step="0.01" @bind="engine.FrictionCoefficientTorque" /><span class="unit">-</span></div>
+                <small class="field-note">For torque transmission</small>
+            </div>
+            <div class="form-group">
+                <label for="friction-coefficient-axial-assembly">Friction Coefficient (Axial/Assembly)</label>
+                <div class="input-group"><input id="friction-coefficient-axial-assembly" type="number" step="0.01" @bind="engine.FrictionCoefficientAssembly" /><span class="unit">-</span></div>
+                <small class="field-note">For assembly and axial force</small>
+            </div>
+        </div>
+
         <!-- Operating Conditions Card -->
         <div class="card">
-            <div class="card-header"><ModuleIcon Type="gear" Size="medium" Style="solid" /><h2>Operating Conditions</h2></div>
+            <div class="card-header"><ModuleIcon Type="loading" Size="medium" Style="solid" /><h2>Operating Conditions</h2></div>
             <div class="form-group">
                 <label for="rotational-speed">Rotational Speed</label>
                 <div class="input-group"><input id="rotational-speed" type="number" step="100" @bind="engine.RotationalSpeed" /><span class="unit">rpm</span></div>
@@ -116,7 +140,6 @@
                 <label for="hub-service-temperature">Hub Service Temperature</label>
                 <div class="input-group"><input id="hub-service-temperature" type="number" step="5" @bind="engine.HubServiceTemperature" /><span class="unit">°C</span></div>
             </div>
-            <hr/>
             <div class="form-group">
                 <label for="applied-torque">Applied Torque</label>
                 <div class="input-group"><input id="applied-torque" type="number" step="1" @bind="engine.AppliedTorque" placeholder="Optional" /><span class="unit">Nm</span></div>
@@ -137,31 +160,6 @@
             </div>
         </div>
 
-        <!-- Physical Properties Card -->
-        <div class="card">
-            <div class="card-header"><ModuleIcon Type="surface" Size="medium" Style="solid" /><h2>Physical Properties</h2></div>
-            <div class="form-group">
-                <label for="shaft-surface-roughness-rz">Shaft Surface Roughness (Rz)</label>
-                <div class="input-group"><input id="shaft-surface-roughness-rz" type="number" step="0.1" @bind="engine.ShaftRoughness" /><span class="unit">μm</span></div>
-                <small style="color: #6c757d; font-size: 12px;">Peak-to-valley height</small>
-            </div>
-            <div class="form-group">
-                <label for="hub-surface-roughness-rz">Hub Surface Roughness (Rz)</label>
-                <div class="input-group"><input id="hub-surface-roughness-rz" type="number" step="0.1" @bind="engine.HubRoughness" /><span class="unit">μm</span></div>
-                <small style="color: #6c757d; font-size: 12px;">Peak-to-valley height</small>
-            </div>
-            <hr/>
-            <div class="form-group">
-                <label for="friction-coefficient-rotation-torque">Friction Coefficient (Rotation/Torque)</label>
-                <div class="input-group"><input id="friction-coefficient-rotation-torque" type="number" step="0.01" @bind="engine.FrictionCoefficientTorque" /><span class="unit">-</span></div>
-                <small style="color: #6c757d; font-size: 12px;">For torque transmission</small>
-            </div>
-            <div class="form-group">
-                <label for="friction-coefficient-axial-assembly">Friction Coefficient (Axial/Assembly)</label>
-                <div class="input-group"><input id="friction-coefficient-axial-assembly" type="number" step="0.01" @bind="engine.FrictionCoefficientAssembly" /><span class="unit">-</span></div>
-                <small style="color: #6c757d; font-size: 12px;">For assembly and axial force</small>
-            </div>
-        </div>
         
         <!-- Materials Card -->
         <div class="card">
@@ -250,7 +248,7 @@ else
     <div id="results-content">
         <!-- Calculation Summary -->
         <div class="card">
-            <div class="card-header"><ModuleIcon Type="info" Size="medium" Style="solid" /><h2>Calculation Summary</h2></div>
+            <div class="card-header"><ModuleIcon Type="geometry" Size="medium" Style="solid" /><h2>Calculation Summary</h2></div>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
@@ -269,7 +267,7 @@ else
 
         <!-- Interference & Pressure -->
         <div class="card">
-            <div class="card-header"><ModuleIcon Type="info" Size="medium" Style="solid" /><h2>Interference & Pressure</h2></div>
+            <div class="card-header"><ModuleIcon Type="interference-fit" Size="medium" Style="solid" /><h2>Interference & Pressure</h2></div>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
@@ -315,7 +313,7 @@ else
 
         <!-- Stresses -->
         <div class="card">
-            <div class="card-header"><ModuleIcon Type="force" Size="medium" Style="solid" /><h2>Stresses at Max Interference</h2></div>
+            <div class="card-header"><ModuleIcon Type="stress" Size="medium" Style="solid" /><h2>Stresses at Max Interference</h2></div>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
@@ -332,7 +330,7 @@ else
 
             @if (engine.StressCases.Count > 1)
             {
-                <h3 style="margin: 20px 0 8px 0; font-size: 15px; color: #2c3e50;">Operating states compared</h3>
+                <h3 class="card-subhead">Operating states compared</h3>
                 <table class="results-table">
                     <thead><tr><th>State</th><th>p</th><th>σ<sub>v,shaft</sub></th><th>σ<sub>v,hub</sub></th></tr></thead>
                     <tbody>
@@ -349,7 +347,7 @@ else
                 </table>
             }
 
-            <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+            <p class="card-note">
                 Each member is evaluated at every candidate point and the largest value is reported.
                 In a <strong>hollow shaft the peak stress is at the bore</strong>, where σ<sub>r</sub> has
                 relaxed to zero and σ<sub>t</sub> = −2p/(1−Q<sub>i</sub>²) — reading the fit surface alone
@@ -379,7 +377,7 @@ else
                     <tr><td>Minimum Resultant Capacity (μ = @engine.FrictionCoefficientCombined.ToString("F2"))</td><td>F<sub>res,cap</sub></td><td>@((engine.MinResultantCapacity/1000).ToString("F2"))</td><td>kN</td></tr>
                 </tbody>
             </table>
-            <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+            <p class="card-note">
                 Torque and axial force are carried by the <strong>same</strong> friction interface, so their
                 components share one capacity: F<sub>res</sub> = √(F<sub>t</sub>² + F<sub>a</sub>²) against
                 μ·p<sub>min</sub>·π·d·L, with F<sub>t</sub> = 2000·T·φ/d. Checking the two separately passes
@@ -445,31 +443,35 @@ else
             @if (engine.SafetyFactorMin >= 900)
             {
                 <div class="alert alert-success" style="margin-top: 16px;">
-                    ✓ <strong>OK:</strong> No applied load and no stress to check — enter the torque,
-                    the axial force, or both to have the joint judged.
+                    <ModuleIcon Type="check" Size="small" Style="default" />
+                    <div><strong>OK:</strong> No applied load and no stress to check — enter the torque,
+                    the axial force, or both to have the joint judged.</div>
                 </div>
             }
             else if (engine.SafetyFactorMin < 1.0)
             {
                 <div class="alert alert-danger" style="margin-top: 16px;">
-                    ⚠️ <strong>Warning:</strong> Design is unsafe — the governing check is
+                    <ModuleIcon Type="error" Size="small" Style="default" />
+                    <div><strong>Warning:</strong> Design is unsafe — the governing check is
                     <strong>@engine.GoverningCheck</strong> at @engine.SafetyFactorMin.ToString("F2").
-                    @remedy
+                    @remedy</div>
                 </div>
             }
             else if (engine.SafetyFactorMin < 1.5)
             {
                 <div class="alert alert-warning" style="margin-top: 16px;">
-                    ⚡ <strong>Note:</strong> Safety factor is marginal — the governing check is
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>Note:</strong> Safety factor is marginal — the governing check is
                     <strong>@engine.GoverningCheck</strong> at @engine.SafetyFactorMin.ToString("F2").
-                    @remedy
+                    @remedy</div>
                 </div>
             }
             else
             {
                 <div class="alert alert-success" style="margin-top: 16px;">
-                    ✓ <strong>OK:</strong> Design meets safety requirements. The governing check is
-                    <strong>@engine.GoverningCheck</strong> at @engine.SafetyFactorMin.ToString("F2").
+                    <ModuleIcon Type="check" Size="small" Style="default" />
+                    <div><strong>OK:</strong> Design meets safety requirements. The governing check is
+                    <strong>@engine.GoverningCheck</strong> at @engine.SafetyFactorMin.ToString("F2").</div>
                 </div>
             }
         </div>
@@ -840,13 +842,6 @@ else
 }
 
 <style>
-    .material-info {
-        font-size: 12px;
-        color: #6c757d;
-        margin-top: 4px;
-        padding-left: 4px;
-    }
-
     /* Results Tables */
     .results-table {
         width: 100%;
@@ -919,12 +914,4 @@ else
         color: #495057;
     }
 
-    .btn-info {
-        background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
-        color: white;
-    }
-
-    .btn-info:hover {
-        background: linear-gradient(135deg, #138496 0%, #117a8b 100%);
-    }
 </style>

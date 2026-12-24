@@ -1,0 +1,123 @@
+@* The compression spring cut along its axis, with the dimensions the form asks for. Not to scale: it is drawn
+   with fixed proportions that can be read at any input, and it says so. What does follow the form
+   is the end type, because the three look different and count differently:
+   L0 = n·p + 2d (closed and ground), n·p + 3d (closed), n·p + d (open). *@
+@using System.Globalization
+
+<InputDrawing Width="274" Height="@((int)Bottom + 68)" Label="@Description">
+    <defs>
+        <pattern id="spring-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="4" height="4" fill="#fff" /><line x1="0" y1="0" x2="0" y2="4" stroke="#2c3e50" stroke-width="1.1" />
+        </pattern>
+        <clipPath id="spring-ends"><rect x="0" y="@(Ground ? Top : 0)" width="274" height="@(Ground ? Height : 400)" /></clipPath>
+    </defs>
+
+    <line class="drawing-axis" x1="@Cx" y1="@(Top - 12)" x2="@Cx" y2="@(Bottom + 12)" />
+
+    <g clip-path="url(#spring-ends)">
+        @for (var turn = 0; turn < Total; turn++)
+        {
+            var path = BackOfCoil(turn);
+            <path class="coil-edge" d="@path" stroke-width="@Wire" />
+            <path class="coil-fill" d="@path" stroke-width="@(Wire - 2.6)" />
+        }
+        @for (var i = 0; i <= 2 * Total; i++)
+        {
+            var t = i / 2.0;
+            <circle class="@(IsEndCoil(t) ? "wire-cut end-coil" : "wire-cut")" cx="@F(i % 2 == 0 ? Left : Right)" cy="@F(Y(t))" r="@F(Wire / 2)"
+                    data-field="@(IsEndCoil(t) ? EndTypeField : null)" data-note="@(IsEndCoil(t) ? EndNote : null)" />
+        }
+    </g>
+    @if (Ground)
+    {
+        <path class="ground-face" d="@($"M{F(Left - Wire / 2)} {F(Top)}H{F(Right + Wire / 2)}M{F(Left - Wire / 2)} {F(Bottom)}H{F(Right + Wire / 2)}")" />
+    }
+
+    <DrawingDimension Symbol="D" Sub="e" Value="@(Mean > 0 && Diameter > 0 ? Mean + Diameter : 0)" Field="@MeanField" Derived
+                      Note="Outside diameter: what a calliper reads across the coils. The mean diameter is this minus one wire diameter."
+                      From="@(Left - Wire / 2)" To="@(Right + Wire / 2)" At="@(Top - 24)" FromEdge="@(Top - 1)" ToEdge="@(Top + (Ground ? -1 : 6))" />
+    <DrawingDimension Symbol="D" Sub="m" Value="@Mean" Field="@MeanField"
+                      Note="Mean coil diameter: from the centre of the wire on one side to the centre on the other. Outside diameter minus one wire diameter."
+                      From="@Left" To="@Right" At="@(Bottom + 30)" FromEdge="@(Bottom - 2)" ToEdge="@(Bottom - 2)" />
+    <DrawingDimension Symbol="D" Sub="i" Value="@(Mean > Diameter && Diameter > 0 ? Mean - Diameter : 0)" Field="@MeanField" Derived
+                      Note="Inside diameter: the space for a guide rod. The mean diameter is this plus one wire diameter."
+                      From="@(Left + Wire / 2)" To="@(Right - Wire / 2)" At="@(Bottom + 58)" FromEdge="@(Bottom - 2)" ToEdge="@(Bottom - 2)" />
+    <DrawingDimension Symbol="d" Value="@Diameter" Field="@WireField" Vertical Outside
+                      Note="Wire diameter: the thickness of the wire itself."
+                      From="@(Y(WireTurn) - Wire / 2)" To="@(Y(WireTurn) + Wire / 2)" At="@(Left - 22)" FromEdge="@Left" ToEdge="@Left" />
+    <DrawingDimension Symbol="n" Value="@Coils" Field="@CoilsField" Vertical
+                      Note="@CoilsNote"
+                      From="@Y(Total - Dead)" To="@Y(Dead)" At="18" FromEdge="@(Left - Wire / 2)" ToEdge="@(Left - Wire / 2)" />
+    <DrawingDimension Symbol="L" Sub="0" Value="@FreeLength" Field="@FreeLengthField" Vertical
+                      Note="Free length: end to end with no load on the spring."
+                      From="@Top" To="@Bottom" At="258" FromEdge="@(Right + Wire / 2)" ToEdge="@(Right + Wire / 2)" />
+</InputDrawing>
+
+@code {
+    [Parameter] public double Diameter { get; set; }
+    [Parameter] public double Mean { get; set; }
+    [Parameter] public double FreeLength { get; set; }
+    [Parameter] public double Coils { get; set; }
+    [Parameter] public string EndType { get; set; } = "ClosedGround";
+
+    [Parameter, EditorRequired] public string WireField { get; set; } = "";
+    [Parameter, EditorRequired] public string MeanField { get; set; } = "";
+    [Parameter, EditorRequired] public string FreeLengthField { get; set; } = "";
+    [Parameter, EditorRequired] public string CoilsField { get; set; } = "";
+    [Parameter, EditorRequired] public string EndTypeField { get; set; } = "";
+
+    // The drawn spring: five working coils, whatever n is.
+    private const double Cx = 154, Radius = 52, Wire = 18, Top = 46, Height = 240;
+    private const int Working = 5;
+    private const double Left = Cx - Radius, Right = Cx + Radius, Bottom = Top + Height;
+
+    private bool Ground => EndType == "ClosedGround";
+    private bool Open => EndType == "Open";
+
+    /// <summary>Turns at each end that carry no load.</summary>
+    private int Dead => Open ? 0 : 1;
+    private int Total => Working + 2 * Dead;
+    private int WireTurn => Dead + 3;
+
+    /// <summary>Height of the wire's centre above the lower end, in turns from that end.</summary>
+    private double Rise(double t)
+    {
+        var start = Ground ? 0 : Wire / 2;                   // a ground end is cut through the wire's centre
+        var pitch = (Height - 2 * start - 2 * Dead * Wire) / Working;
+        var end = Math.Clamp(t, 0, Dead) + Math.Clamp(t - (Total - Dead), 0, Dead);
+        return start + end * Wire + Math.Clamp(t - Dead, 0, Working) * pitch;
+    }
+
+    private double Y(double t) => Bottom - Rise(t);
+
+    /// <summary>The closed coils; with open ends, the two cut ends of the wire.</summary>
+    private bool IsEndCoil(double t) => Open ? t == 0 || t == Total : t < Dead || t > Total - Dead;
+
+    /// <summary>The half turn behind the cut, from the left wire section to the right one half a turn on.</summary>
+    private string BackOfCoil(int turn)
+    {
+        const int steps = 16;
+        var points = Enumerable.Range(0, steps + 1).Select(i =>
+        {
+            var part = i / (double)steps;
+            return $"{F(Cx - Radius * Math.Cos(Math.PI * part))} {F(Y(turn + part / 2))}";
+        });
+        return "M" + string.Join("L", points);
+    }
+
+    private string EndNote => EndType switch
+    {
+        "ClosedGround" => "Closed and ground: the last coil at each end lies against the next one and is ground flat. These two carry no load.",
+        "Closed" => "Closed, not ground: the last coil at each end lies against the next one but keeps its round wire. These two carry no load.",
+        _ => "Open: the wire simply ends. There is no closed coil, so every coil works."
+    };
+
+    private string CoilsNote => Open
+        ? "Active coils: with open ends, all of them."
+        : "Active coils: the ones with a gap between them. Do not count the closed coil at each end.";
+
+    private string Description => "Compression spring cut along its axis, not to scale. " +
+        "D m is measured between the wire centres, D e outside, D i inside, d is the thickness of the wire, L 0 the length without load. " + CoilsNote + " " + EndNote;
+
+    private static string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

@@ -66,7 +66,7 @@
                     <input id="key-length-total-l" type="number" step="1" @bind="engine.KeyLength" placeholder="e.g. 50" />
                     <span class="unit">mm</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">Effective length = l - b</small>
+                <small class="field-note">Effective length = l - b</small>
             </div>
         </div>
 
@@ -344,7 +344,7 @@ else
                     <tr><td>Allowable Shear (Key)</td><td>τ<sub>allow</sub></td><td>@engine.AllowableShear.ToString("F1")</td><td>MPa</td></tr>
                 </tbody>
             </table>
-            <p style="font-size: 12px; color: #6c757d; margin: 12px 16px 0;">
+            <p class="card-note">
                 Allowable pressure is taken as 0.9 · R<sub>e</sub> and allowable shear as
                 0.6 · R<sub>e</sub>. Both flanks of a contact pair carry the same pressure, so
                 the weaker of the two materials governs — which is why the key material appears
@@ -371,7 +371,7 @@ else
         <!-- Design Recommendation -->
         <div class="card">
             <div class="card-header">
-                <ModuleIcon Type="info" Size="medium" Style="solid" />
+                <ModuleIcon Type="design" Size="medium" Style="solid" />
                 <h2>Design Recommendation</h2>
             </div>
             <table class="results-table">
@@ -442,28 +442,28 @@ else
             {
                 <div class="alert alert-danger" style="margin-top: 16px;">
                     <ModuleIcon Type="error" Size="small" Style="default" />
-                    <strong>Warning:</strong> Key length is insufficient! Increase to at least @engine.RequiredKeyLength.ToString("F0") mm.
+                    <div><strong>Warning:</strong> Key length is insufficient! Increase to at least @engine.RequiredKeyLength.ToString("F0") mm.</div>
                 </div>
             }
             else if (engine.SafetyFactorMin < 1.0)
             {
                 <div class="alert alert-danger" style="margin-top: 16px;">
                     <ModuleIcon Type="error" Size="small" Style="default" />
-                    <strong>Warning:</strong> Safety factor below 1.0! Design is unsafe.
+                    <div><strong>Warning:</strong> Safety factor below 1.0! Design is unsafe.</div>
                 </div>
             }
             else if (engine.SafetyFactorMin < 1.5)
             {
                 <div class="alert alert-warning" style="margin-top: 16px;">
                     <ModuleIcon Type="warning" Size="small" Style="default" />
-                    <strong>Note:</strong> Safety factor is marginal. Consider increasing key length.
+                    <div><strong>Note:</strong> Safety factor is marginal. Consider increasing key length.</div>
                 </div>
             }
             else
             {
                 <div class="alert alert-success" style="margin-top: 16px;">
                     <ModuleIcon Type="check" Size="small" Style="default" />
-                    <strong>OK:</strong> Design meets safety requirements.
+                    <div><strong>OK:</strong> Design meets safety requirements.</div>
                 </div>
             }
         </div>
@@ -473,13 +473,6 @@ else
 
 
 <style>
-    .material-info {
-        font-size: 12px;
-        color: #6c757d;
-        margin-top: 4px;
-        padding-left: 4px;
-    }
-
     .results-table { width: 100%; border-collapse: collapse; font-size: 14px; }
     .results-table th { background: #f8f9fa; padding: 12px 16px; text-align: left; font-weight: 600; color: #2c3e50; border-bottom: 2px solid #dee2e6; }
     .results-table td { padding: 10px 16px; border-bottom: 1px solid #eee; }

@@ -44,7 +44,7 @@
             }
 
             <div class="form-group">
-                <label for="clamp-outer-diameter-da">Clamp Outer Diameter (Da)</label>
+                <label for="clamp-outer-diameter-da">Clamp Outer Diameter (D<sub>a</sub>)</label>
                 <div class="input-group">
                     <input id="clamp-outer-diameter-da" type="number" step="0.1" @bind="engine.ClampOuterDiameter" placeholder="e.g. 50" />
                     <span class="unit">mm</span>
@@ -65,7 +65,7 @@
                     <input id="slit-width-b" type="number" step="0.1" @bind="engine.SlitWidth" placeholder="e.g. 5" />
                     <span class="unit">mm</span>
                 </div>
-                <small style="color: #6c757d; font-size: 12px;">Gap width of the clamping slit</small>
+                <small class="field-note">Gap width of the clamping slit</small>
             </div>
         </div>
 
@@ -103,14 +103,14 @@
             </div>
 
             <div class="form-group">
-                <label for="tightening-torque-ma">Tightening Torque (MA)</label>
+                <label for="tightening-torque-ma">Tightening Torque (M<sub>A</sub>)</label>
                 <div class="input-group">
                     <input id="tightening-torque-ma" type="number" step="0.1" @bind="engine.BoltTighteningTorque" placeholder="e.g. 15" />
                     <span class="unit">Nm</span>
                 </div>
                 @if (recommendedTorque > 0)
                 {
-                    <small style="color: #6c757d; font-size: 12px;">Recommended for 8.8: @recommendedTorque.ToString("F1") Nm</small>
+                    <small class="field-note">Recommended for 8.8: @recommendedTorque.ToString("F1") Nm</small>
                 }
             </div>
 
@@ -140,7 +140,7 @@
             </div>
 
             <div class="form-group">
-                <label for="applied-axial-force-fa">Applied Axial Force (Fa)</label>
+                <label for="applied-axial-force-fa">Applied Axial Force (F<sub>a</sub>)</label>
                 <div class="input-group">
                     <input id="applied-axial-force-fa" type="number" step="10" @bind="engine.AppliedAxialForce" placeholder="e.g. 500" />
                     <span class="unit">N</span>
@@ -331,7 +331,7 @@ else
                     </div>
                 </div>
             }
-            <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+            <p class="card-note">
                 The bolt carries <strong>torsion as well as tension</strong> while it is tightened, and that
                 torsion is still there when the wrench comes off. The utilization above is on the VDI 2230
                 assembly equivalent stress
@@ -353,7 +353,7 @@ else
                     <tr><td>Allowable Contact Pressure (0,8·R<sub>e</sub> of the @engine.BearingMaterialLabel)</td><td>p<sub>zul</sub></td><td>@engine.AllowableContactPressure.ToString("F0")</td><td>MPa</td></tr>
                 </tbody>
             </table>
-            <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+            <p class="card-note">
                 From equilibrium across the joint plane: all n bolts cross it, so
                 n·F<sub>v</sub> = p·d·l<sub>F</sub> on the <strong>projected</strong> area, giving
                 p = n·F<sub>v</sub>/(d·l<sub>F</sub>) and an integrated normal force
@@ -384,7 +384,7 @@ else
 
         <!-- Stresses -->
         <div class="card">
-            <div class="card-header"><ModuleIcon Type="info" Size="medium" Style="solid" /><h2>Hub Stresses</h2></div>
+            <div class="card-header"><ModuleIcon Type="stress" Size="medium" Style="solid" /><h2>Hub Stresses</h2></div>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
@@ -394,7 +394,7 @@ else
                     <tr><td>Hub Yield Strength</td><td>R<sub>e,hub</sub></td><td>@engine.HubMaterial.YieldStrength.ToString("F0")</td><td>MPa</td></tr>
                 </tbody>
             </table>
-            <p style="margin: 12px 0 0 0; font-size: 13px; color: #6c757d;">
+            <p class="card-note">
                 Closed-ring Lamé under internal pressure, driven by
                 <strong>p<sub>max</sub></strong> rather than the mean. A single-slit clamp is an
                 <em>open</em> ring and carries much of its load in bending about the hinge opposite the
@@ -438,7 +438,7 @@ else
 
         <!-- Design Recommendation -->
         <div class="card">
-            <div class="card-header"><ModuleIcon Type="dimensions" Size="medium" Style="solid" /><h2>Design Recommendation</h2></div>
+            <div class="card-header"><ModuleIcon Type="design" Size="medium" Style="solid" /><h2>Design Recommendation</h2></div>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
@@ -465,43 +465,42 @@ else
             @if (engine.SafetyFactorMin < 1.0)
             {
                 <div class="alert alert-danger" style="margin-top: 16px;">
-                    ⚠️ <strong>Warning:</strong> Design is unsafe — the governing check is
+                    <ModuleIcon Type="error" Size="small" Style="default" />
+                    <div><strong>Warning:</strong> Design is unsafe — the governing check is
                     <strong>@engine.GoverningCheck</strong> at @engine.SafetyFactorMin.ToString("F2").
-                    @remedy
+                    @remedy</div>
                 </div>
             }
             else if (engine.SafetyFactorMin < 1.5)
             {
                 <div class="alert alert-warning" style="margin-top: 16px;">
-                    ⚡ <strong>Note:</strong> Safety factor is marginal — the governing check is
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>Note:</strong> Safety factor is marginal — the governing check is
                     <strong>@engine.GoverningCheck</strong> at @engine.SafetyFactorMin.ToString("F2").
-                    @remedy
+                    @remedy</div>
                 </div>
             }
             else
             {
                 <div class="alert alert-success" style="margin-top: 16px;">
-                    ✓ <strong>OK:</strong> Design meets safety requirements. The governing check is
-                    <strong>@engine.GoverningCheck</strong> at @engine.SafetyFactorMin.ToString("F2").
+                    <ModuleIcon Type="check" Size="small" Style="default" />
+                    <div><strong>OK:</strong> Design meets safety requirements. The governing check is
+                    <strong>@engine.GoverningCheck</strong> at @engine.SafetyFactorMin.ToString("F2").</div>
                 </div>
             }
 
             @if (engine.BoltUtilization > 90 && !engine.PreloadExceedsAllowable)
             {
-                <div class="alert alert-warning" style="margin-top: 8px;">⚠️ <strong>Note:</strong> Bolt utilization is high (@engine.BoltUtilization.ToString("F0") % of yield on the assembly equivalent stress). There is little reserve for tightening scatter — use a higher strength class or a larger bolt rather than relying on it.</div>
+                <div class="alert alert-warning" style="margin-top: 8px;">
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div><strong>Note:</strong> Bolt utilization is high (@engine.BoltUtilization.ToString("F0") % of yield on the assembly equivalent stress). There is little reserve for tightening scatter — use a higher strength class or a larger bolt rather than relying on it.</div>
+                </div>
             }
         </div>
     </div>
 }
 
 <style>
-    .material-info {
-        font-size: 12px;
-        color: #6c757d;
-        margin-top: 4px;
-        padding-left: 4px;
-    }
-
     .results-table { width: 100%; border-collapse: collapse; font-size: 14px; }
     .results-table th { background: #f8f9fa; padding: 12px 16px; text-align: left; font-weight: 600; color: #2c3e50; border-bottom: 2px solid #dee2e6; }
     .results-table td { padding: 10px 16px; border-bottom: 1px solid #eee; }
@@ -534,14 +533,6 @@ else
         color: #666;
     }
 
-    .btn-info {
-        background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
-        color: white;
-    }
-
-    .btn-info:hover {
-        background: linear-gradient(135deg, #138496 0%, #117a8b 100%);
-    }
 </style>
 
 <ModuleContent Module="clamp-connection" />
