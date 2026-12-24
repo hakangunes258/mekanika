@@ -2581,7 +2581,7 @@ correlated parts, forces once the gap closes, and temperature gradients.
 Piston, rod and face seals: squeeze, stretch, gland fill, extrusion and an estimated force, at
 20 °C and optionally cold and hot. `Services/ORingEngine.cs`, `Services/ORingSizes.cs` (AS568),
 `Services/ORingShare.cs`, `Pages/ORing.razor`, `Tests/ORingTests.cs`, `wwwroot/content/o-ring.html`.
-Only row of the **Seals** nav category.
+Under **General** in the menu, at the user's request; a Seals category for one module was dropped.
 
 **`IsVerified = false`.** The limits are those of ISO 3601-2:2008 (DIN ISO 3601-2:2010, in
 `references/o-ring/`). A 2016 edition replaced it and a newer one seems to exist; neither was to hand.
@@ -3761,8 +3761,18 @@ three real items that came out of this one were all in the interface, not the ar
 
 The sidebar is **categorised and collapsible**, to the structure agreed in the Joplin
 note ("Kategorili, açılır kapanır navigasyon menüsü"): Shaft & Hub, Bearings, Gears,
-Springs, Fasteners, General, Libraries, in that order, with Home above them and
-About / Contact / Privacy below.
+Springs, Fasteners, Tolerances, General, Libraries, in that order, with Home above them and
+About / Contact / Privacy below. Tolerances came later, with limits-fits.
+
+- **A category must stand out from its modules at first glance** (Dec 2026, the user's
+  complaint: the categories were smaller and dimmer than the rows under them). Categories are
+  15px, semibold and white, with the icon on a light tile; modules are 14px and dimmer, in the
+  sunken panel `.nav-group-well` (`--dark-sunken`). Measured on the ground each sits on:
+  12,15:1 and 10,99:1, and 4,79:1 on the active row. The orange stays on the active row's bar
+  and the focus ring.
+- **Moving a module to another category touches four places**: `NavMenu.razor`, the card on
+  `Index.razor`, the list on `About.razor`, and `Category` in `ModuleMetadataService`, which the
+  static home page prints as a heading.
 
 - **The category list is a static array in `Shared/NavMenu.razor`, not
   `ModuleMetadataService`.** The service has a `Category` per module but no ordering
@@ -3807,20 +3817,24 @@ Contrast, measured rather than assumed: **4,05:1** on the #2B3550 sidebar and
 clears the 4,5:1 that body text needs. **For orange text on white use `--signal-dark`
 (#A9531A, 5,33:1).** The light tone is for rules and rings only.
 
-**`internal-gear` is its own icon now.** It used to alias to `gear`, so the two gear
-rows in the menu were identical. The new one is an external pinion inside an annulus;
-what makes it read as internal rather than as another bearing is that the teeth sit on
-the *inside* of a plain rim and the pinion is offset to the mesh point. A concentric
-first version was indistinguishable from `ball-bearing` at every size.
+**The icons are solid shapes in two tones** (`Shared/ModuleIcon.razor`, Dec 2026). The thin
+outlines before them closed up at menu size, and the springs and the two bearings looked alike.
 
-**The teeth are real outlines, not `stroke-dasharray`** (Dec 2026). The offset version
-still drew both tooth rows as dashes on circles, and the user reported it reading as a
-bearing — because dashes on a ring are exactly what `ball-bearing` and `roller-bearing`
-are made of. It is now a 12-tooth internal profile and a 6-tooth pinion (m 1.3, tooth
-height 0.7m, pinion tooth in an annulus space at the bottom), which leaves an empty
-crescent at the top. Fewer, larger teeth were chosen by rendering candidates at 20, 26,
-34 and 64 px beside the bearings: at 9/16 teeth the rows merged into a grey ring below
-26 px. Do not go back to dashes for a toothed ring.
+- **The body is `currentColor`; the second tone is `<g class="icon-accent">`**, on the part the
+  module is about: the key, the ring, the pinion. Its colour is `--icon-accent`, set per ground
+  in `modern-icons.css` and for the sidebar in `app.css`. Buttons, tabs and alerts set it to
+  `currentColor`, because the blue vanished there (1,52:1 on an active tab). Never orange.
+- **A category has a drawing of its own**, not that of its first module: `bearing`, `springs`,
+  `nut`, `library`. `gear` is one cog and `gear-pair` is two.
+- **Look at a new icon at 22 px beside its neighbours**, on the dark sidebar, on white and on the
+  blue gradient.
+- **An unknown icon name draws nothing and reports nothing.** The extension spring's page header
+  had none for that reason. Check that a new `Type` has a drawing or an alias.
+- **A toothed ring is a real outline, never `stroke-dasharray`.** Dashes on a ring are what a
+  bearing is made of, and the first internal gear read as one. The outlines come from
+  `docs/design-assets/icons/2026-12-redraw/gears.py`; change the numbers there, not the paths.
+  The internal gear has few, large teeth (6 in 12), because more merged into a grey ring below
+  26 px, and its pinion sits off centre at the mesh point.
 
 ### **The logo, and where it is used (Nov 2026)**
 
@@ -4053,7 +4067,7 @@ Aggressive:
 ---
 
 **Last Updated:** 2026-12-24
-**Template Version:** 3.25 (O-ring groove calculator)
+**Template Version:** 3.26 (two-tone icons, sunken menu panel)
 **Standard Format:** `Pages/KeyConnection.razor` + `Services/KeyConnectionEngine.cs`
 **Contact:** contact@mekanika.org
 **YouTube:** youtube@mekanika.org
