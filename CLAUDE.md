@@ -830,6 +830,7 @@ Standard emoji icons for consistency:
 | **Moment of Inertia** | MomentOfInertia.razor | ✅ | ✅ | ✅ | n/a | ✅ a section-property calculator: no safety factor exists |
 | **Limits and Fits** | LimitsFits.razor | ✅ | ✅ | ✅ | n/a | ✅ **Full Standard** (no safety factor exists: a lookup, see below) |
 | **Tolerance Stack-Up** | ToleranceStackUp.razor | ✅ | ✅ | ✅ | n/a | ✅ **Full Standard** (a verdict on the requirement, not a safety factor; see below) |
+| **O-Ring Groove** | ORing.razor | ✅ | ✅ | ✅ | by level | ✅ **Full Standard** (recommended ranges, not safety factors; see below) |
 | **Stepped Shaft** | Shaft.razor | ✅ | ✅ | ✅ | `SafetyClass` | ✅ **Full Standard** (upper band is the user's target, default 1.5; see below) |
 
 ### Info / Database Pages (Standard format not required)
@@ -845,7 +846,7 @@ Standard emoji icons for consistency:
 
 ### Summary
 
-- ✅ **Full Standard (12/16 calc modules):** Shaft, KeyConnection, InterferenceFit, TaperFit, SingleBolt, ClampConnection, ExtensionSpring, TorsionSpring, DiscSpring, GearPair, LimitsFits, ToleranceStackUp
+- ✅ **Full Standard (13/17 calc modules):** Shaft, KeyConnection, InterferenceFit, TaperFit, SingleBolt, ClampConnection, ExtensionSpring, TorsionSpring, DiscSpring, GearPair, LimitsFits, ToleranceStackUp, ORing
 - **The other four (Dec 2026, re-read rather than carried forward):** BallBearing, RollerBearing and CompressionSpring colour their safety rows inline, each with thresholds chosen for that check (a roller bearing's S₀ wants 2,0, a spring's static check 1,2) — so a shared 1,0/1,5 helper would be a regression, not a tidy-up; if one is ever extracted it must take the thresholds explicitly, like DiscSpring's `GetBandClass`. MomentOfInertia computes section properties and has no safety factor at all, like LimitsFits. This list called all four "missing GetSafetyRowClass" for over a year.
 
 **DiscSpring names its helpers `GetBandClass` / `GetBandStatus`, and that is deliberate.** They
@@ -902,7 +903,7 @@ When updating other modules to match the keyway format:
 - Always provide units in the UI
 - Material properties are injected via `MaterialService`
 - PDF generation uses JavaScript interop with jsPDF library (`Pages/pdfGenerator.js`)
-- **Every calculator shows why Calculate refused.** All sixteen (seventeen routes — internal-gear
+- **Every calculator shows why Calculate refused.** All seventeen (eighteen routes — internal-gear
   shares gear-pair's component) fill a `List<string>` and
   render `Shared/ValidationAlert.razor` above the button (moment-of-inertia uses its own
   `validationError` string). A bare `return` in a Calculate guard is a bug: the button
@@ -919,7 +920,7 @@ When updating other modules to match the keyway format:
   *inside* the results branch on every page, so resetting `showResults` takes it off screen
   too and no separate flag is needed; adding a new calculator means adding the line.
 
-### **Result-table column rules are duplicated in fifteen pages — keep them identical**
+### **Result-table column rules are duplicated in sixteen pages — keep them identical**
 
 Every single-shape calculator declares the same `.results-table` column widths and
 alignments in its own Razor `<style>` block. `tools/check-table-css.mjs` (run by the deploy
@@ -1629,7 +1630,7 @@ the original path and fragment.
 ### **Module Reference Content (the SEO sections)**
 
 The section under a calculator — what it computes, where the inputs come from, a worked
-example, an FAQ. Live on **all sixteen calculators** (Aug 2026; disc-spring and limits-fits Nov 2026, tolerance-stack-up and shaft Dec 2026); the mechanism is per-module and
+example, an FAQ. Live on **all seventeen calculators** (Aug 2026; disc-spring and limits-fits Nov 2026, tolerance-stack-up, shaft and o-ring Dec 2026); the mechanism is per-module and
 optional, so a module with no content file simply gets no section.
 
 **Every number in every worked example was read off the running page, not out of a textbook.**
@@ -2574,6 +2575,33 @@ not to hand. The two split the same influences differently (DIN puts surface and
 Shigley into S_e), so **never bring a single factor across**. The page says it is not DIN 743.
 
 **`IsVerified = false`**: no reference report. What it rests on instead, all in `ShaftTests`:
+
+### **O-Ring Groove — `/o-ring` (Dec 2026)**
+
+Piston, rod and face seals: squeeze, stretch, gland fill, extrusion and an estimated force, at
+20 °C and optionally cold and hot. `Services/ORingEngine.cs`, `Services/ORingSizes.cs` (AS568),
+`Services/ORingShare.cs`, `Pages/ORing.razor`, `Tests/ORingTests.cs`, `wwwroot/content/o-ring.html`.
+Only row of the **Seals** nav category.
+
+**`IsVerified = false`.** Two glands were compared with a seal manufacturer's calculator (in the
+tests): the rod agrees to the last digit it prints, the piston to about 0,1 point. ISO 3601-2 was not
+to hand, so the ranges are the ones manufacturers publish for it.
+
+- **Everything is a range from the tolerances, and the checks use the off-centre squeeze.** That
+  combination is what the free calculators found in Dec 2026 leave out. The window is never
+  narrower than what real parts give, which a brute-force test over all limit sizes checks.
+- **One `Check()` call gives the table row and the sentence in the verdict**, so they cannot disagree.
+  A finding without a number of its own uses `Warn()`.
+- **Thinning by stretch** is two published fits that do not meet at 3 %; the higher value is held
+  across the seam, or more stretch would mean a thicker ring.
+- **`Iso286.Limits` is in µm**, `ORingDimension` in mm.
+- **Swelling counts only where it hurts**: the ring may be swollen or not yet, whichever is worse.
+- **The size table** was checked against its own series steps and a second list. Handbook misprint
+  corrected: -201, ±.005 inch. Class B is a formula and holds for any size; class A is the list's.
+- **Extrusion limits were read off a published chart**, rounded down, for up to 71 °C. A back-up ring
+  switches the check off, because the bare ring's limits then say nothing.
+- **`Suggest()` may end outside a range**, because AS568 comes in steps; the page then says what is open.
+- Not covered: dovetail grooves, rotation, vacuum, compression set, growth of the bore under pressure.
 
 - Shigley Ex. 7-2/7-3, rebuilt from Figure 7-10: reactions and moments to 0,2 %, slopes and
   deflections of Table 7-3 within 1 %. The table is bending alone, so the test takes the shear part
@@ -3962,8 +3990,8 @@ Aggressive:
 
 ---
 
-**Last Updated:** 2026-12-23
-**Template Version:** 3.23 (stepped shaft: shear deflection, bearing stiffness, loads to the bearing pages, bevel gears, third bearing)
+**Last Updated:** 2026-12-24
+**Template Version:** 3.25 (O-ring groove calculator)
 **Standard Format:** `Pages/KeyConnection.razor` + `Services/KeyConnectionEngine.cs`
 **Contact:** contact@mekanika.org
 **YouTube:** youtube@mekanika.org

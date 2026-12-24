@@ -191,6 +191,25 @@ public class ModuleMetadataService
                 HasVideo = false
             },
 
+            ["o-ring"] = new ModuleInfo
+            {
+                Key = "o-ring",
+                Name = "O-Ring Groove Calculator",
+                Route = "/o-ring",
+                Category = "Seals",
+                Icon = "⭕",
+                Description = "Free O-ring groove calculator for piston, rod and face seals. Squeeze, stretch, gland fill and extrusion with every tolerance, parts off-centre, cold and hot. Suggests groove dimensions and the AS568 / ISO 3601-1 size.",
+                Keywords = "o-ring calculator, o-ring groove calculator, o-ring gland design, o-ring squeeze, o-ring compression, o-ring stretch, gland fill, o-ring size chart, AS568, ISO 3601, extrusion gap, back-up ring, face seal, piston seal, rod seal",
+                RelatedModules = new[] { "limits-fits", "tolerance-stack-up", "interference-fit" },
+                // Not verified. Tests/ORingTests.cs compares two glands with a seal manufacturer's
+                // calculator, but ISO 3601-2 was not to hand: the recommended ranges are the ones
+                // manufacturers publish for it. The extrusion limits are read off a published
+                // chart and the squeeze force is an estimate from the hardness.
+                IsVerified = false,
+                VerificationStandards = new[] { "ISO 3601-1", "AS568", "ISO 286-1" },
+                HasVideo = false
+            },
+
             ["tolerance-stack-up"] = new ModuleInfo
             {
                 Key = "tolerance-stack-up",

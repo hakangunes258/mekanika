@@ -121,6 +121,12 @@ and the module is built from it. Two things it cannot settle:
 - **Shaft ef above 18 up to 30 mm.** 286-1:2010 prints −25 in Table 4 and +28 for EF in
   Table 2; −28 is used (see `Iso286.cs`). ISO 286-2's ef column, or a corrigendum to 286-1,
   would confirm it.
+### o-ring — ISO 3601-2
+- **ISO 3601-2** (housing dimensions): the permissible squeeze, stretch and gland fill, which it
+  splits by cross-section and diameter. The page uses the ranges manufacturers publish for it.
+- **ISO 3601-1** in full, for its own class A and B tables. Class B was checked on the pages that
+  can be read freely.
+
 
 ### tolerance-stack-up — the new ISO 2768, a reference report
 - **The new edition of ISO 2768.** `Services/Iso2768.cs` carries Table 1 of ISO 2768-1:1989,

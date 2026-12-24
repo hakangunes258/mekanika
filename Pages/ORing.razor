@@ -1,0 +1,951 @@
+@page "/o-ring"
+@inject AnalyticsService Analytics
+@inject ModuleMetadataService Metadata
+@inject MaterialService MaterialService
+@inject IJSRuntime JSRuntime
+@using System.Globalization
+@using MechanicalCalculatorWeb.Models
+
+<div class="page-header">
+    <h1>
+        <ModuleIcon Type="o-ring" Size="large" Style="transparent" CustomStyle="margin-right: 12px;" />
+        O-Ring Groove Calculator
+    </h1>
+    <p>Squeeze, stretch, gland fill and extrusion of an O-ring seal, with tolerances, cold and hot</p>
+</div>
+
+<SharedCalculationLoader Module="o-ring" OnRestore="ApplyShareState" />
+
+@if (!showResults)
+{
+    <!-- INPUT FORM -->
+    <div class="form-grid">
+        <!-- Application -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="loading" Size="medium" Style="solid" />
+                <h2>Application</h2>
+            </div>
+            <div class="form-group">
+                <label for="arrangement">Arrangement</label>
+                <select id="arrangement" @bind="engine.Arrangement" @bind:after="OnArrangementChanged">
+                    <option value="@ORingArrangement.Piston">Piston seal: groove in the piston</option>
+                    <option value="@ORingArrangement.Rod">Rod seal: groove in the housing</option>
+                    <option value="@ORingArrangement.FaceInternal">Face seal, pressure from inside</option>
+                    <option value="@ORingArrangement.FaceExternal">Face seal, pressure from outside</option>
+                </select>
+            </div>
+            @if (!engine.IsFace)
+            {
+                <div class="form-group">
+                    <label for="motion">Motion</label>
+                    <select id="motion" @bind="motion" @bind:after="@(() => engine.Dynamic = motion == "dynamic")">
+                        <option value="static">Static</option>
+                        <option value="dynamic">Reciprocating</option>
+                    </select>
+                </div>
+            }
+            <div class="form-group">
+                <label for="pressure-p">Pressure (p)</label>
+                <div class="input-group">
+                    <input id="pressure-p" type="number" step="0.1" min="0" @bind="engine.Pressure" />
+                    <span class="unit">MPa</span>
+                </div>
+                <small class="field-note">1 MPa = 10 bar. Leave 0 to skip the extrusion check.</small>
+            </div>
+            <div class="form-group">
+                <label class="oring-check"><input id="back-up-ring" type="checkbox" @bind="engine.BackupRing" /> <span>Back-up ring fitted</span></label>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline" @onclick="LoadExample">Load example</button>
+        </div>
+
+        <!-- O-ring -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="o-ring" Size="medium" Style="solid" />
+                <h2>O-Ring</h2>
+            </div>
+            <div class="form-group">
+                <label for="cross-section-d2">Cross-section (d₂)</label>
+                <select id="cross-section-d2" @bind="section" @bind:after="OnSectionChanged">
+                    @foreach (var s in ORingSizes.Sections)
+                    {
+                        <option value="@Key(s)">@Key(s) mm (AS568 / ISO 3601-1)</option>
+                    }
+                    <option value="own">Own dimensions</option>
+                </select>
+            </div>
+            @if (section == "own")
+            {
+                <div class="oring-pair">
+                    <div class="form-group">
+                        <label for="ring-inside-d1">Inside Ø (d₁)</label>
+                        <div class="input-group">
+                            <input id="ring-inside-d1" type="number" step="0.1" min="0" @bind="engine.RingInside" />
+                            <span class="unit">mm</span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="ring-section-d2">Section (d₂)</label>
+                        <div class="input-group">
+                            <input id="ring-section-d2" type="number" step="0.1" min="0" @bind="engine.RingSection" />
+                            <span class="unit">mm</span>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="form-group">
+                    <label for="o-ring-size">Size (d₁ × d₂)</label>
+                    <select id="o-ring-size" @bind="engine.Dash" @bind:after="OnSizeChanged">
+                        <option value="">-- Select, or let the button below choose --</option>
+                        @foreach (var r in ORingSizes.All.Where(r => Key(r.Section) == section))
+                        {
+                            <option value="@r.Dash">@r.Label</option>
+                        }
+                    </select>
+                </div>
+            }
+            <div class="form-group">
+                <label for="ring-tolerance">Tolerance</label>
+                <select id="ring-tolerance" @bind="engine.RingTolerance">
+                    <option value="@ORingTolerance.ClassB">ISO 3601-1 class B (general use)</option>
+                    @if (section != "own")
+                    {
+                        <option value="@ORingTolerance.ClassA">ISO 3601-1 class A (AS568)</option>
+                    }
+                    <option value="@ORingTolerance.Own">Own tolerances</option>
+                </select>
+            </div>
+            @if (engine.RingTolerance == ORingTolerance.Own)
+            {
+                <div class="oring-pair">
+                    <div class="form-group">
+                        <label for="tolerance-of-d1">On d₁ (±)</label>
+                        <div class="input-group">
+                            <input id="tolerance-of-d1" type="number" step="0.01" min="0" @bind="engine.OwnInsideTolerance" />
+                            <span class="unit">mm</span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="tolerance-of-d2">On d₂ (±)</label>
+                        <div class="input-group">
+                            <input id="tolerance-of-d2" type="number" step="0.01" min="0" @bind="engine.OwnSectionTolerance" />
+                            <span class="unit">mm</span>
+                        </div>
+                    </div>
+                </div>
+            }
+            <div class="oring-pair">
+                <div class="form-group">
+                    <label for="material">Material</label>
+                    <select id="material" @bind="engine.MaterialCode" @bind:after="@(() => engine.RingExpansion = engine.Material.Expansion)">
+                        @foreach (var m in ORingEngine.Materials)
+                        {
+                            <option value="@m.Code">@m.Code (@m.Name.ToLowerInvariant())</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="hardness">Hardness</label>
+                    <select id="hardness" @bind="engine.Hardness">
+                        <option value="70">70 Shore A</option>
+                        <option value="80">80 Shore A</option>
+                        <option value="90">90 Shore A</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Operating conditions -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="operation-conditions" Size="medium" Style="solid" />
+                <h2>Cold and Hot</h2>
+            </div>
+            <div class="form-group">
+                <label class="oring-check"><input id="include-operating-conditions" type="checkbox" @bind="engine.IncludeOperating" /> <span>Check the seal cold and hot as well</span></label>
+                <small class="field-note">Rubber expands about ten times as much as steel: heat fills the gland, cold takes squeeze away.</small>
+            </div>
+            @if (engine.IncludeOperating)
+            {
+                <div class="oring-pair">
+                    @Number("coldest", "Coldest", "°C", engine.ColdTemperature, v => engine.ColdTemperature = v, "1")
+                    @Number("hottest", "Hottest", "°C", engine.HotTemperature, v => engine.HotTemperature = v, "1")
+                    @Number("volume-change", "Volume change", "%", engine.Swell, v => engine.Swell = v, "1")
+                    @Number("o-ring-expansion", "α of the O-ring", null, engine.RingExpansion, v => engine.RingExpansion = v, "1")
+                </div>
+                <div class="form-group">
+                    <label for="housing-material">@(engine.IsFace ? "Material of the grooved part" : engine.Arrangement == ORingArrangement.Piston ? "Material of the cylinder" : "Material of the housing")</label>
+                    <select id="housing-material" @bind="engine.OuterMaterial" @bind:after="@(() => Take(engine.OuterMaterial, a => engine.OuterExpansion = a))">@MaterialOptions</select>
+                </div>
+                @if (!engine.IsFace)
+                {
+                    <div class="form-group">
+                        <label for="shaft-material">@(engine.Arrangement == ORingArrangement.Piston ? "Material of the piston" : "Material of the rod")</label>
+                        <select id="shaft-material" @bind="engine.InnerMaterial" @bind:after="@(() => Take(engine.InnerMaterial, a => engine.InnerExpansion = a))">@MaterialOptions</select>
+                    </div>
+                }
+                <div class="oring-pair">
+                    @Number("housing-expansion", engine.IsFace ? "α of the part" : engine.Arrangement == ORingArrangement.Piston ? "α of the cylinder" : "α of the housing", null, engine.OuterExpansion, v => { engine.OuterExpansion = v; engine.OuterMaterial = ""; }, "0.1")
+                    @if (!engine.IsFace)
+                    {
+                        @Number("shaft-expansion", engine.Arrangement == ORingArrangement.Piston ? "α of the piston" : "α of the rod", null, engine.InnerExpansion, v => { engine.InnerExpansion = v; engine.InnerMaterial = ""; }, "0.1")
+                    }
+                </div>
+                <small class="field-note">α: thermal expansion in 10⁻⁶/K. Volume change of the rubber in your medium: swelling is positive, shrinking negative; see the compound's data sheet.</small>
+            }
+        </div>
+
+        <!-- Housing -->
+        <div class="card oring-wide">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Housing Dimensions</h2>
+            </div>
+            <div class="oring-suggest">
+                <button type="button" class="btn btn-primary" @onclick="Suggest" disabled="@(section == "own")">Suggest groove and ring</button>
+                <span class="field-note">
+                    @(section == "own"
+                        ? "Choose a listed cross-section to get a suggestion."
+                        : $"Enter the {engine.LeadingName} and its tolerance. The rest is filled in for a {section} mm ring, and you can change all of it.")
+                </span>
+            </div>
+            @if (suggestProblem != null)
+            {
+                <div class="alert alert-warning" role="status" style="margin: 0 0 12px;">
+                    <ModuleIcon Type="warning" Size="small" Style="default" />
+                    <div>@suggestProblem</div>
+                </div>
+            }
+            <div class="oring-housing">
+                <div>
+                    @if (engine.IsFace)
+                    {
+                        @Dimension("Groove outside Ø", "d₇", "groove-outside", engine.FaceOuter, HoleClasses)
+                        @Dimension("Groove inside Ø", "d₈", "groove-inside", engine.FaceInner, ShaftClasses)
+                        @Dimension("Groove depth", "h", "groove-depth", engine.FaceDepth, null)
+                    }
+                    else if (engine.Arrangement == ORingArrangement.Piston)
+                    {
+                        @Dimension("Bore Ø", "d₄", "bore", engine.Bore, HoleClasses)
+                        @Dimension("Piston Ø", "d₉", "piston", engine.Shaft, ShaftClasses)
+                        @Dimension("Groove Ø", "d₃", "groove", engine.Groove, ShaftClasses)
+                        @Dimension("Groove width", "b", "groove-width", engine.Width, null)
+                    }
+                    else
+                    {
+                        @Dimension("Rod Ø", "d₅", "rod", engine.Shaft, ShaftClasses)
+                        @Dimension("Housing bore Ø", "d₁₀", "bore", engine.Bore, HoleClasses)
+                        @Dimension("Groove Ø", "d₆", "groove", engine.Groove, HoleClasses)
+                        @Dimension("Groove width", "b", "groove-width", engine.Width, null)
+                    }
+                    <div class="oring-dim">
+                        <div class="form-group">
+                            <label for="corner-radius">Corner radius (r)</label>
+                            <div class="input-group">
+                                <input id="corner-radius" type="number" step="0.1" min="0" @bind="engine.CornerRadius" />
+                                <span class="unit">mm</span>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="corner-radius-tolerance">Tolerance (±)</label>
+                            <div class="input-group">
+                                <input id="corner-radius-tolerance" type="number" step="0.1" min="0" @bind="engine.CornerRadiusTolerance" />
+                                <span class="unit">mm</span>
+                            </div>
+                        </div>
+                        @if (engine.IsFace)
+                        {
+                            <div class="form-group">
+                                <label for="joint-gap">Joint gap (g)</label>
+                                <div class="input-group">
+                                    <input id="joint-gap" type="number" step="0.01" min="0" @bind="engine.JointGap" />
+                                    <span class="unit">mm</span>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    @if (engine.IsFace)
+                    {
+                        <small class="field-note">Joint gap: how far the faces stand apart in service. 0 when they are bolted metal to metal.</small>
+                    }
+                </div>
+                <div>
+                    @if (CanDraw)
+                    {
+                        @Drawing()
+                        <div class="diagram-caption">Nominal sizes to scale. Dashed: the ring before it is squeezed.</div>
+                    }
+                    else
+                    {
+                        <div class="oring-empty">The gland is drawn here once its sizes and the O-ring are entered.</div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <ValidationAlert Messages="validationMessages" />
+
+    <div class="button-group">
+        <button class="btn btn-success btn-lg @(isCalculating ? "btn-calculating" : "")" @onclick="Calculate" disabled="@isCalculating">
+            @if (isCalculating)
+            {
+                <span class="spinner"></span>
+                <span>Calculating...</span>
+            }
+            else
+            {
+                <ModuleIcon Type="calculate" Size="button" Style="default" />
+                <span>Calculate</span>
+            }
+        </button>
+        <button class="btn btn-secondary" @onclick="ClearForm" disabled="@isCalculating">
+            <ModuleIcon Type="clear" Size="button" Style="default" />
+            Clear
+        </button>
+    </div>
+}
+else
+{
+    <!-- RESULTS -->
+    @* Scrolls to the top once, as the results replace the form. *@
+    <ScrollToResults />
+    <div class="button-group" style="margin-bottom: 24px;">
+        <button class="btn btn-secondary" @onclick="BackToInput">
+            <ModuleIcon Type="back" Size="button" Style="default" />
+            Back to Input
+        </button>
+        <button class="btn btn-secondary" @onclick="ClearForm">
+            <ModuleIcon Type="new" Size="button" Style="default" />
+            New Calculation
+        </button>
+        <button class="btn btn-info @(isSavingPdf ? "btn-saving" : "")" @onclick="SaveAsPdf" disabled="@isSavingPdf">
+            @if (isSavingPdf)
+            {
+                <span class="spinner"></span>
+                <span>Generating PDF...</span>
+            }
+            else
+            {
+                <ModuleIcon Type="pdf" Size="button" Style="default" />
+                <span>Save as PDF</span>
+            }
+        </button>
+        <ShareCalculation Module="o-ring" State="@BuildShareState()" />
+        <SaveCalculation Module="o-ring" State="@BuildShareState()" />
+    </div>
+
+    @if (openedFromSharedLink)
+    {
+        <div class="alert alert-info" style="margin-bottom: 24px;">
+            <ModuleIcon Type="info" Size="small" Style="default" />
+            <div>
+                <strong>Opened from a shared link.</strong>
+                The inputs below came from the link and were recalculated with the current engine.
+            </div>
+        </div>
+    }
+
+    <div id="results-content">
+        <!-- Verdict -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="safety" Size="medium" Style="solid" />
+                <h2>Checks</h2>
+            </div>
+            <div class="alert @VerdictClass" style="margin-bottom: 16px;">
+                <ModuleIcon Type="@VerdictIcon" Size="small" Style="default" />
+                <div>
+                    <strong>@VerdictTitle</strong>@(" ")
+                    @if (engine.Findings.Count == 0)
+                    {
+                        <text>Every check stays inside its recommended range with the smallest and the largest parts@(engine.States.Count > 1 ? ", cold and hot" : ""). </text>
+                    }
+                    else
+                    {
+                        <ul class="oring-findings">
+                            @foreach (var f in engine.Findings.OrderByDescending(f => f.Fails))
+                            {
+                                <li>@(f.Text + " ")</li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var c in engine.Checks)
+                    {
+                        <tr class="@GetSafetyRowClass(c.Level)"><td>@c.Name</td><td>@Symbol(c.Symbol)</td><td>@c.Value</td><td>@GetSafetyStatus(c.Level)</td></tr>
+                    }
+                </tbody>
+            </table>
+            @Drawing()
+            <div class="diagram-caption">Nominal sizes to scale. Dashed: the ring before it is squeezed.@(engine.Pressure > 0 ? " The pressure holds the ring against the far wall." : "")</div>
+        </div>
+
+        <!-- One card per state -->
+        @foreach (var s in engine.States)
+        {
+            <div class="card">
+                <div class="card-header">
+                    <ModuleIcon Type="@(engine.States.Count > 1 ? "operation-conditions" : "stress")" Size="medium" Style="solid" />
+                    <h2>@($"{s.Name}, {N(s.Temperature, "0.#")} °C")</h2>
+                </div>
+                <table class="results-table">
+                    <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                    <tbody>
+                        <tr><td>Gland depth</td><td>t</td><td>@Range(s.DepthMin, s.DepthMax, "0.000")</td><td>mm</td></tr>
+                        <tr class="highlight"><td>Squeeze@(Centred)</td><td>C</td><td>@Percent(s.SqueezeMin, s.SqueezeMax)</td><td>%</td></tr>
+                        <tr><td>Squeeze in millimetres@(Centred)</td><td>ΔC</td><td>@Range(s.SqueezeMinMm, s.SqueezeMaxMm, "0.00")</td><td>mm</td></tr>
+                        @if (!engine.IsFace)
+                        {
+                            <tr class="highlight"><td>Squeeze, parts off-centre</td><td>C<sub>e</sub></td><td>@Percent(s.SqueezeEccentricMin, s.SqueezeEccentricMax)</td><td>%</td></tr>
+                            <tr><td>Squeeze in millimetres, parts off-centre</td><td>ΔC<sub>e</sub></td><td>@Range(s.SqueezeEccentricMinMm, s.SqueezeEccentricMaxMm, "0.00")</td><td>mm</td></tr>
+                            <tr><td>Gap on each side, parts centred</td><td>g</td><td>@Range(s.GapMin, s.GapMax, "0.000")</td><td>mm</td></tr>
+                            <tr><td>Largest gap on one side, parts off-centre</td><td>g<sub>e</sub></td><td>@N(s.GapEccentric, "0.000")</td><td>mm</td></tr>
+                        }
+                        <tr class="highlight"><td>Gland fill by volume</td><td>V</td><td>@Percent(s.FillMin, s.FillMax)</td><td>%</td></tr>
+                        @if (engine.ChecksStretch)
+                        {
+                            <tr><td>Stretch of the inside diameter@(s.StretchMin < 0 ? " (negative: loose)" : "")</td><td>S</td><td>@Percent(s.StretchMin, s.StretchMax)</td><td>%</td></tr>
+                            <tr><td>Thinning of the cross-section by the stretch</td><td>R</td><td>@Percent(s.ReductionMin, s.ReductionMax)</td><td>%</td></tr>
+                        }
+                        @if (engine.ChecksOutside)
+                        {
+                            <tr><td>Outside diameter pushed in@(s.OutsideMin < 0 ? " (negative: free of the wall)" : "")</td><td>U</td><td>@Percent(s.OutsideMin, s.OutsideMax)</td><td>%</td></tr>
+                        }
+                        <tr><td>Cross-section in place, before squeezing</td><td>d<sub>2,R</sub></td><td>@Range(s.SectionMin, s.SectionMax, "0.00")</td><td>mm</td></tr>
+                        @if (s == engine.States[0])
+                        {
+                            <tr><td>Force to squeeze the whole ring (estimate)</td><td>F</td><td>@Range(TwoDigits(s.ForceMin), TwoDigits(s.ForceMax), "0")</td><td>N</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <!-- Extrusion -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="force" Size="medium" Style="solid" />
+                <h2>Pressure and Extrusion</h2>
+            </div>
+            @if (engine.ChecksExtrusion)
+            {
+                <table class="results-table">
+                    <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                    <tbody>
+                        <tr><td>Pressure</td><td>p</td><td>@N(engine.Pressure, "0.###")</td><td>MPa</td></tr>
+                        <tr><td>Hardness</td><td>–</td><td>@engine.Hardness</td><td>Shore A</td></tr>
+                        <tr><td>@(engine.IsFace ? "Joint gap" : "Largest diametral clearance, all states")</td><td>@(engine.IsFace ? "g" : "2g")</td><td>@N(engine.ExtrusionClearance, "0.000")</td><td>mm</td></tr>
+                        <tr class="highlight"><td>Permissible pressure at this clearance</td><td>p<sub>perm</sub></td><td>@(engine.PermissiblePressure > 0 ? N(engine.PermissiblePressure, "0.0") : "none")</td><td>MPa</td></tr>
+                        <tr><td>Permissible clearance at this pressure</td><td>2g<sub>perm</sub></td><td>@(engine.PermissibleClearance >= 0.005 ? N(engine.PermissibleClearance, "0.00") : "none")</td><td>mm</td></tr>
+                    </tbody>
+                </table>
+                <p class="field-note oring-prose">
+                    Read from a seal manufacturer's published curves for a ring without a back-up ring, measured over 100 000 pressure cycles at up to 71 °C.@(engine.Material.Silicone ? " For silicone and fluorosilicone only 40 % of the clearance is allowed." : "")
+                    The bore also grows under pressure. That is not calculated: add it to the clearance if the cylinder wall is thin.
+                </p>
+            }
+            else
+            {
+                <p class="oring-prose">
+                    @(engine.BackupRing && engine.Pressure > 0 ? "A back-up ring closes the gap, so the limits of the bare ring do not apply. Take the permissible pressure from the back-up ring's maker, and check that the groove is wide enough for both: the gland fill above is for the O-ring alone."
+                      : engine.Pressure > 0 ? "The joint is closed, so there is no gap to extrude into."
+                      : "No pressure was entered, so extrusion was not checked.")
+                </p>
+            }
+        </div>
+
+        <!-- Dimensions -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Limits of Size at 20 °C</h2>
+            </div>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                <tbody>
+                    @if (engine.IsFace)
+                    {
+                        @Limits("Groove outside diameter", "d_7", engine.FaceOuter)
+                        @Limits("Groove inside diameter", "d_8", engine.FaceInner)
+                        @Limits("Groove depth", "h", engine.FaceDepth)
+                    }
+                    else if (engine.Arrangement == ORingArrangement.Piston)
+                    {
+                        @Limits("Bore diameter", "d_4", engine.Bore)
+                        @Limits("Piston diameter", "d_9", engine.Shaft)
+                        @Limits("Groove diameter", "d_3", engine.Groove)
+                        @Limits("Groove width", "b", engine.Width)
+                    }
+                    else
+                    {
+                        @Limits("Rod diameter", "d_5", engine.Shaft)
+                        @Limits("Housing bore", "d_10", engine.Bore)
+                        @Limits("Groove diameter", "d_6", engine.Groove)
+                        @Limits("Groove width", "b", engine.Width)
+                    }
+                    <tr><td>Corner radius</td><td>r</td><td>@N(engine.CornerRadius, "0.0##") ± @N(engine.CornerRadiusTolerance, "0.0##")</td><td>mm</td></tr>
+                    <tr class="highlight"><td>O-ring inside diameter@(engine.Dash != "" ? $", size -{engine.Dash}" : "")</td><td>d<sub>1</sub></td><td>@N(engine.RingInside, "0.00") ± @N(engine.InsideTolerance, "0.00#")</td><td>mm</td></tr>
+                    <tr class="highlight"><td>O-ring cross-section</td><td>d<sub>2</sub></td><td>@N(engine.RingSection, "0.00") ± @N(engine.SectionTolerance, "0.00#")</td><td>mm</td></tr>
+                    <tr><td>O-ring material</td><td>–</td><td>@engine.MaterialCode</td><td>@engine.Hardness Shore A</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Basis -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="info" Size="medium" Style="solid" />
+                <h2>What This Is Based On</h2>
+            </div>
+            <ul class="oring-prose">
+                <li>The recommended ranges are those seal manufacturers publish with reference to ISO 3601-2. The standard itself was not to hand, and it splits some of them further by cross-section.</li>
+                <li>All limits come from the smallest and largest sizes the tolerances allow, taken together. Most assemblies land well inside.</li>
+                <li>The squeeze force is an estimate from the hardness (Lindley and Gent). Compounds of the same hardness differ, and it falls as the rubber relaxes.</li>
+                <li>Not calculated: compression set, friction and wear, surface finish, chemical resistance, and the stretch while the ring is pulled over the @(engine.Arrangement == ORingArrangement.Piston ? "piston" : "edge").</li>
+            </ul>
+        </div>
+    </div>
+}
+
+<style>
+    .field-note { display: block; color: var(--gray-600-on-tint, #5f666e); font-size: 12px; margin-top: 4px; }
+
+    .oring-wide { grid-column: 1 / -1; }
+    .oring-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    .oring-check input { width: auto; margin: 0; }
+    .oring-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+    .oring-pair .form-group { min-width: 0; }
+    .oring-suggest { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .oring-suggest .field-note { flex: 1 1 260px; margin: 0; }
+    .oring-housing { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: center; }
+    .oring-dim { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 10px; align-items: end; }
+    .oring-dim .form-group { margin-bottom: 12px; min-width: 0; }
+    .oring-dim label { white-space: nowrap; }
+    .oring-empty { border: 1px dashed #ced4da; border-radius: 8px; padding: 48px 20px; text-align: center; color: var(--gray-600-on-tint, #5f666e); font-size: 13px; }
+    .oring-drawing { display: block; width: 100%; max-width: 620px; height: auto; margin: 14px auto 0; }
+    .diagram-caption { text-align: center; color: var(--gray-600-on-tint, #5f666e); font-size: 12px; margin: 4px 0 0; }
+    .oring-findings { margin: 6px 0 0; padding-left: 18px; }
+    .oring-findings li + li { margin-top: 4px; }
+    .oring-prose { font-size: 13px; line-height: 1.6; color: #495057; margin: 12px 0 0; }
+    ul.oring-prose { padding-left: 20px; margin-top: 0; }
+
+    @@media (max-width: 1100px) {
+        .oring-housing { grid-template-columns: minmax(0, 1fr); }
+    }
+    @@media (max-width: 560px) {
+        .oring-dim { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .btn-outline { background: transparent; border: 1px solid #2471a3; color: #2471a3; margin-left: 0; }
+
+    .results-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .results-table th { background: #f8f9fa; padding: 12px 16px; text-align: left; font-weight: 600; color: #2c3e50; border-bottom: 2px solid #dee2e6; }
+    .results-table td { padding: 10px 16px; border-bottom: 1px solid #eee; }
+    .results-table tr:hover { background: #f8f9fa; }
+    .results-table tr.highlight { background: #e3f2fd; font-weight: 500; }
+    .results-table tr.warning { background: #fff8e1; }
+    .results-table tr.danger { background: #ffebee; }
+    .results-table tr.success { background: #e8f5e9; }
+
+    /* Column Alignment Styles */
+    .results-table th:nth-child(1) { width: 40%; }
+    .results-table th:nth-child(2) { width: 15%; text-align: center; }
+    .results-table th:nth-child(3) { width: 25%; text-align: right; }
+    .results-table th:nth-child(4) { width: 20%; text-align: center; }
+
+    .results-table td:nth-child(2) {
+        text-align: center;
+        font-family: 'Times New Roman', serif;
+        font-style: italic;
+        color: #666;
+    }
+
+    .results-table td:nth-child(3) {
+        text-align: right;
+        font-weight: 500;
+        font-family: 'Consolas', 'Courier New', monospace;
+    }
+
+    .results-table td:nth-child(4) {
+        text-align: center;
+        color: #666;
+    }
+</style>
+
+<ModuleContent Module="o-ring" />
+
+@code {
+    private ORingEngine engine = new();
+    /// <summary>Why Calculate refused, shown by <see cref="ValidationAlert"/>.</summary>
+    private List<string> validationMessages = new();
+    private List<Material> materials = new();
+    private ModuleInfo moduleInfo = new();
+    private bool showResults = false;
+    private bool isCalculating = false;
+    private bool isSavingPdf = false;
+    private bool openedFromSharedLink = false;
+
+    private const string DefaultSection = "3.53";
+    /// <summary>A listed cross-section, or "own".</summary>
+    private string section = DefaultSection;
+    private string motion = "static";
+    private string? suggestProblem;
+
+    private static readonly string[] HoleClasses = { "H7", "H8", "H9", "H10", "H11" };
+    private static readonly string[] ShaftClasses = { "e8", "f7", "f8", "g6", "h6", "h8", "h9", "h10", "h11" };
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Before the first await: a share link is restored on the render that follows it.
+        materials = MaterialService.GetMaterials();
+        moduleInfo = Metadata.GetModule("o-ring");
+        await Analytics.TrackPageView("/o-ring", moduleInfo.Name);
+    }
+
+    // ============ FORM ============
+
+    private static string Key(double sectionSize) => sectionSize.ToString("0.00", CultureInfo.InvariantCulture);
+
+    private void OnArrangementChanged()
+    {
+        // The default class belongs to the kind of part the groove is in; a chosen one stays.
+        if (engine.Arrangement == ORingArrangement.Rod && engine.Groove.IsoClass == "h9") engine.Groove.IsoClass = "H9";
+        if (engine.Arrangement == ORingArrangement.Piston && engine.Groove.IsoClass == "H9") engine.Groove.IsoClass = "h9";
+        suggestProblem = null;
+    }
+
+    private void OnSectionChanged()
+    {
+        engine.Dash = "";
+        suggestProblem = null;
+        if (section == "own" && engine.RingTolerance == ORingTolerance.ClassA) engine.RingTolerance = ORingTolerance.ClassB;
+        if (section != "own") (engine.RingInside, engine.RingSection) = (0, 0);
+    }
+
+    private void OnSizeChanged()
+    {
+        if (ORingSizes.Find(engine.Dash) is { } r) (engine.RingInside, engine.RingSection) = (r.Inside, r.Section);
+    }
+
+    private void Take(string material, Action<double> set)
+    {
+        if (MaterialService.GetMaterial(material) is { } m) set(m.ThermalExpansion);
+    }
+
+    private void Suggest()
+    {
+        suggestProblem = engine.Suggest(double.Parse(section, CultureInfo.InvariantCulture));
+        if (suggestProblem == null && engine.Findings.Count > 0)
+            suggestProblem = "This is the closest match among the listed rings. Still open: " + string.Join(" ", engine.Findings.Select(f => f.Text))
+                + " A ring that is not in the list can be entered under Own dimensions.";
+        validationMessages.Clear();
+    }
+
+    private void LoadExample()
+    {
+        engine = ORingEngine.Example();
+        FollowEngine();
+        validationMessages.Clear();
+    }
+
+    /// <summary>The two selects that are the page's own, from the engine they describe.</summary>
+    private void FollowEngine()
+    {
+        section = ORingSizes.Find(engine.Dash) is { } r ? Key(r.Section) : "own";
+        motion = engine.Dynamic ? "dynamic" : "static";
+        suggestProblem = null;
+    }
+
+    private async Task Calculate()
+    {
+        isCalculating = true;
+        suggestProblem = null;
+        StateHasChanged();
+        await Task.Delay(250);
+        try
+        {
+            validationMessages = engine.Validate();
+            if (section != "own" && engine.Dash == "")
+            {
+                // The engine only knows that no sizes were given; here a list is waiting.
+                validationMessages.RemoveAll(m => m.StartsWith("Enter the O-ring") || m.StartsWith("Class A"));
+                validationMessages.Add("Select an O-ring size, or let \"Suggest groove and ring\" choose one.");
+            }
+
+            if (validationMessages.Count > 0)
+            {
+                // Back to the form, where the alert is. A shared link opened while results are
+                // on screen would otherwise leave the PREVIOUS results showing under the new
+                // link's banner.
+                showResults = false;
+                await Analytics.TrackCalculationError("o-ring", "validation_failed");
+                return;
+            }
+
+            engine.Calculate();
+            showResults = true;
+            await Analytics.TrackCalculationCompleted("o-ring");
+        }
+        catch (Exception)
+        {
+            await Analytics.TrackCalculationError("o-ring", "calculation_failed");
+            throw;
+        }
+        finally
+        {
+            isCalculating = false;
+        }
+    }
+
+    // ============ FORM: fragments ============
+
+    private RenderFragment Dimension(string name, string symbol, string id, ORingDimension d, string[]? classes) => __builder =>
+    {
+        <div class="oring-dim">
+            <div class="form-group">
+                <label for="@id">@name (@symbol)</label>
+                <div class="input-group">
+                    <input id="@id" type="number" step="0.1" min="0" @bind="d.Nominal" />
+                    <span class="unit">mm</span>
+                </div>
+            </div>
+            @if (classes != null)
+            {
+                <div class="form-group">
+                    <label for="@($"{id}-class")">Tolerance</label>
+                    <select id="@($"{id}-class")" @bind="d.IsoClass" aria-label="@($"Tolerance class of {name}")">
+                        @* A shared link may bring a class the list does not offer. *@
+                        @if (d.IsoClass != "" && !classes.Contains(d.IsoClass))
+                        {
+                            <option value="@d.IsoClass">@d.IsoClass</option>
+                        }
+                        @foreach (var c in classes)
+                        {
+                            <option value="@c">@c</option>
+                        }
+                        <option value="">Own limits</option>
+                    </select>
+                </div>
+            }
+            @if (d.IsoClass == "")
+            {
+                <div class="form-group">
+                    <label for="@($"{id}-upper")">Upper</label>
+                    <div class="input-group">
+                        <input id="@($"{id}-upper")" type="number" step="0.01" @bind="d.Upper" aria-label="@($"Upper deviation of {name}")" />
+                        <span class="unit">mm</span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="@($"{id}-lower")">Lower</label>
+                    <div class="input-group">
+                        <input id="@($"{id}-lower")" type="number" step="0.01" @bind="d.Lower" aria-label="@($"Lower deviation of {name}")" />
+                        <span class="unit">mm</span>
+                    </div>
+                </div>
+            }
+        </div>
+    };
+
+    private RenderFragment Number(string id, string label, string? unit, double value, Action<double> set, string step) => __builder =>
+    {
+        <div class="form-group">
+            <label for="@id">@label</label>
+            <div class="input-group">
+                <input id="@id" type="number" step="@step" @bind:get="value" @bind:set="v => set(v)" />
+                @if (unit != null)
+                {
+                    <span class="unit">@unit</span>
+                }
+            </div>
+        </div>
+    };
+
+    private RenderFragment MaterialOptions => __builder =>
+    {
+        <option value="">Own value</option>
+        @foreach (var m in materials)
+        {
+            <option value="@m.Name">@m.ToString()</option>
+        }
+    };
+
+    // ============ DRAWING ============
+
+    private double NominalDepth => engine.Arrangement switch
+    {
+        ORingArrangement.Piston => (engine.Bore.Nominal - engine.Groove.Nominal) / 2,
+        ORingArrangement.Rod => (engine.Groove.Nominal - engine.Shaft.Nominal) / 2,
+        _ => engine.FaceDepth.Nominal
+    };
+
+    private double NominalWidth => engine.IsFace ? (engine.FaceOuter.Nominal - engine.FaceInner.Nominal) / 2 : engine.Width.Nominal;
+
+    /// <summary>Only a gland somebody could mean: a groove many times the ring draws as nothing.</summary>
+    private bool CanDraw => engine.RingSection > 0
+        && NominalDepth > 0.3 * engine.RingSection && NominalDepth < 2 * engine.RingSection
+        && NominalWidth > 0.5 * engine.RingSection && NominalWidth < 6 * engine.RingSection
+        && (engine.IsFace || (engine.Bore.Nominal > 0 && engine.Shaft.Nominal > 0 && engine.Groove.Nominal > 0));
+
+    private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The gland in section. The squeezed ring keeps its area: a rectangle with round ends as high
+    /// as the gland. On a rod seal the picture is upside down, because the groove is on top.
+    /// </summary>
+    private RenderFragment Drawing() => __builder =>
+    {
+        const double W = 620, H = 300, metal = 78, left = 60, right = 490;
+        double t = NominalDepth, b = NominalWidth, d = engine.RingSection;
+        double scale = Math.Min((H - 2 * metal) / Math.Max(t, d), 300 / b);
+        double gap = engine.IsFace ? engine.JointGap : Math.Max(engine.Bore.Nominal - engine.Shaft.Nominal, 0) / 2;
+        double depth = t * scale, width = b * scale, top = (H - depth) / 2, bottom = top + depth;
+        double x0 = (left + right - width) / 2, x1 = x0 + width;
+        double lip = top + Math.Clamp(gap * scale, 2.5, depth / 2);
+        double r = Math.Min(engine.CornerRadius * scale, Math.Min(width, depth) / 3);
+        bool flip = engine.Arrangement == ORingArrangement.Rod;
+        double Y(double y) => flip ? H - y : y;
+
+        double height = Math.Min(t, d), area = Math.PI / 4 * d * d;
+        double length = Math.Min((area - Math.PI / 4 * height * height) / height + height, b);
+        double rw = length * scale, rh = height * scale, end = Math.Min(rh, rw) / 2;
+        bool pushed = engine.Pressure > 0;
+        double rx = pushed ? x1 - rw : x0 + (width - rw) / 2, ry = bottom - rh;
+        double cx = rx + rw / 2, cy = ry + rh / 2;
+        string sealing = engine.Arrangement switch { ORingArrangement.Piston => "Cylinder", ORingArrangement.Rod => "Rod", _ => "Cover" };
+        string grooved = engine.Arrangement switch { ORingArrangement.Piston => "Piston", ORingArrangement.Rod => "Housing", _ => "Flange" };
+        int sweep = flip ? 1 : 0;
+
+        <svg class="oring-drawing" viewBox="0 0 @F(W) @F(H)" role="img" aria-label="@($"Section through the gland: depth {N(t, "0.00")} mm, width {N(b, "0.00")} mm, O-ring cross-section {N(d, "0.00")} mm")">
+            <path d="M @F(left) @F(Y(8)) H @F(right) V @F(Y(top)) H @F(left) Z" fill="#cfd6e0" stroke="#2b3550" stroke-width="1.5" />
+            <path d="M @F(left) @F(Y(H - 8)) V @F(Y(lip)) H @F(x0) V @F(Y(bottom - r)) A @F(r) @F(r) 0 0 @sweep @F(x0 + r) @F(Y(bottom)) H @F(x1 - r) A @F(r) @F(r) 0 0 @sweep @F(x1) @F(Y(bottom - r)) V @F(Y(lip)) H @F(right) V @F(Y(H - 8)) Z" fill="#e4e8ee" stroke="#2b3550" stroke-width="1.5" />
+            <rect x="@F(rx)" y="@F(Math.Min(Y(ry), Y(ry + rh)))" width="@F(rw)" height="@F(rh)" rx="@F(end)" fill="#3d4654" />
+            <circle cx="@F(cx)" cy="@F(Y(bottom - d * scale / 2))" r="@F(d * scale / 2)" fill="none" stroke="#a9531a" stroke-width="1.5" stroke-dasharray="5 4" />
+            <text x="@F(left + 12)" y="@F(Y(8) + (flip ? -12 : 22))" font-size="14" font-weight="600" fill="#2b3550">@sealing</text>
+            <text x="@F(left + 12)" y="@F(Y(H - 8) + (flip ? 22 : -12))" font-size="14" font-weight="600" fill="#2b3550">@grooved</text>
+
+            <line x1="@F(x1)" x2="@F(right + 22)" y1="@F(Y(bottom))" y2="@F(Y(bottom))" stroke="#5f666e" stroke-width="1" />
+            <line x1="@F(right)" x2="@F(right + 22)" y1="@F(Y(top))" y2="@F(Y(top))" stroke="#5f666e" stroke-width="1" />
+            <line x1="@F(right + 16)" x2="@F(right + 16)" y1="@F(Y(top))" y2="@F(Y(bottom))" stroke="#5f666e" stroke-width="1" />
+            <text x="@F(right + 28)" y="@F(H / 2 + 5)" font-size="14" fill="#2b3550">@($"{(engine.IsFace ? "h" : "t")} = {N(t, "0.00")}")</text>
+
+            <line x1="@F(x0)" x2="@F(x0)" y1="@F(Y(bottom + 4))" y2="@F(Y(bottom + 24))" stroke="#5f666e" stroke-width="1" />
+            <line x1="@F(x1)" x2="@F(x1)" y1="@F(Y(bottom + 4))" y2="@F(Y(bottom + 24))" stroke="#5f666e" stroke-width="1" />
+            <line x1="@F(x0)" x2="@F(x1)" y1="@F(Y(bottom + 18))" y2="@F(Y(bottom + 18))" stroke="#5f666e" stroke-width="1" />
+            <text x="@F((x0 + x1) / 2)" y="@F(Y(bottom + 40) + (flip ? 10 : 0))" font-size="14" text-anchor="middle" fill="#2b3550">@($"b = {N(b, "0.00")}")</text>
+            @if (pushed)
+            {
+                <g>
+                    <line x1="8" x2="44" y1="@F(Y(lip))" y2="@F(Y(lip))" stroke="#1565c0" stroke-width="3" />
+                    <path d="M 56 @F(Y(lip)) l -14 -7 v 14 Z" fill="#1565c0" />
+                    <text x="8" y="@F(Y(lip) - 12)" font-size="14" font-weight="700" fill="#1565c0">p</text>
+                </g>
+            }
+        </svg>
+    };
+
+    // ============ RESULTS: formatting ============
+
+    private static string N(double v, string format) => v.ToString(format, CultureInfo.InvariantCulture).Replace('-', '−');
+
+    private static string Range(double a, double b, string format) => N(a, format) == N(b, format) ? N(a, format) : $"{N(a, format)} to {N(b, format)}";
+    private static string Percent(double a, double b) => Range(a * 100, b * 100, "0.0");
+
+    /// <summary>The force is an estimate: two digits are all it carries.</summary>
+    private static double TwoDigits(double v)
+    {
+        if (v <= 0) return 0;
+        double step = Math.Pow(10, Math.Floor(Math.Log10(v)) - 1);
+        return Math.Round(v / step) * step;
+    }
+
+    private string Centred => engine.IsFace ? "" : ", parts centred";
+
+    /// <summary>"d_4" as d with an index.</summary>
+    private static MarkupString Symbol(string s)
+    {
+        int i = s.IndexOf('_');
+        if (i < 0) return (MarkupString)s;
+        int end = s.IndexOf(' ', i);
+        if (end < 0) end = s.Length;
+        return (MarkupString)$"{s[..i]}<sub>{s[(i + 1)..end]}</sub>{s[end..]}";
+    }
+
+    private RenderFragment Limits(string name, string symbol, ORingDimension d) => __builder =>
+    {
+        <tr><td>@name, @N(d.Nominal, "0.0##") @(d.IsoClass)</td><td>@Symbol(symbol)</td><td>@Range(d.Min, d.Max, "0.000")</td><td>mm</td></tr>
+    };
+
+    private static string GetSafetyRowClass(ORingLevel l) => l switch { ORingLevel.Fail => "danger", ORingLevel.Warn => "warning", _ => "success" };
+    private static string GetSafetyStatus(ORingLevel l) => l switch { ORingLevel.Fail => "❌ FAIL", ORingLevel.Warn => "⚠️ Outside range", _ => "✓ OK" };
+
+    private bool Fails => engine.Findings.Any(f => f.Fails);
+    private string VerdictClass => Fails ? "alert-danger" : engine.Findings.Count > 0 ? "alert-warning" : "alert-success";
+    private string VerdictIcon => Fails ? "error" : engine.Findings.Count > 0 ? "warning" : "check";
+    private string VerdictTitle => Fails ? "This gland does not work with every part the tolerances allow."
+        : engine.Findings.Count > 0 ? "It can seal, but not everything is as recommended."
+        : "OK.";
+
+    // ============ SHARE / RESTORE ============
+
+    /// <summary>The dimension keys are built from a prefix, so they live in a class a test can round-trip.</summary>
+    private CalculationState BuildShareState() => ORingShare.Write(engine);
+
+    private async Task ApplyShareState(CalculationState state)
+    {
+        // The new engine has no results yet, and Calculate renders once before it runs. Leave the
+        // results view first, or a link opened over an earlier result renders an empty one.
+        showResults = false;
+        engine = ORingShare.Read(state);
+        FollowEngine();
+        openedFromSharedLink = true;
+        await Calculate();
+    }
+
+    private void BackToInput()
+    {
+        // The next Calculate is the visitor's own, even if these inputs arrived by a link.
+        openedFromSharedLink = false;
+        showResults = false;
+    }
+
+    private void ClearForm()
+    {
+        engine = new ORingEngine();
+        section = DefaultSection;
+        motion = "static";
+        suggestProblem = null;
+        validationMessages.Clear();
+        showResults = false;
+        openedFromSharedLink = false;
+    }
+
+    private async Task SaveAsPdf()
+    {
+        isSavingPdf = true;
+        StateHasChanged();
+        try
+        {
+            var fileName = $"ORing-Report-{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+            await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", fileName);
+            await Analytics.TrackPdfDownload("o-ring");
+        }
+        catch (Exception ex)
+        {
+            await Analytics.TrackCalculationError("o-ring", "pdf_generation_failed");
+            await JSRuntime.InvokeVoidAsync("console.error", $"PDF generation error: {ex.Message}");
+        }
+        finally
+        {
+            isSavingPdf = false;
+        }
+    }
+}

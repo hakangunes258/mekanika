@@ -118,6 +118,14 @@
         <priority>0.9</priority>
     </url>
 
+    <!-- Seals -->
+    <url>
+        <loc>https://mekanika.org/o-ring/</loc>
+        <lastmod>2026-12-24</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.9</priority>
+    </url>
+
     <!-- Shafts -->
     <url>
         <loc>https://mekanika.org/shaft/</loc>

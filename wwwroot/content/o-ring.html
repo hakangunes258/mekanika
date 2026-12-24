@@ -1,0 +1,181 @@
+<!--
+    The reference section shown under the O-ring calculator.
+
+    ONE COPY, TWO READERS. tools/generate-static-pages.mjs inlines this file into
+    the pre-boot HTML, which is what a crawler that does not run JavaScript sees;
+    Shared/ModuleContent.razor fetches the same file and renders it once Blazor
+    has taken over #app. Editing the text here changes both.
+
+    Every number was read off the running page. The worked example is the page's own
+    "Load example" (ORingEngine.Example): static piston seal, bore 80 H8, piston 80 f7,
+    groove 72.1 h9 x 7.1 +0.25/0, r 0.6 +-0.2, O-ring -335 (69.22 x 5.33) class B,
+    NBR 70 Shore A, 6 MPa, -20 / 70 degC, C45 parts. The variants change one thing
+    each and are named where they are quoted. Re-run them if Services/ORingEngine.cs
+    changes.
+
+    The ISO 3601-2 tables are not reproduced here, on purpose - see the note on quoting
+    standards in CLAUDE.md.
+
+    SUBSCRIPTS: <pre> blocks use plain ASCII (C_max, d_2). Prose uses <sub>.
+-->
+<section class="module-content">
+
+    <h2>How an O-ring groove is designed</h2>
+
+    <p>An O-ring seals because it is squeezed. The groove is made shallower than the ring is
+    thick, so the rubber presses against both surfaces before any pressure arrives, and the
+    pressure then pushes it harder into the gap it has to close. Four numbers decide whether that
+    works: the <strong>squeeze</strong> of the cross-section, the <strong>stretch</strong> of the
+    ring in its groove, the <strong>gland fill</strong>, and the <strong>gap</strong> the pressure
+    could push the ring into.</p>
+
+    <p>On nominal sizes these four are quick to calculate. What makes a seal leak is the
+    combination nobody looked at: the thinnest ring in the deepest groove, with the piston resting
+    on one side, on the coldest day. This calculator takes the tolerances of the bore, the piston or
+    rod, the groove and the O-ring, and gives each value as a range from the worst case to the
+    best.</p>
+
+    <details>
+        <summary>The equations</summary>
+        <div class="mc-body">
+<pre>Gland depth      t  = (d_4 - d_3) / 2     piston seal
+                 t  = (d_6 - d_5) / 2     rod seal
+                 t  = h + g               face seal
+
+Stretch          S  = (d_3 - d_1) / d_1           on the groove, or on the inner wall
+Pushed in        U  = (d_1 + 2 d_2 - d_6) / (d_1 + 2 d_2)     at the outer wall
+
+Squeeze          C  = (d_2R - t) / d_2R           d_2R = cross-section thinned by the stretch
+
+Gland fill       V  = volume of the O-ring / volume of the gland
+                      O-ring:  pi/4 * d_2^2 * pi * (d_1 + d_2)
+
+Extrusion        safety = permissible pressure at the largest clearance / pressure
+
+Temperature      ring     volume grows by 3 * alpha * (T - 20), plus the swelling
+                 housing  every size grows by alpha * (T - 20)</pre>
+            <table class="mc-sym">
+                <thead><tr><th>Symbol</th><th>Meaning</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr><td>d<sub>1</sub>, d<sub>2</sub></td><td>Inside diameter and cross-section of the O-ring</td><td>mm</td></tr>
+                    <tr><td>d<sub>4</sub>, d<sub>9</sub>, d<sub>3</sub></td><td>Piston seal: bore, piston and groove diameter</td><td>mm</td></tr>
+                    <tr><td>d<sub>5</sub>, d<sub>10</sub>, d<sub>6</sub></td><td>Rod seal: rod, housing bore and groove diameter</td><td>mm</td></tr>
+                    <tr><td>d<sub>7</sub>, d<sub>8</sub>, h</td><td>Face seal: outside and inside diameter and depth of the groove</td><td>mm</td></tr>
+                    <tr><td>b, r</td><td>Groove width and corner radius</td><td>mm</td></tr>
+                    <tr><td>t, g</td><td>Gland depth, and gap between the parts</td><td>mm</td></tr>
+                    <tr><td>&alpha;</td><td>Linear thermal expansion</td><td>10<sup>&minus;6</sup>/K</td></tr>
+                </tbody>
+            </table>
+            <p>Squeeze is calculated twice: with the parts centred, and with the piston or rod resting
+            against one side. The checks use the second one, because that is where a seal leaks.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Worked example: O-ring for an 80 mm hydraulic piston</summary>
+        <div class="mc-body">
+            <p>A static piston seal in an 80&nbsp;H8 bore, 6&nbsp;MPa (60&nbsp;bar), nitrile rubber of
+            70&nbsp;Shore&nbsp;A, from &minus;20 to 70&nbsp;&deg;C. The <em>Load example</em> button fills
+            it in: a groove of &Oslash;72.1&nbsp;h9 and 7.1&nbsp;mm width, and the O-ring
+            <strong>-335</strong>, which is 69.22&nbsp;&times;&nbsp;5.33&nbsp;mm.</p>
+<pre>                              smallest    largest    recommended
+Squeeze, parts centred        20.1 %      25.8 %
+Squeeze, parts off-centre     19.1 %      26.4 %     10 to 35 %
+  cold, -20 C                 18.6 %      26.0 %
+  hot, 70 C                   19.7 %      27.0 %
+Gland fill                    70.1 %      83.4 %     at most 85 %
+  hot, 70 C                   71.2 %      84.7 %
+Stretch when fitted            3.1 %       5.1 %     0.5 to 9 %
+
+Largest clearance             0.106 mm
+Permissible pressure          10.6 MPa               safety 1.76 at 6 MPa</pre>
+            <p><strong>At 20&nbsp;MPa the same seal fails.</strong> The safety against extrusion falls to
+            0.53. A back-up ring, a harder compound or a closer fit is needed.</p>
+            <p><strong>If the oil makes the rubber swell by 10&nbsp;%</strong>, the gland is filled to
+            93.2&nbsp;% when hot. The groove then has to be wider.</p>
+            <p><strong>With a thinner ring</strong> of 3.53&nbsp;mm (-233, groove
+            &Oslash;74.7&nbsp;&times;&nbsp;4.7&nbsp;mm) the smallest squeeze is 16.7&nbsp;% instead of
+            18.6&nbsp;%. The same tolerances take a larger share of a thinner cross-section.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Which arrangement do I have?</summary>
+        <div class="mc-body">
+            <p><strong>Piston seal:</strong> the groove is cut into the inner part. The ring is stretched
+            a little so that it stays in the groove while the piston goes in.</p>
+            <p><strong>Rod seal:</strong> the groove is cut into the housing. The ring is a little larger
+            than its groove, so that it is pushed together and lies against the groove's outer wall.</p>
+            <p><strong>Face seal:</strong> the ring lies flat between a flange and a cover. With pressure
+            from inside, it should touch the outer wall of the groove from the start; with pressure from
+            outside, the inner wall. Otherwise the first pressure moves it across the groove, and it
+            wears there every time.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Choosing the ring, the groove and the tolerance</summary>
+        <div class="mc-body">
+            <p><strong>Take the thickest cross-section that fits.</strong> The tolerances of the parts
+            take away the same tenths of a millimetre whatever the ring, so a thick ring keeps more of
+            its squeeze and stands dirt and scratches better.</p>
+            <p><strong>Leave room in the groove.</strong> Rubber changes its shape but hardly its volume.
+            If it fills the gland completely, heat or swelling makes it push the parts apart or squeeze
+            into the gap. That is why the groove is wider than the ring.</p>
+            <p><strong>Do not stretch it more than needed.</strong> A stretched ring gets thinner, so it
+            loses squeeze: at 5&nbsp;% stretch it is about 3&nbsp;% thinner.</p>
+            <p><strong>ISO 3601-1 has two tolerance classes.</strong> Class&nbsp;A is the closer one, for
+            the inch series that AS568 also lists. Class&nbsp;B is for general use and holds for any
+            size. Order the class you calculated with.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>What is not included</summary>
+        <div class="mc-body">
+            <p>Dovetail and triangular grooves, rotating shafts and vacuum have their own rules and are
+            not covered.</p>
+            <p>The recommended ranges are the ones seal manufacturers publish with reference to
+            ISO&nbsp;3601-2. For a seal whose failure is dangerous or expensive, have the maker of the
+            ring confirm the groove and the compound.</p>
+            <p>A thin cylinder grows under pressure and opens the gap. Add that to the clearance
+            yourself.</p>
+            <p>Rubber takes a permanent set over time, faster when hot. The calculation is for a new
+            ring.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Frequently asked questions</summary>
+        <div class="mc-body">
+            <p class="mc-q">How much squeeze does an O-ring need?</p>
+            <p>About 10 to 35&nbsp;% for a static piston or rod seal, 13 to 36&nbsp;% for a face seal and 6
+            to 27&nbsp;% where the parts slide, because friction and wear grow with the squeeze. These are
+            limits for the worst case with all tolerances, not a target for the nominal size.</p>
+
+            <p class="mc-q">What size is a dash number such as -335?</p>
+            <p>It is the AS568 number. The first digit gives the cross-section: 0 stands for 1.78&nbsp;mm,
+            1 for 2.62, 2 for 3.53, 3 for 5.33 and 4 for 6.99&nbsp;mm. The other two count the inside
+            diameters. The list in the calculator shows both in millimetres.</p>
+
+            <p class="mc-q">Can I use a metric O-ring?</p>
+            <p>Yes. Choose <em>Own dimensions</em> as the cross-section and enter the inside diameter and
+            the thickness. The class&nbsp;B tolerance is then calculated for that size.</p>
+
+            <p class="mc-q">When do I need a back-up ring?</p>
+            <p>When the pressure is higher than the ring can stand at your clearance. A harder compound
+            or a closer fit also helps. As a feeling for the size: at 0.106&nbsp;mm clearance,
+            70&nbsp;Shore&nbsp;A stands 10.6&nbsp;MPa.</p>
+
+            <p class="mc-q">Why does my seal leak only when it is cold?</p>
+            <p>Rubber shrinks about ten times as much as steel, so some of the squeeze is lost, and it
+            gets stiffer and follows the surface less. Tick <em>Check the seal cold and hot as well</em>
+            to see how much squeeze is left.</p>
+
+            <p class="mc-q">Where do the limits of a class such as H8 come from?</p>
+            <p>From ISO 286-1:2010, through the same tables as the
+            <a href="limits-fits">Limits and Fits calculator</a>.</p>
+        </div>
+    </details>
+
+</section>
