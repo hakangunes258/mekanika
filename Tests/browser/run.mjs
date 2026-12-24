@@ -146,8 +146,10 @@ async function checkPhone(tab, where) {
 function readPdf(file) {
     const raw = readFileSync(file).toString('latin1');
     let text = '';
-    for (const m of raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
-        try { text += inflateSync(Buffer.from(m[1], 'latin1')).toString('latin1'); } catch { /* a picture or a font */ }
+    // By the length the file states: the last byte of a stream can be a line break itself.
+    for (const m of raw.matchAll(/\/Length (\d+)[^]*?\bstream\r?\n/g)) {
+        const start = m.index + m[0].length;
+        try { text += inflateSync(Buffer.from(raw.slice(start, start + Number(m[1])), 'latin1')).toString('latin1'); } catch { /* a picture or a font */ }
     }
     return {
         valid: raw.startsWith('%PDF-') && raw.trimEnd().endsWith('%%EOF'),
