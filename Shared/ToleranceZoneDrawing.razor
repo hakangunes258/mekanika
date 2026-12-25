@@ -5,8 +5,8 @@
 
 <InputDrawing Width="340" Height="@((int)Floor + 30)" Label="@Description" Hint="The order is right, the distances are not to scale.">
     <defs><HatchPattern Id="zone-hole" Spacing="6" Ground="#d9ecf7" /><HatchPattern Id="zone-shaft" Spacing="6" Reverse Ground="#e4e8ee" /></defs>
-    @Zone("Hole", HoleName, HoleX, HU, HL, "url(#zone-hole)", HoleDeviationField, HoleGradeField, HoleUpperField, HoleLowerField, "ES", "EI", HoleUpper != null)
-    @Zone("Shaft", ShaftName, ShaftX, SU, SL, "url(#zone-shaft)", ShaftDeviationField, ShaftGradeField, ShaftUpperField, ShaftLowerField, "es", "ei", ShaftUpper != null)
+    @Zone("Hole", HoleName, HoleX, HU, HL, "url(#zone-hole)", HoleDeviationField, HoleGradeField, HoleUpperField, HoleLowerField, "ES", "EI", HoleKnown)
+    @Zone("Shaft", ShaftName, ShaftX, SU, SL, "url(#zone-shaft)", ShaftDeviationField, ShaftGradeField, ShaftUpperField, ShaftLowerField, "es", "ei", ShaftKnown)
     <DrawingMark Symbol="@NominalSymbol" Value="Nominal" Field="@NominalField" Note="The nominal size, common to hole and shaft. All deviations are counted from this line."
                  Path="@P($"M6 {Y(0)}H334")" X="6" Y="Y(0) - 6" />
 </InputDrawing>
@@ -19,6 +19,8 @@
     [Parameter] public double? HoleLower { get; set; }
     [Parameter] public double? ShaftUpper { get; set; }
     [Parameter] public double? ShaftLower { get; set; }
+    /// <summary>The example shows an interference fit, not one with clearance.</summary>
+    [Parameter] public bool Press { get; set; }
     [Parameter] public string HoleName { get; set; } = "Hole";
     [Parameter] public string ShaftName { get; set; } = "Shaft";
     [Parameter] public string NominalField { get; set; } = "";
@@ -35,10 +37,14 @@
 
     private const double HoleX = 92, ShaftX = 220, ZoneWidth = 44, Top = 30, Room = 130;
 
-    private double HU => HoleUpper ?? 25;
-    private double HL => HoleLower ?? 0;
-    private double SU => ShaftUpper ?? (HoleUpper == null ? -25 : -Math.Abs(HU - HL));
-    private double SL => ShaftLower ?? 2 * SU;
+    // Two equal limits are what a form holds before a size is entered: no zone could be drawn from them.
+    private bool HoleKnown => HoleUpper > HoleLower;
+    private bool ShaftKnown => ShaftUpper > ShaftLower;
+    private double HU => HoleKnown ? HoleUpper!.Value : 25;
+    private double HL => HoleKnown ? HoleLower!.Value : 0;
+    private double Span => Math.Abs(HU - HL);
+    private double SU => ShaftKnown ? ShaftUpper!.Value : Press ? HU + 1.4 * Span : HoleKnown ? -Span : -25;
+    private double SL => ShaftKnown ? ShaftLower!.Value : Press ? HU + 0.7 * Span : 2 * SU;
 
     private List<double> Levels => new[] { 0, HU, HL, SU, SL }.Distinct().OrderDescending().ToList();
     private const double Gap = 24;

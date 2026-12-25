@@ -14,6 +14,10 @@
     {
         <path class="part" d="@Shaft(0)" />
     }
+    @if (BoreIsOpen)
+    {
+        <path class="part-ghost" d="@P($"M{X0} {Ay - Rb}H{X1}M{X0} {Ay + Rb}H{X1}")" />
+    }
     <path class="part-cut" fill="url(#taper-hub)" d="@(Hub(-1) + Hub(1))" />
     <path class="part-thin" d="@P($"M{H0} {Ay - Big}V{Ay + Big}M{H1} {Ay - Small}V{Ay + Small}")" />
     <line class="drawing-axis" x1="@(X0 - 10)" y1="@Ay" x2="@(X1 + 6)" y2="@Ay" />
@@ -22,9 +26,12 @@
           data-field="shaft-surface-roughness-rz hub-surface-roughness-rz static-friction-coefficient-s dynamic-friction-coefficient-d"
           data-note="The conical joint: roughness and friction belong to this surface." />
 
-    <DrawingDimension Symbol="d" Sub="i" Value="Inner" Field="shaft-inner-diameter-di-for-hollow-shaft" Vertical Beside="Rb < 24"
-                      Note="Inner diameter of a hollow shaft. Leave it at 0 for a solid one."
-                      From="Ay - Rb" To="Ay + Rb" At="40" FromEdge="@(Hollow ? X0 : X0 + 24)" ToEdge="@(Hollow ? X0 : X0 + 24)" />
+    @if (Hollow || BoreIsOpen)
+    {
+        <DrawingDimension Symbol="d" Sub="i" Value="Inner" Field="shaft-inner-diameter-di-for-hollow-shaft" Vertical
+                          Note="Inner diameter of a hollow shaft, the dashed bore. Leave it at 0 for a solid one."
+                          From="Ay - Rb" To="Ay + Rb" At="40" FromEdge="X0" ToEdge="X0" />
+    }
     <DrawingDimension Symbol="D" Sub="a" Value="Outer" Field="hub-outer-diameter-da" Vertical
                       Note="Outer diameter of the hub around the joint."
                       From="Ay - Ra" To="Ay + Ra" At="330" FromEdge="H1 + 20" ToEdge="H1" />
@@ -42,8 +49,8 @@
                  Path="@P($"M{H1 - 26} {Ay + Small + 4.5}L{H1 + 28} {Ay + Ra + 14}h12")" Tips="@P($"{H1 - 26},{Ay + Small + 4.5},{Lead}")" X="H1 + 44" Y="Ay + Ra + 19" />
     <DrawingMark Load Symbol="T" Field="applied-torque" Note="Torque: turns the shaft in the hub. The friction in the joint has to hold it."
                  Path="@P($"M{X1 - 14} {Ay - Stub - 12}A12 {Stub + 12} 0 0 1 {X1 - 14} {Ay + Stub + 12}")" Tips="@P($"{X1 - 14},{Ay + Stub + 12},174")" X="X1 - 20" Y="Ay - Stub - 17" Anchor="middle" />
-    <DrawingMark Load Symbol="F" Sub="ax" Field="applied-axial-force" Note="Axial force in service, along the axis of the joint."
-                 Path="@P($"M{X1 + 3} {Ay}h24")" Tips="@P($"{X1 + 30},{Ay},0")" X="X1 + 3" Y="Ay - 11" />
+    <DrawingMark Load Symbol="F" Sub="ax" Field="applied-axial-force" Note="Axial force in service, in the direction that loosens the cone: it pushes the shaft out of the hub towards the large end."
+                 Path="@P($"M{X1 + 32} {Ay}h-20")" Tips="@P($"{X1 + 3},{Ay},180")" X="X1 + 9" Y="Ay - 11" />
 </InputDrawing>
 
 @code {
@@ -55,7 +62,12 @@
     [Parameter] public double Displacement { get; set; }
 
     private const double Ay = 138, Ra = 102, Big = 60, Small = 42, Middle = 51, Stub = 34, Rb = 24, X0 = 62, X1 = 262, H0 = 90, H1 = 192, Mid = 141;
+    /// <summary>On the results nothing is drawn that the shaft does not have.</summary>
+    [Parameter] public bool Results { get; set; }
+
     private bool Hollow => Inner > 0;
+    /// <summary>On the form an empty bore is still shown, dashed, so that its dimension measures something.</summary>
+    private bool BoreIsOpen => !Hollow && !Results;
     private static readonly double Lead = Math.Atan2(Small + 4.5 - Ra - 14, -54) * 180 / Math.PI;
 
     private static string Shaft(double _) => Poly((X0, Ay - Big), (H0, Ay - Big), (H1 + 18, Ay - Small + 3), (H1 + 18, Ay - Stub), (X1, Ay - Stub),

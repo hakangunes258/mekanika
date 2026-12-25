@@ -23,7 +23,7 @@ export function overlaps(document) {
             for (const b of texts.slice(i + 1))
                 if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) found.push(`"${a.text}" lies on "${b.text}"`);
         }
-        const lines = 'path.dim-line, path.dim-load, path.dim-arrow, path.dim-load-tip, path.dim-ext, path.coil-edge, path.part-line, path.part-thin, path.ground-face, line.ground-face';
+        const lines = 'path.dim-line, path.dim-load, path.dim-arrow, path.dim-load-tip, path.dim-ext, path.coil-edge, path.part-line, path.part-thin, path.part-ghost, line.part-ghost, path.part-hidden, path.ground-face, line.ground-face';
         for (const line of svg.querySelectorAll(lines)) {
             if (line.getAttribute('d') === '' || !line.getClientRects().length) continue;
             const length = line.getTotalLength(), m = toView.multiply(line.getScreenCTM()), hit = new Set();

@@ -634,7 +634,7 @@ else
     /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
     private RenderFragment DimensionDrawing => __builder =>
     {
-        <TaperFitDrawing MeanDiameter="@engine.MeanDiameter" Length="@engine.FitLength" Inner="@engine.ShaftInnerDiameter" Outer="@engine.HubOuterDiameter"
+        <TaperFitDrawing Results="@showResults" MeanDiameter="@engine.MeanDiameter" Length="@engine.FitLength" Inner="@engine.ShaftInnerDiameter" Outer="@engine.HubOuterDiameter"
                          Ratio="@engine.TaperRatio" Displacement="@engine.AxialDisplacement" />
         <small class="field-note">In mm, not to scale. The taper is drawn steeper than it is, and Δs much larger.</small>
     };

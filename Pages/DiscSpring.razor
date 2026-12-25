@@ -243,7 +243,9 @@
                 </small>
             </div>
 
-            <DiscTravelDrawing Force="@(loadInputMode != "Deflection")" />
+            <DiscTravelDrawing Force="@(loadInputMode != "Deflection")"
+                               Position1="@(loadInputMode == "Deflection" ? engine.Deflection1 : engine.Force1Input)"
+                               Position2="@(loadInputMode == "Deflection" ? engine.Deflection2 : engine.Force2Input)" />
         </div>
 
         <!-- Material -->

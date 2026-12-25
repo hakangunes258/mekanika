@@ -1,10 +1,11 @@
 @* What the shaft form asks for, on an example shaft. It stands there until the visitor's own shaft can be drawn. *@
 @using static MechanicalCalculatorWeb.Shared.Svg
 
-<InputDrawing Width="440" Height="244" Label="Example shaft with two segments, two bearings and one load, not to scale. Every segment has a length and a diameter; a fillet rounds the step to the next one. All positions are measured from the left end."
+<InputDrawing Width="472" Height="244" Label="Example shaft with two segments, two bearings and one load, not to scale. Every segment has a length and a diameter; a fillet rounds the step to the next one. All positions are measured from the left end."
               Hint="An example. Your own shaft is drawn here as soon as every segment has a length and a diameter.">
     <rect class="part" x="@X0" y="@(Ay - 26)" width="@(Step - X0)" height="52" />
     <rect class="part" x="@Step" y="@(Ay - 40)" width="@(X1 - Step)" height="80" />
+    <path class="part-ghost" d="@P($"M{X0} {Ay - Bore}H{X1}M{X0} {Ay + Bore}H{X1}")" />
     <line class="drawing-axis" x1="@(X0 - 14)" y1="@Ay" x2="@(X1 + 14)" y2="@Ay" />
     @foreach (var (name, x, r) in new[] { ("A", A, 26.0), ("B", B, 40.0) })
     {
@@ -18,6 +19,7 @@
 
     <DrawingDimension Symbol="length" Field="segment-1-length" Note="Length of the segment along the axis." From="X0" To="Step" At="48" FromEdge="Ay - 26" ToEdge="Ay - 40" />
     <DrawingDimension Symbol="diameter" Field="segment-1-diameter" Vertical Note="Diameter of the segment." From="Ay - 26" To="Ay + 26" At="40" FromEdge="X0" ToEdge="X0" />
+    <DrawingDimension Symbol="bore" Field="bore-diameter" Vertical Note="Bore through the whole shaft, dashed here. 0 is a solid shaft." From="Ay - Bore" To="Ay + Bore" At="456" FromEdge="X1" ToEdge="X1" />
     <DrawingMark Symbol="fillet r" Field="segment-1-fillet" Note="Fillet: the rounding in the step to the next segment. The larger it is, the lower the stress."
                  Path="@P($"M{Step} {Ay - 26}L{Step + 34} {Ay - 66}")" Tips="@P($"{Step},{Ay - 26},{130}")" X="Step + 36" Y="Ay - 68" />
     <DrawingDimension Symbol="position A" Field="bearing-a-position" Note="Position of bearing A, from the left end of the shaft to the middle of the bearing." From="X0" To="A" At="Ay + 72" FromEdge="Ay + 26" ToEdge="Ay + 44" />
@@ -25,5 +27,5 @@
 </InputDrawing>
 
 @code {
-    private const double Ay = 124, X0 = 64, X1 = 420, Step = 196, A = 136, B = 374, Load = 300;
+    private const double Ay = 124, X0 = 64, X1 = 420, Step = 196, A = 136, B = 374, Load = 300, Bore = 14;
 }

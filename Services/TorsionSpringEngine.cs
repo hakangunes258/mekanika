@@ -165,7 +165,7 @@ public class TorsionSpringEngine
     public static readonly Dictionary<string, (double ArmFactor, string Description)> LegTypes = new()
     {
         { "Tangent", (1.0, "Tangent legs - standard, perpendicular to coil axis") },
-        { "Radial", (0.9, "Radial legs - pointing toward coil center") },
+        { "Radial", (0.9, "Radial legs - in line with the coil center") },
         { "Axial", (0.85, "Axial legs - parallel to coil axis") }
     };
 

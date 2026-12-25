@@ -109,7 +109,7 @@
             </div>
 
             <ToleranceZoneDrawing Nominal="@engine.NominalDiameter" NominalSymbol="d" NominalField="nominal-diameter-d"
-                                  HoleName="Hub" ShaftName="Shaft"
+                                  HoleName="Hub" ShaftName="Shaft" Press
                                   HoleUpper="@engine.HubUpperDeviation" HoleLower="@engine.HubLowerDeviation"
                                   ShaftUpper="@engine.ShaftUpperDeviation" ShaftLower="@engine.ShaftLowerDeviation"
                                   HoleUpperField="hub-upper-deviation-es" HoleLowerField="hub-lower-deviation-ei"
@@ -503,7 +503,7 @@ else
     /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
     private RenderFragment DimensionDrawing => __builder =>
     {
-        <InterferenceFitDrawing Nominal="@engine.NominalDiameter" Length="@engine.FitLength" Inner="@engine.ShaftInnerDiameter" Outer="@engine.HubOuterDiameter" />
+        <InterferenceFitDrawing Results="@showResults" Nominal="@engine.NominalDiameter" Length="@engine.FitLength" Inner="@engine.ShaftInnerDiameter" Outer="@engine.HubOuterDiameter" />
         <small class="field-note">In mm, not to scale. The interference is a few hundredths and cannot be seen here.</small>
     };
 

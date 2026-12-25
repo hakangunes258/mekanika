@@ -12,8 +12,8 @@
             <path class="part-cut" fill="url(#oring-b)" d="@P($"M60 {Joint}H{180 - Fo}V{Joint + Fd}H{180 - Fi}V{Joint}H{180 + Fi}V{Joint + Fd}H{180 + Fo}V{Joint}H300V174H60Z")" />
             <rect class="part light" x="150" y="60" width="60" height="114" style="stroke: none" />
             <path class="part-line" d="M150 60V90M210 60V90M150 94V174M210 94V174" />
-            <circle class="part dark" cx="@(180 - (Fo + Fi) / 2)" cy="@(Joint + 9)" r="13" data-field="@RingFields" data-note="The O-ring in its groove." />
-            <circle class="part dark" cx="@(180 + (Fo + Fi) / 2)" cy="@(Joint + 9)" r="13" data-field="@RingFields" data-note="The O-ring in its groove." />
+            <circle class="part dark" cx="@(180 - Seat)" cy="@(Joint + 9)" r="13" data-field="@RingFields" data-note="The O-ring in its groove." />
+            <circle class="part dark" cx="@(180 + Seat)" cy="@(Joint + 9)" r="13" data-field="@RingFields" data-note="The O-ring in its groove." />
             <line class="drawing-axis" x1="180" y1="50" x2="180" y2="184" />
         </g>
         <DrawingDimension Symbol="d₇" Value="GrooveOutside" Field="groove-outside" Note="Outside diameter of the groove." From="180 - Fo" To="180 + Fo" At="246" FromEdge="Joint + Fd" ToEdge="Joint + Fd" />
@@ -21,7 +21,7 @@
         <DrawingDimension Symbol="h" Value="Depth" Field="groove-depth" Vertical Beside Note="Groove depth, from the face down." From="Joint" To="Joint + Fd" At="304" FromEdge="180 + Fo" ToEdge="180 + Fo" />
         <DrawingMark Symbol="g" Value="Gap" Field="joint-gap" Note="Joint gap: how far the faces stand apart in service. 0 when they are bolted metal to metal."
                      Path="M58 92L38 58" Tips="58,92,59.5" X="6" Y="50" />
-        @RingSize(180 + (Fo + Fi) / 2, 180 - (Fo + Fi) / 2, Joint + 9)
+        @RingSize(180 + Seat, 180 - Seat, Joint + 9)
         @Radius(180 - Fi - 3, Joint + Fd - 3, 62, 200, "end")
         @if (Arrangement == ORingArrangement.FaceInternal)
         {
@@ -82,6 +82,8 @@
 
     // Face seal: the joint, half the groove diameters, the groove depth.
     private const double Joint = 94, Fo = 88, Fi = 54, Fd = 22;
+    /// <summary>Half the ring diameter: the pressure holds the ring against the far wall of its groove.</summary>
+    private double Seat => Arrangement == ORingArrangement.FaceInternal ? Fo - 14 : Fi + 14;
     // Piston and rod seal, from the axis: rod or piston, bore, the outside of everything.
     private const double Ay = 148, Far = 116, Gl = 158, Gr = 204, Ring = 185;
     private double Inner => Piston ? 74 : 56;

@@ -21,7 +21,7 @@
                 </g>
             }
         </g>
-        <DrawingDimension Symbol="L" Sub="@s.Index.ToString()" Value="@(Two ? 0 : s.Length)" Field="@s.Field" Note="@s.Note" Vertical
+        <DrawingDimension Symbol="L" Sub="@s.Index.ToString()" Value="s.Length" Field="@s.Field" Note="@s.Note" Vertical
                           From="@(Floor - s.Height)" To="@Floor" At="@(s.X + 48)" FromEdge="@(s.X + 22)" ToEdge="@(s.X + 22)" />
     }
 </InputDrawing>
@@ -46,8 +46,8 @@
         ? new[]
         {
             new Spring(0, 28, Free, FreeLength, FreeLengthField, "Free length: end to end with no load on the spring."),
-            new Spring(1, 126, 102, Length1, Length1Field, "Assembled length: the longer one, where the smaller load F1 holds the spring."),
-            new Spring(2, 224, 70, Length2, Length2Field, "Compressed length: the shorter one, where the larger load F2 holds the spring.")
+            new Spring(1, 126, 108, Length1, Length1Field, "Assembled length: the longer one, where the smaller load F1 holds the spring."),
+            new Spring(2, 224, 86, Length2, Length2Field, "Compressed length: the shorter one, where the larger load F2 holds the spring.")
         }
         : new[]
         {

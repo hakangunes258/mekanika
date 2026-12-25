@@ -15,6 +15,10 @@
     {
         <rect class="part" x="@X0" y="@(Ay - Rs)" width="@(X1 - X0)" height="@(2 * Rs)" />
     }
+    @if (BoreIsOpen)
+    {
+        <path class="part-ghost" d="@P($"M{X0} {Ay - Rb}H{X1}M{X0} {Ay + Rb}H{X1}")" />
+    }
     <path class="part-cut" fill="url(#press-hub)" d="@P($"M{H0} {Ay - Ra}H{H1}V{Ay - Rs}H{H0}ZM{H0} {Ay + Rs}H{H1}V{Ay + Ra}H{H0}Z")" />
     <path class="part-line" d="@P($"M{H0} {Ay - Rs}V{Ay + Rs}M{H1} {Ay - Rs}V{Ay + Rs}")" style="stroke-width: .8" />
     <line class="drawing-axis" x1="@(X0 - 10)" y1="@Ay" x2="@(X1 + 6)" y2="@Ay" />
@@ -25,9 +29,12 @@
     <DrawingDimension Symbol="d" Value="Nominal" Field="nominal-diameter-d" Vertical
                       Note="Nominal diameter: the diameter of the joint, the same for the shaft and the bore of the hub."
                       From="Ay - Rs" To="Ay + Rs" At="24" FromEdge="X0" ToEdge="X0" />
-    <DrawingDimension Symbol="d" Sub="i" Value="Inner" Field="shaft-inner-diameter-di" Vertical Beside="Rb < 24"
-                      Note="Inner diameter of a hollow shaft. Leave it at 0 for a solid one."
-                      From="Ay - Rb" To="Ay + Rb" At="54" FromEdge="@(Hollow ? X0 : X0 + 30)" ToEdge="@(Hollow ? X0 : X0 + 30)" />
+    @if (Hollow || BoreIsOpen)
+    {
+        <DrawingDimension Symbol="d" Sub="i" Value="Inner" Field="shaft-inner-diameter-di" Vertical
+                          Note="Inner diameter of a hollow shaft, the dashed bore. Leave it at 0 for a solid one."
+                          From="Ay - Rb" To="Ay + Rb" At="54" FromEdge="X0" ToEdge="X0" />
+    }
     <DrawingDimension Symbol="D" Sub="a" Value="Outer" Field="hub-outer-diameter-da" Vertical
                       Note="Outer diameter of the hub around the joint."
                       From="Ay - Ra" To="Ay + Ra" At="326" FromEdge="H1" ToEdge="H1" />
@@ -47,7 +54,12 @@
     [Parameter] public double Outer { get; set; }
 
     private const double Ay = 124, Rs = 48, Ra = 104, X0 = 74, X1 = 258, H0 = 106, H1 = 206;
+    /// <summary>On the results nothing is drawn that the shaft does not have.</summary>
+    [Parameter] public bool Results { get; set; }
+
     private bool Hollow => Inner > 0;
+    /// <summary>On the form an empty bore is still shown, dashed, so that its dimension measures something.</summary>
+    private bool BoreIsOpen => !Hollow && !Results;
     private const double Rb = 26;
 
     private const string Description = "Shaft and hub of an interference fit cut along the axis, not to scale. d is the diameter of the joint, D a the outside of the hub, "

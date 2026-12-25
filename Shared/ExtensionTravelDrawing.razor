@@ -1,13 +1,17 @@
 @* The extension spring without load and at its two working positions: s is counted from the free end. *@
 @using static MechanicalCalculatorWeb.Shared.Svg
 
-<InputDrawing Width="290" Height="212" Hint="s is the stretch from the unloaded length, not the length of the spring."
+<InputDrawing Width="350" Height="212" Hint="s is the stretch from the unloaded length, not the length of the spring."
               Label="The same spring hanging side by side, not to scale: without load, stretched by s 1 under the load F 1, and by s 2 under the larger load F 2.">
-    <line class="ground-face" x1="6" y1="10" x2="284" y2="10" />
-    <line class="part-ghost" x1="20" y1="@Free" x2="284" y2="@Free" />
-    @foreach (var (x, end, index) in new[] { (44.0, Free, 0), (130.0, Free + 32, 1), (222.0, Free + 62, 2) })
+    <line class="ground-face" x1="6" y1="10" x2="344" y2="10" />
+    <line class="part-ghost" x1="6" y1="@Free" x2="344" y2="@Free" />
+    @foreach (var (x, end, index) in new[] { (30.0, Free, 0), (116.0, Free + 32, 1), (242.0, Free + 62, 2) })
     {
         <g>
+            @if (Threaded)
+            {
+                <path class="part dark" d="@P($"M{x - 6} 10h12v26h-12ZM{x - 6} {end - 26}h12v26h-12Z")" />
+            }
             @foreach (var path in Coils(x, end))
             {
                 <path class="coil-edge" d="@path" stroke-width="7" stroke-linecap="round" />
@@ -19,7 +23,7 @@
                     <DrawingMark Load Path="@P($"M{x} {end + 4}V{end + 34}")" Tips="@P($"{x},{end + 34},90")" X="x + 9" Y="end + 30" Symbol="F" Sub="@($"{index}")"
                                  Note="@Note(index)" Field="@Id(index)" Derived />
                     <DrawingMark Path="@P($"M{x - 6} {end}H{x + 42}M{x + 36} {Free}V{end}")" Tips="@P($"{x + 36},{Free},-90 {x + 36},{end},90")"
-                                 X="x + 42" Y="(Free + end) / 2 + 5" Symbol="s" Sub="@($"{index}")" Note="@Note(index)" Field="@Id(index)" />
+                                 X="x + 42" Y="(Free + end) / 2 + 5" Symbol="s" Sub="@($"{index}")" Value="@(index == 1 ? Travel1 : Travel2)" Note="@Note(index)" Field="@Id(index)" />
                 </g>
             }
         </g>
@@ -27,6 +31,11 @@
 </InputDrawing>
 
 @code {
+    [Parameter] public double Travel1 { get; set; }
+    [Parameter] public double Travel2 { get; set; }
+    /// <summary>Threaded inserts instead of loops at the ends.</summary>
+    [Parameter] public bool Threaded { get; set; }
+
     private const double Free = 104;
 
     private static string Id(int index) => index == 1 ? "operating-position-1-deflection-s" : "operating-position-2-deflection-s";
@@ -35,11 +44,14 @@
         ? "Position 1: how far the spring is stretched when it is assembled, counted from its free length."
         : "Position 2: how far it is stretched at the highest load, also counted from the free length.";
 
-    /// <summary>Two loops and the coils between them, drawn as front strands.</summary>
-    private static IEnumerable<string> Coils(double x, double end)
+    /// <summary>The coils, drawn as front strands, and the loops at their ends.</summary>
+    private IEnumerable<string> Coils(double x, double end)
     {
-        yield return P($"M{x} 13a9 9 0 1 1 -1 0");
-        yield return P($"M{x} {end - 22}a9 9 0 1 1 -1 0");
+        if (!Threaded)
+        {
+            yield return P($"M{x} 13a9 9 0 1 1 -1 0");
+            yield return P($"M{x} {end - 22}a9 9 0 1 1 -1 0");
+        }
         const int turns = 6;
         double top = 36, pitch = (end - 26 - top) / turns;
         for (var i = 0; i <= turns; i++) yield return P($"M{x - 14} {top + i * pitch - 3}L{x + 14} {top + i * pitch + 3}");
