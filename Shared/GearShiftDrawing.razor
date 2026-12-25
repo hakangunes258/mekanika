@@ -1,0 +1,73 @@
+@* One tooth of a gear with the two coefficients that change its height: the profile shift x moves the whole
+   profile, the tip alteration k only the tip. Always drawn for a positive x and a negative k. *@
+@using System.Globalization
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="370" Height="214" Hint=""
+              Label="One gear tooth, not to scale. The dashed tooth has no profile shift. With a positive shift x the whole profile moves outwards by x modules, towards the tip of the tooth. A negative tip alteration k takes k modules off the tip.">
+    <path class="part dark" d="@Tooth(X, K)" data-field="@($"{X1Field} {X2Field}")" data-note="@ShiftNote" />
+    <path class="part-ghost" d="@Tooth(0, 0, true)" />
+    <path class="part-ghost" d="@Arc(R + M * (1 + X), HalfAngle(R + M * (1 + X), X))" />
+    <path class="drawing-axis" fill="none" d="@Arc(R, 0.105)" />
+    <text x="6" y="@F(Ref + 16)">reference circle</text>
+
+    <DrawingMark Symbol="x" Sub="1" Suffix="@Text(Shift1)" Field="@X1Field" Note="@ShiftNote" Path="@ShiftPath" Tips="@ShiftTips" X="At + 10" Y="Ref - 14" />
+    <DrawingMark Symbol="x" Sub="2" Suffix="@Text(Shift2)" Field="@X2Field" Note="@(ShiftNote + " x₂ follows from the centre distance.")" Path="@ShiftPath" Tips="@ShiftTips" X="At + 10" Y="Ref + 8" />
+    <DrawingMark Symbol="k" Suffix="@Text(Tip)" Field="@(TipEntered ? "tip-alteration-k k" : "tip-alteration-k")"
+                 Note="Tip alteration: a negative k takes this much off the tips of both gears, so that they keep clear of the opposite root. 0 is the full height."
+                 Path="@P($"M{Cx + 14} {Full}H{TipAt + 5}M{Cx + 20} {Cut}H{TipAt + 5}M{TipAt} {Full - 18}V{Full}M{TipAt} {Cut}V{Cut + 18}")"
+                 Tips="@P($"{TipAt},{Full},90 {TipAt},{Cut},-90")" X="TipAt + 10" Y="Full + 2" />
+</InputDrawing>
+
+@code {
+    /// <summary>The entered or calculated coefficients; null while they cannot be worked out.</summary>
+    [Parameter] public double? Shift1 { get; set; }
+    [Parameter] public double? Shift2 { get; set; }
+    [Parameter] public double? Tip { get; set; }
+    /// <summary>k has a field of its own.</summary>
+    [Parameter] public bool TipEntered { get; set; }
+
+    private const string X1Field = "profile-shift-coefficient-x-1", X2Field = "profile-shift-coefficient-x-2";
+    private const string ShiftNote = "Profile shift: a positive x moves the profile towards the tip of the tooth, which makes the tooth thicker at its root. 0 is a gear without shift.";
+
+    // The example: a gear of 40 teeth, its axis far below the picture.
+    private const int Z = 40;
+    private const double M = 42, R = Z * M / 2, X = 0.5, K = -0.27, Cx = 176, Ref = 116, At = 278, TipAt = 226;
+    private const double Tool = Ref - X * M, Full = Ref - (1 + X) * M, Cut = Full - K * M, Bottom = 206;
+    private const double Pressure = 20 * Math.PI / 180;
+
+    /// <summary>From the crown of the reference circle to the line of the tool, which the shift moves out.</summary>
+    private static readonly string ShiftPath = P($"M{Cx + 44} {Tool}H{At + 5}M{Cx + 44} {Ref}H{At + 5}M{At} {Tool}V{Ref}");
+    private static readonly string ShiftTips = P($"{At},{Tool},-90 {At},{Ref},90");
+
+    private static string Text(double? value)
+        => value is { } v && double.IsFinite(v) ? "\u00a0= " + v.ToString("0.###", CultureInfo.InvariantCulture).Replace('-', '−') : "";
+
+    private static double Inv(double a) => Math.Tan(a) - a;
+
+    /// <summary>Half the angle the tooth takes up at a radius.</summary>
+    private static double HalfAngle(double r, double x)
+        => Math.PI / 2 / Z + 2 * x * Math.Tan(Pressure) / Z + Inv(Pressure) - Inv(Math.Acos(Math.Min(1, R * Math.Cos(Pressure) / r)));
+
+    private static (double X, double Y) Point(double r, double angle) => (Cx + r * Math.Sin(angle), Ref + R - r * Math.Cos(angle));
+
+    private static string Arc(double r, double half)
+    {
+        var (a, b) = (Point(r, -half), Point(r, half));
+        return P($"M{a.X} {a.Y}A{r} {r} 0 0 1 {b.X} {b.Y}");
+    }
+
+    /// <summary>The outline from the middle of one space to the middle of the next. Open leaves the body out.</summary>
+    private static string Tooth(double x, double k, bool open = false)
+    {
+        double root = R + M * (x - 1.25), tip = R + M * (1 + x + k), low = Math.Max(root + 0.25 * M, R * Math.Cos(Pressure));
+        const double pitch = Math.PI / Z;
+        var side = new List<(double X, double Y)> { Point(root, -pitch), Point(root, -HalfAngle(low, x) - 0.012), Point(root + 0.08 * M, -HalfAngle(low, x) - 0.004) };
+        for (var i = 0; i <= 8; i++) { var r = low + (tip - low) * i / 8; side.Add(Point(r, -HalfAngle(r, x))); }
+        var all = side.Concat(side.AsEnumerable().Reverse().Select(p => (X: 2 * Cx - p.X, p.Y))).ToList();
+        if (open) return "M" + string.Join("L", all.Select(p => $"{F(p.X)} {F(p.Y)}"));
+        all.Add((all[^1].X, Bottom));
+        all.Add((all[0].X, Bottom));
+        return Poly(all);
+    }
+}

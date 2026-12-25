@@ -2443,12 +2443,16 @@ else
     /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
     private RenderFragment DimensionDrawing => __builder =>
     {
-        <div class="drawing-pair">
+        <div class="drawing-pair" style="align-items: center;">
             <GearPairDrawing Internal="@Internal" Teeth1="@engine.NumberOfTeeth1" Teeth2="@engine.NumberOfTeeth2" CentreDistance="@engine.CenterDistance"
                              Width1="@engine.FaceWidth1" Width2="@engine.FaceWidth2" Helix="@engine.HelixAngle" Rim="@engine.RingOuterDiameter" LeftHand="@(engine.HelixHand1 == HelixHand.Left)" />
-            <GearProfileDrawing Angle="@engine.PressureAngle" Addendum="@engine.AddendumCoeff" Dedendum="@engine.DedendumCoeff" Root="@engine.RootRadiusCoeff" />
+            <div>
+                <GearProfileDrawing Angle="@engine.PressureAngle" Addendum="@engine.AddendumCoeff" Dedendum="@engine.DedendumCoeff" Root="@engine.RootRadiusCoeff" />
+                <GearShiftDrawing Shift1="@engine.ProfileShiftCoeff1" Shift2="@(PreviewTipAlteration() is null ? null : engine.ProfileShiftCoeff2)" TipEntered="@(engine.TipAlterationMode == TipAlterationSource.Manual)"
+                                  Tip="@(engine.TipAlterationMode switch { TipAlterationSource.Manual => engine.TipAlterationCoeff, TipAlterationSource.Calculated => PreviewTipAlteration(), _ => 0 })" />
+            </div>
         </div>
-        <small class="field-note">In mm, not to scale. The number of teeth, the helix angle and the profile are drawn as an example. On the right is the rack both gears are derived from (ISO 53).</small>
+        <small class="field-note">In mm, not to scale. The number of teeth, the helix angle and the profile are drawn as an example. The rack is the one both gears are derived from (ISO 53). The single tooth is drawn for a positive x and a negative k, both counted in modules.</small>
     };
 
     /// <summary>

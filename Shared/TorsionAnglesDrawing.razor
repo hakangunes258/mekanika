@@ -5,8 +5,7 @@
               Label="@($"Torsion spring from its end, not to scale. The leg without load, and the same leg turned by alpha 1 and by the larger alpha 2, {(Way > 0 ? "so that the coil winds up" : "so that the coil opens")}.")">
     @if (!Axial)
     {
-        <path class="coil-edge" d="@Fixed" stroke-width="11" stroke-linecap="round" />
-        <path class="coil-fill" d="@Fixed" stroke-width="8.4" stroke-linecap="round" />
+        @Strand(Right ? Fixed : Leg)
     }
     <circle class="coil-edge" cx="@F(Cx)" cy="@F(Cy)" r="@R" stroke-width="11" />
     <circle class="coil-fill" cx="@F(Cx)" cy="@F(Cy)" r="@R" stroke-width="8.4" />
@@ -21,10 +20,7 @@
     }
     else
     {
-        <g>
-            <path class="coil-edge" d="@Leg" stroke-width="11" stroke-linecap="round" />
-            <path class="coil-fill" d="@Leg" stroke-width="8.4" stroke-linecap="round" />
-        </g>
+        @Strand(Right ? Leg : Fixed)
     }
     @Angle(1, First, Angle1, "position-1-deflection-angle", "Position 1: how far the leg is already turned when the spring is assembled.")
     @Angle(2, Second, Angle2, "position-2-deflection-angle", "Position 2: how far the leg is turned at the highest load, also counted from the leg without load.")
@@ -38,8 +34,20 @@
     [Parameter] public double Angle1 { get; set; }
     [Parameter] public double Angle2 { get; set; }
 
+    /// <summary>The hand decides which leg lies in front of the coil and which behind, as in TorsionSpringDrawing.</summary>
+    [Parameter] public string Winding { get; set; } = "Right";
+
     private const double R = 36, Length = 104, Reach = 62, First = 30, Second = 68;
 
+    private RenderFragment Strand(string path) => __builder =>
+    {
+        <g>
+            <path class="coil-edge" d="@path" stroke-width="11" stroke-linecap="round" />
+            <path class="coil-fill" d="@path" stroke-width="8.4" stroke-linecap="round" />
+        </g>
+    };
+
+    private bool Right => Winding != "Left";
     private bool Axial => LegType == "Axial";
     private bool Tangent => LegType is not ("Axial" or "Radial");
     /// <summary>+1: the load closes the coil and turns the leg anticlockwise in this view.</summary>

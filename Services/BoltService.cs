@@ -410,6 +410,17 @@ namespace MechanicalCalculatorWeb.Services
         }
 
         /// <summary>
+        /// The size itself where the list has it, otherwise the next larger one, and the largest
+        /// where there is none. Larger, because a smaller bolt would carry less without being asked for.
+        /// </summary>
+        public static BoltDimension? NearestSize(IEnumerable<BoltDimension> bolts, string size)
+        {
+            var sorted = bolts.OrderBy(b => b.d).ToList();
+            double wanted = (MetricBolts.Concat(SocketHeadBolts).FirstOrDefault(b => b.Size == size))?.d ?? 0;
+            return sorted.FirstOrDefault(b => b.d >= wanted) ?? sorted.LastOrDefault();
+        }
+
+        /// <summary>
         /// Get strength class by name
         /// </summary>
         public static BoltStrengthClass? GetStrengthClass(string className)

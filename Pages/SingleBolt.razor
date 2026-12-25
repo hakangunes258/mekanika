@@ -51,6 +51,10 @@
                         <ModuleIcon Type="gear" Size="small" Style="default" />
                     </button>
                 </div>
+                @if (sizeChangeNote != null)
+                {
+                    <div class="alert alert-warning" role="status"><ModuleIcon Type="warning" Size="small" /><div>@sizeChangeNote</div></div>
+                }
                 <small class="field-note">Click <ModuleIcon Type="gear" Size="button" Style="default" CustomStyle="vertical-align:middle;" /> to auto-size based on applied load (VDI 2230)</small>
             </div>
 
@@ -1994,7 +1998,8 @@ else
     {
         <BoltJointDrawing Socket="@(boltStandard == "DIN912")" Tapped="@(input.JointType == JointType.TappedHole)" HeadWasher="@input.UseWasherUnderHead" NutWasher="@input.UseWasherUnderNut"
                           Partial="@(threadConfig == "Partial")" Parts="@clampedParts.Count" Diameter="@(selectedBolt?.d ?? 0)" Length="@boltLength" Shank="@input.ShankLength"
-                          HoleDiameter="@holeDiameter" Chamfer="@chamferDepth" Outer="@clampedPartsOuterDiameter" Clamped="@CalculateClampLength()" />
+                          HoleDiameter="@holeDiameter" Chamfer="@chamferDepth" Outer="@clampedPartsOuterDiameter" Clamped="@CalculateClampLength()"
+                          WasherInner="@(selectedWasher?.d1 ?? 0)" WasherOuter="@(selectedWasher?.d2 ?? 0)" WasherHeight="@(selectedWasher?.h ?? 0)" />
         <small class="field-note">In mm, not to scale. The parts are drawn equally thick.</small>
     };
 
@@ -2206,7 +2211,7 @@ else
 
         selectedTightening = GetTighteningMethod(input.TighteningMethod);
 
-        selectedWasher = GetWasherBySize(input.BoltSize);
+        selectedWasher = isCustomWasher ? customWasher : GetWasherBySize(input.BoltSize);
 
         input.UseFineThread = false; // Only coarse threads supported
 
@@ -2319,31 +2324,32 @@ else
     }
 
 
+    /// <summary>Said under the size when the new standard does not have the one that was chosen.</summary>
+    private string? sizeChangeNote;
+
     private void OnBoltStandardChanged()
-
     {
+        // The size stays: going back to the first of the list turned an M12 into an M3 without a word.
+        // Only the head differs then, so the hole and the washer stay as well.
+        sizeChangeNote = null;
+        selectedBolt = GetBoltBySize(input.BoltSize);
+        if (selectedBolt != null) return;
 
-        // Reset to first available bolt in the new standard
-
-        var firstBolt = MetricBolts.FirstOrDefault();
-
-        if (firstBolt != null)
-
-        {
-
-            input.BoltSize = firstBolt.Size;
-
-            OnBoltSizeChanged();
-
-        }
-
+        var wanted = input.BoltSize;
+        var nearest = BoltService.NearestSize(MetricBolts, wanted);
+        if (nearest == null) return;
+        input.BoltSize = nearest.Size;
+        OnBoltSizeChanged();
+        sizeChangeNote = $"{wanted} is not in this standard's list. {nearest.Size} is chosen instead.";
     }
-
-
 
     private void OnBoltSizeChanged()
     {
+        sizeChangeNote = null;
         selectedBolt = GetBoltBySize(input.BoltSize);
+        // A custom washer was made for the old bolt. The page showed the standard one here while
+        // the calculation went on with the custom one.
+        isCustomWasher = false;
         selectedWasher = GetWasherBySize(input.BoltSize);
 
         // The clearance hole has to follow the bolt. It did not: going from M10 to
@@ -2521,7 +2527,7 @@ else
 
             // Find smallest bolt with sufficient stress area
 
-            foreach (var bolt in BoltService.MetricBolts)
+            foreach (var bolt in MetricBolts)
 
             {
 
@@ -2888,6 +2894,7 @@ else
         }
 
         boltStandard = Pick("std", boltStandard, new[] { "ISO4014", "DIN912" });
+        sizeChangeNote = null;
         input.BoltSize = Pick("size", input.BoltSize, MetricBolts.Select(b => b.Size));
         input.StrengthClass = Pick("cls", input.StrengthClass, StrengthClasses.Select(c => c.Class));
         input.TighteningMethod = Pick("tm", input.TighteningMethod, TighteningMethods.Select(t => t.Method));
@@ -3015,6 +3022,7 @@ else
     {
         input = new SingleBoltInput();
         openedFromSharedLink = false;
+        sizeChangeNote = null;
         missingMaterials.Clear();
         validationMessages.Clear();
         washerErrors.Clear();

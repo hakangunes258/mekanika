@@ -523,4 +523,16 @@ public class SingleBoltTests
         Assert.Equal(4000 / (1 * 0.12), Run(one).FKR_slip, 3);
         Assert.Equal(4000 / (2 * 0.12), Run(two).FKR_slip, 3);
     }
+
+    /// <summary>
+    /// Changing the bolt standard went back to the first size of the list, so an M12 became an M3
+    /// without a word. The size stays where the new list has it; otherwise the next larger one.
+    /// </summary>
+    [Theory]
+    [InlineData("M12", "M12")]
+    [InlineData("M36", "M36")]
+    [InlineData("M33", "M36")]
+    [InlineData("M64", "M36")]
+    public void ChangingTheStandardKeepsTheSizeWhereItExists(string size, string expected)
+        => Assert.Equal(expected, BoltService.NearestSize(BoltService.SocketHeadBolts, size)?.Size);
 }

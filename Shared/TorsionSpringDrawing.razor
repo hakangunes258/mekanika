@@ -138,7 +138,7 @@
     private string LoadTip => Tangent
         ? (Closing ? P($"{Cx + R - 42},34,180") : P($"{Cx + R + 42},34,0"))
         : (Closing ? P($"{LoadAt},{Cy - 42},-90") : P($"{LoadAt},{Cy + 42},90"));
-    private double LoadX => Tangent ? (Closing ? Cx + R - 26 : Cx + R + 26) : LoadAt + 13;
+    private double LoadX => Tangent ? (Closing ? Cx + R - 26 : Cx + R + 26) : Axial || Closing ? LoadAt + 13 : LoadAt - 13;
     private double LoadY => Tangent ? 52 : Closing ? Cy - 26 : Cy + 32;
 
     private string LegTypeNote => LegType switch

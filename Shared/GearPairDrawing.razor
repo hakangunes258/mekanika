@@ -14,14 +14,14 @@
         <path class="part dark" d="@Gear(C2x, C2y, Z2, M, -Math.PI / 2 + Math.PI / Z2)" data-field="number-of-teeth-z-2" data-note="Gear 2, the wheel." />
     }
     <path class="part" d="@Gear(C1x, C1y, Z1, M, Internal ? -Math.PI / 2 : Math.PI / 2)" data-field="number-of-teeth-z-1" data-note="Gear 1, the pinion: the smaller gear." />
-    <path class="drawing-axis" d="@P($"M{C1x} {C1y}m-7 0h14m-7 -7v14M{C2x} {C2y}m-7 0h14m-7 -7v14")" />
+    <path class="drawing-axis" d="@P($"M{C1x} {C1y - 24}v14M{C1x} {C1y + 10}v14M{C2x} {C2y}m-7 0h14m-7 -7v14")" />
     <DrawingMark Symbol="z" Sub="1" Value="Teeth1" Field="number-of-teeth-z-1" Note="Number of teeth of gear 1, the pinion." Anchor="middle"
-                 Path="@P($"M{C1x} {C1y}h.1")" X="C1x" Y="C1y - 11" />
+                 Path="@P($"M{C1x} {C1y - 17}h.1")" X="C1x" Y="C1y + 4.5" />
     <DrawingMark Symbol="z" Sub="2" Value="Teeth2" Field="number-of-teeth-z-2" Note="@(Internal ? "Number of teeth of gear 2, the internal gear. Entered as a positive number." : "Number of teeth of gear 2, the wheel.")" Anchor="middle"
                  Path="@P($"M{C2x} {C2y}h.1")" X="C2x" Y="@(Internal ? C2y + 34 : C2y + 24)" />
     <DrawingDimension Symbol="a" Value="CentreDistance" Field="center-distance-a" Vertical Beside="@Internal" Flip="@Internal"
                       Note="Centre distance: from the axis of one gear to the axis of the other."
-                      From="Math.Min(C1y, C2y)" To="Math.Max(C1y, C2y)" At="@(Internal ? 66 : 22)" FromEdge="C1x - 9" ToEdge="C2x - 9" />
+                      From="Math.Min(C1y, C2y)" To="Math.Max(C1y, C2y)" At="@(Internal ? 66 : 22)" FromEdge="C1x - 26" ToEdge="C2x - 9" />
 
     @* From the side. *@
     @if (Internal)

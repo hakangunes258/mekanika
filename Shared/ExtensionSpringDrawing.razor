@@ -71,13 +71,13 @@
 
     <DrawingDimension Symbol="D" Sub="i" Value="@(Mean > Diameter && Diameter > 0 ? Mean - Diameter : 0)" Field="mean-coil-diameter-dm" Derived
                       Note="Inside diameter: the mean diameter minus one wire diameter."
-                      From="Left + Wire / 2" To="Right - Wire / 2" At="Bottom + 34" FromEdge="End" ToEdge="End" />
+                      From="Left + Wire / 2" To="Right - Wire / 2" At="Bottom + 34" FromEdge="End" ToEdge="RightEdge" />
     <DrawingDimension Symbol="D" Sub="m" Value="Mean" Field="mean-coil-diameter-dm"
                       Note="Mean coil diameter: from the centre of the wire on one side to the centre on the other. Outside diameter minus one wire diameter."
-                      From="Left" To="Right" At="Bottom + 62" FromEdge="End" ToEdge="End" />
+                      From="Left" To="Right" At="Bottom + 62" FromEdge="End" ToEdge="RightEdge" />
     <DrawingDimension Symbol="D" Sub="e" Value="@(Mean > 0 && Diameter > 0 ? Mean + Diameter : 0)" Field="mean-coil-diameter-dm" Derived
                       Note="Outside diameter: what a calliper reads across the coils. The mean diameter is this minus one wire diameter."
-                      From="Left - Wire / 2" To="Right + Wire / 2" At="Bottom + 90" FromEdge="End" ToEdge="End" />
+                      From="Left - Wire / 2" To="Right + Wire / 2" At="Bottom + 90" FromEdge="End" ToEdge="RightEdge" />
 </InputDrawing>
 
 @code {
@@ -103,6 +103,8 @@
 
     /// <summary>A side loop stands on the edge of the body, all others on the axis.</summary>
     private double EndX => HookType == "Side" ? Right : Cx;
+    /// <summary>Where the extension lines on the right start: below a side loop, which stands in their way.</summary>
+    private double RightEdge => HookType == "Side" ? Bottom : End;
 
     private static double Row(int i) => Top + Wire / 2 + i * Wire;
 

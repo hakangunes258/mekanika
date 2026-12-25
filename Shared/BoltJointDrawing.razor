@@ -2,7 +2,7 @@
    tapped body. Not to scale. *@
 @using static MechanicalCalculatorWeb.Shared.Svg
 
-<InputDrawing Width="352" Height="@((int)Bottom + 44)" Label="@Description">
+<InputDrawing Width="352" Height="@((int)Bottom + (Washers ? 158 : 44))" Label="@Description">
     <defs><HatchPattern Id="bolt-part-a" Spacing="7" /><HatchPattern Id="bolt-part-b" Spacing="7" Reverse /><HatchPattern Id="bolt-washer" Spacing="4" /></defs>
     @for (var i = 0; i < Count; i++)
     {
@@ -65,6 +65,23 @@
                  Path="@P($"M{Cx + D} {Seat + 36}L{Cx + Ra + 12} {Seat + 54}")" Tips="@P($"{Cx + D},{Seat + 36},{Back(18, Ra + 12 - D)}")" X="Cx + Ra + 16" Y="Seat + 59" />
     <DrawingDimension Symbol="D" Sub="A" Value="Outer" Field="outer-diameter-of-clamped-parts-da" Note="Outer diameter of the clamped parts around this bolt. Needed when a bending moment is entered."
                       From="Cx - Ra" To="Cx + Ra" At="Bottom + 34" FromEdge="Y(Count)" ToEdge="Y(Count)" />
+
+    @if (Washers)
+    {
+        @* The washer on its own, larger: beside the joint its three sizes would have no room. *@
+        <g data-field="@WasherField" data-note="@WasherNote">
+            <text x="6" y="@F(Wy + 13)">Washer</text>
+            <path class="part-cut" fill="url(#bolt-washer)" d="@P($"M{Cx - Wo} {Wy}h{Wo - Wi}v18h{Wi - Wo}ZM{Cx + Wi} {Wy}h{Wo - Wi}v18h{Wi - Wo}Z")" />
+            <path class="part-thin" d="@P($"M{Cx - Wi} {Wy}h{2 * Wi}M{Cx - Wi} {Wy + 18}h{2 * Wi}")" />
+            <line class="drawing-axis" x1="@Cx" y1="@F(Wy - 8)" x2="@Cx" y2="@F(Wy + 26)" />
+        </g>
+        <DrawingDimension Symbol="d" Sub="1" Value="WasherInner" Field="@WasherField" Derived Note="Inside diameter of the washer, a little wider than the bolt. Customize changes it."
+                          From="Cx - Wi" To="Cx + Wi" At="Wy - 18" FromEdge="Wy" ToEdge="Wy" />
+        <DrawingDimension Symbol="d" Sub="2" Value="WasherOuter" Field="@WasherField" Derived Note="Outside diameter of the washer: it presses on the part up to here. Customize changes it."
+                          From="Cx - Wo" To="Cx + Wo" At="Wy + 48" FromEdge="Wy + 18" ToEdge="Wy + 18" />
+        <DrawingDimension Symbol="h" Value="WasherHeight" Field="@WasherField" Derived Vertical Beside Note="Thickness of the washer. It counts to the clamping length. Customize changes it."
+                          From="Wy" To="Wy + 18" At="Cx + Wo + 22" FromEdge="Cx + Wo" ToEdge="Cx + Wo" />
+    }
 </InputDrawing>
 
 @code {
@@ -81,6 +98,14 @@
     [Parameter] public double Chamfer { get; set; }
     [Parameter] public double Outer { get; set; }
     [Parameter] public double Clamped { get; set; }
+    [Parameter] public double WasherInner { get; set; }
+    [Parameter] public double WasherOuter { get; set; }
+    [Parameter] public double WasherHeight { get; set; }
+
+    private bool Washers => HeadWasher || (NutWasher && !Tapped);
+    private string WasherField => HeadWasher ? "washer-under-head" : "washer-under-nut";
+    private const double Wo = 62, Wi = 30;
+    private double Wy => Bottom + 88;
 
     private const double Cx = 152, D = 13, H = 17, Ra = 78, Wh = 7, Nh = 24, Kr = 26, Kh = 24, Under = 40;
 
