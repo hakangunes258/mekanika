@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Verify the duplicated result-table CSS has not drifted
         # Eleven calculators declare the same .results-table column rules in their
@@ -41,7 +41,7 @@ jobs:
         run: node tools/check-table-css.mjs
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
@@ -157,7 +157,7 @@ jobs:
           exit $status
 
       - name: Set up Node for the browser tests
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -170,16 +170,18 @@ jobs:
 
       - name: Keep pictures of the failures
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-test-failures
           path: browser-test-failures
           if-no-files-found: ignore
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: publish/wwwroot
+          # Since v4 dotfiles are left out by default, and .nojekyll is one.
+          include-hidden-files: true
 
   deploy:
     needs: build
@@ -190,4 +192,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
