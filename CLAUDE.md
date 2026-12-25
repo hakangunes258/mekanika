@@ -2230,6 +2230,8 @@ name, a 375 px phone, console errors, and every outside host contacted before co
 - No npm package: `chrome.mjs` talks to the installed Chrome directly. Node 22 or later.
 - It needs the static pages too, so run `tools/generate-static-pages.mjs` first. `dotnet run` cannot
   stand in: it answers every address and hides a broken deep link.
+- **Read a PDF stream by its `/Length`, never up to the line break before `endstream`.** The last byte can
+  be a line break itself, and it depends on the build stamp: one deploy failed on it at random.
 - A failed test runs once more, because jsPDF and three.js come from cdnjs. Passing only then is
   reported as a warning.
 - Not covered: signing in, saving to an account, and analytics after Accept.
@@ -3757,22 +3759,34 @@ block. Those parts are now styled only in `app.css` and `modern-icons.css`, and
   Results: geometry, forces, stresses, safety, recommendation, notes. O-ring, limits and fits,
   tolerance stack-up and the shaft put the result first, on purpose.
 - **`.form-grid` decides the columns from the number of cards**, so that no card stands alone in a row: four
-  are 2 × 2 (four abreast from 1600 px), five are 3 + 2. A card across the whole row has `.card-wide`.
+  are 2 × 2 (four abreast from 1800 px), five are 3 + 2. A card across the whole row has `.card-wide`.
+  The drawing's card has `.card-drawing` and comes second, beside the geometry: five are then 2 + 3, and
+  six 2 × 3 below 1600 px, because the text of a drawing shrinks with its card. Below 1000 px there is
+  one column.
 - **Text:** `.field-note` under a field, `.card-intro` above the fields, `.card-note` under a table,
   `.card-subhead` for a heading inside a card. Every field is 44 px high (the browser tests check it).
 - **An alert is a `ModuleIcon` and one `<div>`.** Loose text beside a `<strong>` falls into columns.
 - "Load example" stands beside Calculate and Clear. Symbols in labels use `<sub>`; the field's id stays.
 
-**Input drawings** show which dimension is which, next to the fields. The compression spring is the
-sample (`CompressionSpringDrawing`, `SpringLengthsDrawing`); the other modules are to follow.
+**Input drawings** show which dimension is which, next to the fields. Every calculator has one, in
+`Shared/*Drawing.razor`; a new calculator needs one too (the browser tests fail on a form without).
 
-- `InputDrawing` is the frame, `DrawingDimension` one dimension with its field's id and a sentence.
-  `js/shell.js` marks the dimension of the field in use and goes to the field on a click. Nothing to
-  write in JavaScript for a new module. Mark in blue, not in orange.
-- **Fixed proportions, never to scale**, and the page says so. Values are printed at the symbols.
+- `InputDrawing` is the frame, `DrawingDimension` one dimension with its field's id and a sentence,
+  `DrawingMark` a load, an angle or a leader; `HatchPattern` and `Svg` are helpers. `js/shell.js` marks
+  the part of the field in use and goes to the field on a click. Nothing to write in JavaScript for a
+  new module. Mark in blue, not in orange.
+- **Fixed proportions, never to scale**, and the page says so. Values are printed at the symbols. The
+  shaft and the tolerance chain are the exceptions: they are drawn from the user's own lengths.
 - `Derived` is for a dimension that follows from a field (D_e, D_i from D_m): the field does not mark it.
+  `Quiet` is for one that shows only while its field is in use (the shaft, where all would not fit).
+- **The drawing also stands with the results and goes into the PDF.** Most pages declare it once, as
+  `DimensionDrawing`, and show it on the form and under a results table. `pdfGenerator.js` paints
+  every `svg[role="img"]` in a results card onto a canvas and embeds it as JPEG, never PNG (jsPDF writes
+  an alpha channel uncompressed). A CSS property a drawing relies on has to be in `DRAWN_STYLES` there.
+- **No text may touch another text or a line.** `Tests/browser/overlaps.mjs` measures it on every form,
+  but only with that test's values; try a new drawing with long ones too.
 - `Tests/DrawingTests.cs` checks that every field a drawing names exists; the browser tests go through each one.
-- Give SVG pattern and clip ids a name of their own per drawing.
+- Give SVG pattern and clip ids a name of their own per drawing, and use a component once per view.
 
 ### **Navigation menu, and the one warm colour (Nov 2026)**
 
@@ -4084,7 +4098,7 @@ Aggressive:
 ---
 
 **Last Updated:** 2026-12-25
-**Template Version:** 3.27 (one form layout, input drawings)
+**Template Version:** 3.28 (input drawings on every calculator and in the report)
 **Standard Format:** `Pages/KeyConnection.razor` + `Services/KeyConnectionEngine.cs`
 **Contact:** contact@mekanika.org
 **YouTube:** youtube@mekanika.org
