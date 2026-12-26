@@ -55,6 +55,8 @@ public class ShaftLoad
     public ShaftLoadKind Kind { get; set; }
     public string Name { get; set; } = "";
     public double Position { get; set; }                 // mm from the left end
+    /// <summary>The segment it sits on. Null: the position was given from the left end.</summary>
+    public ShaftAnchor? Anchor { get; set; }
 
     // ---- Force rows: signed ----
     public double ForceY { get; set; }                   // N, up
@@ -100,7 +102,8 @@ public readonly record struct ShaftElementForces(double Tangential, double Radia
 public class ShaftNotch
 {
     public ShaftNotchType Type { get; set; } = ShaftNotchType.Keyway;
-    public double Position { get; set; }                 // mm
+    public double Position { get; set; }                 // mm from the left end
+    public ShaftAnchor? Anchor { get; set; }
     /// <summary>Diameter left in the groove. Read for a ring groove, and for a custom notch when entered.</summary>
     public double RootDiameter { get; set; }             // mm
     public double Radius { get; set; } = 0.2;            // mm, at the bottom; 0 takes K_f = K_t
@@ -205,6 +208,10 @@ public class ShaftEngine
     public double BoreDiameter { get; set; }             // mm, through the whole shaft
     public double BearingA { get; set; }                 // mm from the left end
     public double BearingB { get; set; }                 // mm
+    /// <summary>The segments the bearings sit on, as on a load.</summary>
+    public ShaftAnchor? AnchorA { get; set; }
+    public ShaftAnchor? AnchorB { get; set; }
+    public ShaftAnchor? AnchorC { get; set; }
     public ShaftBearingType BearingTypeA { get; set; }
     public ShaftBearingType BearingTypeB { get; set; }
     /// <summary>
@@ -241,6 +248,42 @@ public class ShaftEngine
             yield return new("B", BearingB, BearingTypeB, BearingStiffnessB);
             if (BearingC is { } c) yield return new("C", c, BearingTypeC, BearingStiffnessC, BearingOffsetCY, BearingOffsetCZ);
         }
+    }
+
+    // ---- places, see ShaftSpot ----
+
+    public ShaftSpot Spot(string bearing) => bearing switch
+    {
+        "A" => new(Segments, () => BearingA, x => BearingA = x, () => AnchorA, a => AnchorA = a),
+        "B" => new(Segments, () => BearingB, x => BearingB = x, () => AnchorB, a => AnchorB = a),
+        _ => new(Segments, () => BearingC ?? double.NaN, x => BearingC = x, () => AnchorC, a => AnchorC = a)
+    };
+    public ShaftSpot Spot(ShaftLoad l) => new(Segments, () => l.Position, x => l.Position = x, () => l.Anchor, a => l.Anchor = a);
+    public ShaftSpot Spot(ShaftNotch n) => new(Segments, () => n.Position, x => n.Position = x, () => n.Anchor, a => n.Anchor = a);
+
+    private IEnumerable<ShaftSpot> Spots
+        => Supports.Select(s => s.Name).ToList().Select(Spot).Concat(Loads.Select(Spot)).Concat(Notches.Select(Spot));
+
+    /// <summary>Everything placed on a segment goes along with it, and is open again when the segment is gone.</summary>
+    public void Follow()
+    {
+        foreach (var spot in Spots) spot.Follow();
+    }
+
+    public void PutAllOnTheirSegments()
+    {
+        foreach (var spot in Spots) spot.PutOnItsSegment();
+    }
+
+    /// <summary>What is wrong with a place, or null.</summary>
+    private string? PlaceProblem(ShaftSpot spot)
+    {
+        static string N(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+        if (double.IsNaN(spot.Position)) return "choose the segment it sits on, or enter the distance from the left end.";
+        if (spot.Segment is { } s)
+            return spot.Distance is { } d && !(d >= 0 && d <= s.Length)
+                ? $"the distance from the left edge of segment {spot.Index + 1} must be between 0 and {N(s.Length)} mm, the length of the segment." : null;
+        return spot.Position >= 0 && spot.Position <= TotalLength ? null : $"the position must be between 0 and {N(TotalLength)} mm.";
     }
 
     public List<ShaftLoad> Loads { get; set; } = new();
@@ -324,6 +367,7 @@ public class ShaftEngine
 
     public List<string> Validate()
     {
+        Follow();
         var m = new List<string>();
         static string N(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
         bool Finite(params double[] values) => values.All(v => double.IsFinite(v) && Math.Abs(v) <= MaxForce);
@@ -353,14 +397,12 @@ public class ShaftEngine
         }
 
         double length = TotalLength;
-        if (!(BearingA >= 0 && BearingA <= length)) m.Add($"Bearing A must sit on the shaft, between 0 and {N(length)} mm.");
-        if (!(BearingB >= 0 && BearingB <= length)) m.Add($"Bearing B must sit on the shaft, between 0 and {N(length)} mm.");
-        if (!(BearingB - BearingA >= length * 1e-3)) m.Add("Bearing B must be to the right of bearing A.");
+        foreach (string name in Supports.Select(s => s.Name).ToList())
+            if (PlaceProblem(Spot(name)) is { } problem) m.Add($"Bearing {name}: {problem}");
+        if (BearingB - BearingA < length * 1e-3) m.Add("Bearing B must be to the right of bearing A.");
         if (BearingC is { } third)
         {
-            if (double.IsNaN(third)) m.Add("Enter the position of bearing C.");
-            else if (!(third >= 0 && third <= length)) m.Add($"Bearing C must sit on the shaft, between 0 and {N(length)} mm.");
-            else if (!(Math.Abs(third - BearingA) >= length * 1e-3 && Math.Abs(third - BearingB) >= length * 1e-3)) m.Add("Bearing C must sit at another place than bearings A and B.");
+            if (Math.Abs(third - BearingA) < length * 1e-3 || Math.Abs(third - BearingB) < length * 1e-3) m.Add("Bearing C must sit at another place than bearings A and B.");
             if (!(Math.Abs(BearingOffsetCY) <= MaxBearingOffset && Math.Abs(BearingOffsetCZ) <= MaxBearingOffset)) m.Add($"The offset of bearing C must be at most {N(MaxBearingOffset)} mm.");
         }
         if (Supports.All(s => s.Name != AxialBearing)) m.Add("Choose the bearing that takes the axial force.");
@@ -371,7 +413,7 @@ public class ShaftEngine
         for (int i = 0; i < Loads.Count; i++)
         {
             var l = Loads[i];
-            if (!(l.Position >= 0 && l.Position <= length)) m.Add($"{LoadLabel(i)}: the position must be between 0 and {N(length)} mm.");
+            if (PlaceProblem(Spot(l)) is { } problem) m.Add($"{LoadLabel(i)}: {problem}");
             if (l.Kind != ShaftLoadKind.Force) m.AddRange(ElementProblems(l).Select(p => $"{LoadLabel(i)}: {p}"));
             var f = Resolve(l);
             if (!Finite(f.ForceY, f.ForceZ, f.ForceX, f.CoupleY, f.CoupleZ, f.Torque)) m.Add($"{LoadLabel(i)}: a force, couple or torque is not a usable number.");
@@ -396,7 +438,7 @@ public class ShaftEngine
         {
             var n = Notches[i];
             string label = $"Notch {i + 1}";
-            if (!(n.Position >= 0 && n.Position <= length)) { m.Add($"{label}: the position must be between 0 and {N(length)} mm."); continue; }
+            if (PlaceProblem(Spot(n)) is { } problem) { m.Add($"{label}: {problem}"); continue; }
             double d = SmallerDiameterAt(n.Position);
             if (n.Type == ShaftNotchType.RetainingRing && !(n.RootDiameter > 0)) m.Add($"{label}: enter the diameter at the bottom of the groove.");
             if (n.Type != ShaftNotchType.Keyway)
@@ -573,6 +615,7 @@ public class ShaftEngine
 
     public void Calculate()
     {
+        Follow();
         acting = Loads.Select(Resolve).ToList();
         ShearModulus = Material.ElasticModulus * 1000 / (2 * (1 + Material.PoissonRatio));
         SurfaceFactor = ShaftFatigue.SurfaceFactor(Surface, Material.TensileStrength);

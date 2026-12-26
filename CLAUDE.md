@@ -2673,6 +2673,17 @@ nothing after that knows the kinds. A new element is a case in `Resolve`, `Eleme
   `Remarks()` asks for the second run.
 - In tests, `ExampleAsForces()` is the example with its rows resolved, for changing one force at a time.
 
+**Bearings, loads and notches sit on a segment** (`ShaftAnchor`, `Services/ShaftSpot.cs`), at a distance from
+its left edge or in its middle (no distance). Measuring from the left end of the shaft stays as a choice.
+
+- The calculation still reads only `Position` and `BearingA/B/C`. `Follow()` works them out from the anchors;
+  the form, `Validate` and `Calculate` call it. Setting `Position` on an anchored part has no effect.
+- The anchor holds the segment itself, not its number, so inserting one moves nothing to another segment.
+  When its segment is removed, a part is open again (position NaN) and Validate asks for a place.
+- A new row is open too: nothing is put on a segment nobody chose.
+- A link carries the segment number and also the position from the left end. An old link has only the latter.
+- `Example()` has plain positions, which the tests change; the page puts them on segments.
+
 **Everything that can fail reaches the verdict through `Findings()`**, not only a table row: both
 safety factors, tilt at each bearing, deflection, resonance band (1/1,25 to 1,25), and range. A new
 check has to be added there, and `Every_failed_check_reaches_the_findings` is the test for it.
@@ -3777,6 +3788,10 @@ block. Those parts are now styled only in `app.css` and `modern-icons.css`, and
   new module. Mark in blue, not in orange.
 - **Fixed proportions, never to scale**, and the page says so. Values are printed at the symbols. The
   shaft and the tolerance chain are the exceptions: they are drawn from the user's own lengths.
+- **The shaft is drawn from the first size on.** `Services/ShaftOutline.cs` gives a segment without a length or
+  a diameter a dashed stand-in, and the note names what is missing. Entered positions do not count that
+  stand-in length (`Along`). Only the drawing uses it, never the engine. Before any size is typed, the example
+  has as many segments as the form.
 - `Derived` is for a dimension that follows from a field (D_e, D_i from D_m): the field does not mark it.
   `Quiet` is for one that shows only while its field is in use (the shaft, where all would not fit).
 - **The drawing also stands with the results and goes into the PDF.** Most pages declare it once, as

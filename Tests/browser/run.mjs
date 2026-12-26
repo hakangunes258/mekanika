@@ -269,6 +269,42 @@ TESTS['a damaged link over results'] = async visitor => {
     await tab.until('the form with the reason', () => !document.getElementById('results-content') && document.querySelector('main .alert-danger'));
 };
 
+// The drawing has to follow the rows of the form, from the example shaft to the visitor's own one.
+TESTS['a shaft being filled in'] = async visitor => {
+    const tab = await visitor.open(`${site.url}/shaft/`);
+    await formIsUp(tab);
+    const segments = () => tab.run(() => ({
+        rows: document.querySelectorAll('main input[id^="segment-"][id$="-length"]').length,
+        example: document.querySelectorAll('.input-drawing rect.part').length,
+        own: document.querySelectorAll('.input-drawing rect.shaft-part').length,
+        dashed: document.querySelectorAll('.input-drawing rect.shaft-part[stroke-dasharray]').length
+    }));
+    for (let n = 3; n <= 12; n++) {
+        const s = await segments();
+        check(s.rows === n && s.example === n, `${s.rows} rows and ${s.example} segments in the example, not ${n}`);
+        await checkDrawing(tab);
+        if (n < 12) await press(tab, '+ Add segment');
+        await new Promise(r => setTimeout(r, 50));
+    }
+    await fill(tab, { 'segment-1-length': 40, 'segment-1-diameter': 30, 'segment-3-diameter': 50 });
+    const s = await segments();
+    check(s.example === 0 && s.own === 12 && s.dashed === 11, `own shaft: ${JSON.stringify(s)}`);
+    await checkDrawing(tab);
+
+    // A gear put on a segment goes along when a segment before it gets longer.
+    await tab.run(() => { for (let i = 0; i < 9; i++) [...document.querySelectorAll('main button')].filter(b => b.textContent.trim() === 'Remove' && b.ariaLabel.startsWith('Remove segment')).at(-1).click(); });
+    await tab.until('three segments', () => document.querySelectorAll('main input[id^="segment-"][id$="-length"]').length === 3);
+    await fill(tab, { 'bearing-a-segment': '0', 'bearing-b-segment': '2', 'load-2-segment': '1' });
+    await checkDrawing(tab);
+    const place = () => tab.run(() => document.getElementById('load-2-position').closest('.form-group').querySelector('.field-note')?.innerText);
+    await fill(tab, { 'segment-2-length': 60, 'segment-3-length': 50 });
+    check(await place() === 'x = 70 mm', `the gear is at ${await place()}, not in the middle of segment 2`);
+    await fill(tab, { 'segment-1-length': 55, 'load-2-position': 12.5 });
+    check(await place() === 'x = 67.5 mm', `the gear is at ${await place()} and did not go along`);
+    await checkDrawing(tab);
+    await checkPhone(tab, 'half a shaft');
+};
+
 // ============ RUNNING THEM ============
 
 async function waitForFile(folder, ending) {

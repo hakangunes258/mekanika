@@ -38,6 +38,17 @@ public static class ShaftShare
             if (e.BearingStiffnessC is { } cc) s.Set("cc", cc);
         }
 
+        // The position from the left end goes along as well, for a link with a segment it does not have.
+        void Place(string segment, string distance, ShaftSpot spot)
+        {
+            if (spot.Index < 0) return;
+            s.Set(segment, spot.Index);
+            if (spot.Distance is { } d) s.Set(distance, d);
+        }
+        Place("ga", "ea", e.Spot("A"));
+        Place("gb", "eb", e.Spot("B"));
+        if (e.BearingC != null) Place("gc", "ec", e.Spot("C"));
+
         for (int i = 0; i < e.Segments.Count; i++)
         {
             var g = e.Segments[i];
@@ -48,6 +59,7 @@ public static class ShaftShare
             var l = e.Loads[i];
             string k = $"l{i}.";
             s.Set(k + "nm", l.Name).Set(k + "x", l.Position);
+            Place(k + "g", k + "e", e.Spot(l));
             // Most of a load's values are at their defaults, and the link has to fit a URL.
             foreach (var (key, value, normal) in new[]
             {
@@ -66,6 +78,7 @@ public static class ShaftShare
             var n = e.Notches[i];
             string k = $"n{i}.";
             s.Set(k + "ty", n.Type.ToString()).Set(k + "x", n.Position);
+            Place(k + "g", k + "e", e.Spot(n));
             if (n.Type != ShaftNotchType.Keyway) s.Set(k + "d", n.RootDiameter).Set(k + "r", n.Radius);
             if (n.Type == ShaftNotchType.Custom) s.Set(k + "kt", n.Kt).Set(k + "ks", n.Kts);
         }
@@ -134,6 +147,20 @@ public static class ShaftShare
             n.Kts = s.GetDouble(k + "ks", n.Kts);
             e.Notches.Add(n);
         }
+
+        // A link from before places had a segment names none, and stays measured from the left end.
+        void Place(string segment, string distance, ShaftSpot spot)
+        {
+            int i = s.GetInt(segment, -1);
+            if (i < 0 || i >= e.Segments.Count) return;
+            spot.PutOn(e.Segments[i]);
+            spot.Distance = s.Values.ContainsKey(distance) ? s.GetDouble(distance) : null;
+        }
+        Place("ga", "ea", e.Spot("A"));
+        Place("gb", "eb", e.Spot("B"));
+        if (e.BearingC != null) Place("gc", "ec", e.Spot("C"));
+        for (int i = 0; i < e.Loads.Count; i++) Place($"l{i}.g", $"l{i}.e", e.Spot(e.Loads[i]));
+        for (int i = 0; i < e.Notches.Count; i++) Place($"n{i}.g", $"n{i}.e", e.Spot(e.Notches[i]));
         return e;
     }
 

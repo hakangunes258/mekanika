@@ -887,7 +887,7 @@ public class ShaftTests
 
         foreach (var (change, message) in new (Action, string)[]
         {
-            (() => e.BearingC = 1300, "Bearing C must sit on"), (() => e.BearingC = double.NaN, "Enter the position of bearing C"),
+            (() => e.BearingC = 1300, "Bearing C: the position must be between 0 and"), (() => e.BearingC = double.NaN, "Bearing C: choose the segment it sits on"),
             (() => e.BearingC = 300, "another place"), (() => (e.BearingC, e.BearingOffsetCY) = (700, 11), "offset of bearing C"),
             (() => (e.BearingOffsetCY, e.BearingOffsetCZ) = (0, double.NaN), "offset of bearing C"),
             (() => (e.BearingOffsetCZ, e.BearingStiffnessC) = (0, 0), "stiffness of bearing C"),
@@ -1175,18 +1175,20 @@ public class ShaftTests
         e.Loads.Add(new() { Kind = ShaftLoadKind.BevelGear, Diameter = 88, ConeAngle = 26.5, TipRight = true, HelixAngle = 35, Power = 2 });
         e.Notches.Add(new() { Type = ShaftNotchType.RetainingRing, Position = 100, RootDiameter = 37.5, Radius = 0.3 });
         e.Notches.Add(new() { Type = ShaftNotchType.Custom, Position = 120, RootDiameter = 38, Radius = 0.4, Kt = 2.3, Kts = 1.7 });
+        e.Spot("A").PutOn(e.Segments[0]); e.Spot("C").PutOn(e.Segments[2]); e.Spot("C").Distance = 45.5;
+        e.Spot(e.Loads[0]).PutOn(e.Segments[1]); e.Spot(e.Notches[1]).PutOn(e.Segments[4]); e.Spot(e.Notches[1]).Distance = 0;
 
         var back = ShaftShare.Read(CalculationState.Deserialize(ShaftShare.Write(e).Serialize())!);
         static string Dump(ShaftEngine x) => System.Text.Json.JsonSerializer.Serialize(new
         {
             x.Segments, x.BoreDiameter, x.BearingA, x.BearingB, x.BearingTypeA, x.BearingTypeB, x.BearingStiffnessA, x.BearingStiffnessB, x.AxialBearing,
-            x.BearingC, x.BearingTypeC, x.BearingStiffnessC, x.BearingOffsetCY, x.BearingOffsetCZ, x.CounterClockwise, x.LoadsByPower, x.Loads,
-            Notches = x.Notches.Select(n => new { n.Type, n.Position, n.RootDiameter, Rest = n.Type == ShaftNotchType.Custom ? $"{n.Kt} {n.Kts} {n.Radius}" : "" }),
+            x.BearingC, x.BearingTypeC, x.BearingStiffnessC, x.BearingOffsetCY, x.BearingOffsetCZ, x.CounterClockwise, x.LoadsByPower, x.Loads, x.AnchorA, x.AnchorB, x.AnchorC,
+            Notches = x.Notches.Select(n => new { n.Type, n.Position, n.Anchor, n.RootDiameter, Rest = n.Type == ShaftNotchType.Custom ? $"{n.Kt} {n.Kts} {n.Radius}" : "" }),
             x.TorqueCycle, x.IncludeWeight, x.Speed, x.OverloadFactor, Material = x.Material.Name, x.Surface, x.Reliability, x.TargetSafety, x.AllowableDeflection
         });
         Assert.Equal(Dump(e), Dump(back));
         // Every settable input of the engine is in that dump: a new one has to be added here and to the link.
-        Assert.Equal(27, typeof(ShaftEngine).GetProperties().Count(q => q.SetMethod?.IsPublic == true));
+        Assert.Equal(30, typeof(ShaftEngine).GetProperties().Count(q => q.SetMethod?.IsPublic == true));
     }
 
     [Fact]

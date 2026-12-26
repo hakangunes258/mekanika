@@ -1,40 +1,77 @@
-@* What the shaft form asks for, on an example shaft. It stands there until the visitor's own shaft can be drawn. *@
+@* What the shaft form asks for, on an example shaft with as many segments as the form has. It stands
+   there until the visitor's own shaft can be drawn. *@
 @using static MechanicalCalculatorWeb.Shared.Svg
 
 <InputDrawing Width="472" Height="@(Third ? 276 : 244)" Label="@Description"
-              Hint="An example. Your own shaft is drawn here as soon as every segment has a length and a diameter.">
-    <rect class="part" x="@X0" y="@(Ay - 26)" width="@(Step - X0)" height="52" />
-    <rect class="part" x="@Step" y="@(Ay - 40)" width="@(X1 - Step)" height="80" />
+              Hint="An example. Your own shaft is drawn here from the first length or diameter on.">
+    @for (int i = 0; i < Segments; i++)
+    {
+        <rect class="part" x="@F(Start(i))" y="@F(Ay - R(i))" width="@F(Start(i + 1) - Start(i))" height="@F(2 * R(i))" />
+    }
     <path class="part-ghost" d="@P($"M{X0} {Ay - Bore}H{X1}M{X0} {Ay + Bore}H{X1}")" />
     <line class="drawing-axis" x1="@(X0 - 14)" y1="@Ay" x2="@(X1 + 14)" y2="@Ay" />
-    @foreach (var (name, x, r) in Third ? new[] { ("A", A, 26.0), ("C", C, 40.0), ("B", B, 40.0) } : new[] { ("A", A, 26.0), ("B", B, 40.0) })
+    @foreach (var (name, x) in Third ? new[] { ("A", A), ("C", C), ("B", B) } : new[] { ("A", A), ("B", B) })
     {
-        <g data-field="@($"bearing-{name.ToLowerInvariant()}-position")">
-            <path class="part light" d="@P($"M{x} {Ay + r + 1}l-9 15h18Z")" />
-            <text x="@F(x + 14)" y="@F(Ay + r + 16)">@name</text>
+        <g data-field="@($"bearing-{name.ToLowerInvariant()}-segment")">
+            <path class="part light" d="@P($"M{x} {Ay + RadiusAt(x) + 1}l-9 15h18Z")" />
+            <text x="@F(x + 14)" y="@F(Ay + RadiusAt(x) + 16)">@name</text>
         </g>
     }
-    <path class="part-thin" d="@P($"M{Load} 26V{Ay - 40}")" />
-    <DrawingMark Load Path="@P($"M{Load} 14V{Ay - 50}")" Tips="@P($"{Load},{Ay - 41},90")" X="Load + 9" Y="22" Symbol="load" />
+    <DrawingMark Load Path="@P($"M{Load} 14V{Ay - RadiusAt(Load) - 10}")" Tips="@P($"{Load},{Ay - RadiusAt(Load) - 1},90")" X="Load + 9" Y="22" Symbol="load" />
 
-    <DrawingDimension Symbol="length" Field="segment-1-length" Note="Length of the segment along the axis." From="X0" To="Step" At="48" FromEdge="Ay - 26" ToEdge="Ay - 40" />
-    <DrawingDimension Symbol="diameter" Field="segment-1-diameter" Vertical Note="Diameter of the segment." From="Ay - 26" To="Ay + 26" At="40" FromEdge="X0" ToEdge="X0" />
+    <DrawingDimension Symbol="length" Field="segment-1-length" Note="Length of the segment along the axis." From="X0" To="Start(1)" At="48" FromEdge="Ay - R(0)" ToEdge="@(Ay - (Segments > 1 ? Math.Max(R(0), R(1)) : R(0)))" />
+    <DrawingDimension Symbol="diameter" Field="segment-1-diameter" Vertical Note="Diameter of the segment." From="Ay - R(0)" To="Ay + R(0)" At="40" FromEdge="X0" ToEdge="X0" />
     <DrawingDimension Symbol="bore" Field="bore-diameter" Vertical Note="Bore through the whole shaft, dashed here. 0 is a solid shaft." From="Ay - Bore" To="Ay + Bore" At="456" FromEdge="X1" ToEdge="X1" />
-    <DrawingMark Symbol="fillet r" Field="segment-1-fillet" Note="Fillet: the rounding in the step to the next segment. The larger it is, the lower the stress."
-                 Path="@P($"M{Step} {Ay - 26}L{Step + 34} {Ay - 66}")" Tips="@P($"{Step},{Ay - 26},{130}")" X="Step + 36" Y="Ay - 68" />
-    <DrawingDimension Symbol="position A" Field="bearing-a-position" Note="Position of bearing A, from the left end of the shaft to the middle of the bearing." From="X0" To="A" At="Ay + 72" FromEdge="Ay + 26" ToEdge="Ay + 44" />
+    @if (Segments > 1)
+    {
+        @* No field to go to yet: the form asks for the fillet once two neighbours differ in diameter. *@
+        <DrawingMark Symbol="fillet r"
+                     Path="@P($"M{Start(1)} {Ay - R(0)}L{Start(1) + 34} {Ay - 66}")" Tips="@P($"{Start(1)},{Ay - R(0)},{130}")" X="Start(1) + 36" Y="Ay - 68" />
+    }
+    <DrawingDimension Symbol="position A" Field="bearing-a-segment bearing-a-position" Note="Position of bearing A: choose the segment it sits on. The distance from the left end follows from it." From="X0" To="A" At="Ay + 72" FromEdge="Ay + R(0)" ToEdge="Ay + RadiusAt(A) + 18" />
     @if (Third)
     {
-        <DrawingDimension Symbol="position C" Field="bearing-c-position" Note="Position of the third bearing, from the left end of the shaft to the middle of the bearing." From="X0" To="C" At="Ay + 104" FromEdge="Ay + 26" ToEdge="Ay + 58" />
+        <DrawingDimension Symbol="position C" Field="bearing-c-segment bearing-c-position" Note="Position of the third bearing: choose the segment it sits on. The distance from the left end follows from it." From="X0" To="C" At="Ay + 104" FromEdge="Ay + R(0)" ToEdge="Ay + 58" />
     }
-    <DrawingDimension Symbol="position B" Field="bearing-b-position" Note="Position of bearing B, from the left end of the shaft to the middle of the bearing." From="X0" To="B" At="@(Third ? Ay + 136 : Ay + 104)" FromEdge="Ay + 26" ToEdge="Ay + 58" />
+    <DrawingDimension Symbol="position B" Field="bearing-b-segment bearing-b-position" Note="Position of bearing B: choose the segment it sits on. The distance from the left end follows from it." From="X0" To="B" At="@(Third ? Ay + 136 : Ay + 104)" FromEdge="Ay + R(0)" ToEdge="Ay + 58" />
 </InputDrawing>
 
 @code {
+    /// <summary>How many segments the form has.</summary>
+    [Parameter] public int Segments { get; set; } = 2;
+
     /// <summary>The form asks for a third bearing.</summary>
     [Parameter] public bool Third { get; set; }
 
-    private const double Ay = 124, X0 = 64, X1 = 420, Step = 196, A = 136, B = 374, C = 250, Load = 300, Bore = 14;
+    private const double Ay = 124, X0 = 64, X1 = 420, Bore = 14;
 
-    private string Description => $"Example shaft with two segments, {(Third ? "three" : "two")} bearings and one load, not to scale. Every segment has a length and a diameter; a fillet rounds the step to the next one. All positions are measured from the left end.";
+    private double A => Clear(136);
+    private double B => Clear(374);
+    private double C => Clear(250);
+    private double Load => Clear(300);
+
+    /// <summary>The first segment carries the texts, so it stays wide enough for them; the others share the rest.</summary>
+    private double First => Segments == 1 ? X1 - X0 : Math.Clamp(160 - 14 * Segments, 74, 132);
+    private double Start(int i) => i == 0 ? X0 : X0 + First + (Segments == 1 ? 0 : (i - 1) * (X1 - X0 - First) / (Segments - 1));
+
+    /// <summary>Thickest in the middle and thinner towards both ends, so that every segment shows a step.</summary>
+    private double R(int i)
+    {
+        int middle = Segments / 2;
+        if (Segments == 1) return 32;
+        double share = i <= middle ? (double)i / middle : (double)(Segments - 1 - i) / (Segments - 1 - middle);
+        return 26 + 14 * share;
+    }
+
+    private double RadiusAt(double x) => R(Enumerable.Range(0, Segments).Last(i => x >= Start(i)));
+
+    /// <summary>Moved to the right of a step, where half a bearing would stand in the thicker segment. To the left "position A" would not fit.</summary>
+    private double Clear(double x)
+    {
+        for (int i = 1; i < Segments; i++)
+            if (Math.Abs(x - Start(i)) < 11) return Start(i) + 11;
+        return x;
+    }
+
+    private string Description => $"Example shaft with {Segments} {(Segments == 1 ? "segment" : "segments")}, {(Third ? "three" : "two")} bearings and one load, not to scale. Every segment has a length and a diameter; a fillet rounds the step to the next one. Every bearing and load sits on a segment.";
 }
