@@ -15,7 +15,7 @@ public enum ShaftTorqueCycle
 }
 
 /// <summary>Append only, as above.</summary>
-public enum ShaftNotchType { Keyway, RetainingRing, Custom }
+public enum ShaftNotchType { Keyway, RetainingRing, Custom, TransverseHole }
 
 /// <summary>Append only, as above.</summary>
 public enum ShaftBearingType { DeepGrooveBall, CylindricalRoller, TaperedRoller, SelfAligning }
@@ -25,6 +25,7 @@ public class ShaftSegment
 {
     public double Length { get; set; }                   // mm
     public double Diameter { get; set; }                 // mm
+    public double Bore { get; set; }                     // mm, along the axis over the whole segment; 0 = solid
     /// <summary>Fillet at the step to the NEXT segment; not read on the last one.</summary>
     public double FilletRadius { get; set; } = 1;        // mm
 }
@@ -109,6 +110,8 @@ public class ShaftNotch
     public double Radius { get; set; } = 0.2;            // mm, at the bottom; 0 takes K_f = K_t
     public double Kt { get; set; } = 2;                  // custom only
     public double Kts { get; set; } = 1.5;               // custom only
+    /// <summary>A round hole right across the shaft, for a pin or for oil.</summary>
+    public double HoleDiameter { get; set; }             // mm
 }
 
 /// <summary>One bearing: what was entered for it and, after a run, what it does.</summary>
@@ -135,6 +138,13 @@ public class ShaftSection
     public double Position { get; init; }                // mm
     public double Diameter { get; init; }                // mm
     public double LargeDiameter { get; init; }           // mm, shoulders only
+    public double Bore { get; init; }                    // mm
+    public double HoleDiameter { get; init; }            // mm, transverse holes only
+
+    // What a transverse hole leaves of the section modulus in bending and in torsion, and of the area
+    public double BendingShare { get; init; } = 1;
+    public double TorsionShare { get; init; } = 1;
+    public double AreaShare { get; init; } = 1;
     public double Radius { get; init; }                  // mm
 
     public double Moment { get; init; }                  // Nm, resultant of both planes
@@ -205,7 +215,6 @@ public class ShaftEngine
     // ============ INPUT ============
 
     public List<ShaftSegment> Segments { get; set; } = new();
-    public double BoreDiameter { get; set; }             // mm, through the whole shaft
     public double BearingA { get; set; }                 // mm from the left end
     public double BearingB { get; set; }                 // mm
     /// <summary>The segments the bearings sit on, as on a load.</summary>
@@ -273,6 +282,63 @@ public class ShaftEngine
     public void PutAllOnTheirSegments()
     {
         foreach (var spot in Spots) spot.PutOnItsSegment();
+    }
+
+    /// <summary>
+    /// Puts the next bearing in the middle of a segment: A, then B, then the optional C. Returns the name
+    /// it has afterwards, or null when there are three already.
+    /// </summary>
+    public string? AddBearing(ShaftSegment segment)
+    {
+        string? name = Spot("A").IsOpen ? "A" : Spot("B").IsOpen ? "B" : Spot("C").IsOpen ? "C" : null;
+        if (name == null) return null;
+        Spot(name).PutOn(segment);
+        return OrderBearings() && name != "C" ? (name == "A" ? "B" : "A") : name;
+    }
+
+    /// <summary>Takes a bearing off the shaft. While there is a third one, it takes over the name.</summary>
+    public void RemoveBearing(string name)
+    {
+        if (name != "C" && BearingC != null)
+        {
+            if (name == "A") (BearingA, AnchorA, BearingTypeA, BearingStiffnessA) = (BearingC.Value, AnchorC, BearingTypeC, BearingStiffnessC);
+            else (BearingB, AnchorB, BearingTypeB, BearingStiffnessB) = (BearingC.Value, AnchorC, BearingTypeC, BearingStiffnessC);
+            if (AxialBearing == "C") AxialBearing = name;
+        }
+        else if (name == "A") (BearingA, AnchorA, BearingTypeA, BearingStiffnessA) = (double.NaN, null, default, null);
+        else if (name == "B") (BearingB, AnchorB, BearingTypeB, BearingStiffnessB) = (double.NaN, null, default, null);
+        (BearingC, AnchorC, BearingTypeC, BearingStiffnessC, BearingOffsetCY, BearingOffsetCZ) = (null, null, default, null, 0, 0);
+        if (AxialBearing == "C") AxialBearing = "A";
+        OrderBearings();
+    }
+
+    /// <summary>Its bearings go with it. Its loads and notches took longer to enter: they stay, without a place.</summary>
+    public void RemoveSegment(int index)
+    {
+        Segments.RemoveAt(index);
+        Follow();
+        if (BearingC is double.NaN) RemoveBearing("C");
+        foreach (string name in new[] { "A", "B" })
+            if (Spot(name).IsOpen) RemoveBearing(name);
+    }
+
+    /// <summary>
+    /// A is the left one of the two. Whoever places them the other way round means the same shaft, so the
+    /// names change places, with all that belongs to them. True when they did.
+    /// </summary>
+    public bool OrderBearings()
+    {
+        var (a, b) = (Spot("A"), Spot("B"));
+        if (a.IsOpen || b.IsOpen) return false;
+        // By the segments first: without lengths every position is still 0.
+        bool wrong = a.Index >= 0 && b.Index >= 0 && a.Index != b.Index ? b.Index < a.Index : BearingB < BearingA;
+        if (!wrong) return false;
+        (BearingA, BearingB) = (BearingB, BearingA);
+        (AnchorA, AnchorB) = (AnchorB, AnchorA);
+        (BearingTypeA, BearingTypeB) = (BearingTypeB, BearingTypeA);
+        (BearingStiffnessA, BearingStiffnessB) = (BearingStiffnessB, BearingStiffnessA);
+        AxialBearing = AxialBearing switch { "A" => "B", "B" => "A", var other => other };
+        return true;
     }
 
     /// <summary>What is wrong with a place, or null.</summary>
@@ -380,9 +446,14 @@ public class ShaftEngine
             var s = Segments[i];
             if (!(s.Length > 0) || s.Length > MaxDimension) { m.Add($"Segment {i + 1}: the length must be greater than 0 and at most {N(MaxDimension)} mm."); geometryOk = false; }
             if (!(s.Diameter > 0) || s.Diameter > MaxDimension) { m.Add($"Segment {i + 1}: the diameter must be greater than 0 and at most {N(MaxDimension)} mm."); geometryOk = false; }
-            else if (s.Diameter <= BoreDiameter) { m.Add($"Segment {i + 1}: the diameter must be larger than the bore."); geometryOk = false; }
+            else if (!(s.Bore >= 0)) { m.Add($"Segment {i + 1}: the bore cannot be negative."); geometryOk = false; }
+            else if (s.Diameter <= s.Bore) { m.Add($"Segment {i + 1}: the diameter must be larger than the bore."); geometryOk = false; }
+            else if (i > 0 && Segments[i - 1] is var left && (left.Bore >= s.Diameter || s.Bore >= left.Diameter) && left.Diameter > left.Bore)
+            {
+                m.Add($"Step {i} to {i + 1}: the bore of the one segment is as wide as the other segment, so nothing joins them.");
+                geometryOk = false;
+            }
         }
-        if (!(BoreDiameter >= 0)) { m.Add("The bore diameter cannot be negative."); geometryOk = false; }
         if (!geometryOk) return m;
 
         for (int i = 0; i + 1 < Segments.Count; i++)
@@ -398,7 +469,8 @@ public class ShaftEngine
 
         double length = TotalLength;
         foreach (string name in Supports.Select(s => s.Name).ToList())
-            if (PlaceProblem(Spot(name)) is { } problem) m.Add($"Bearing {name}: {problem}");
+            if (Spot(name).IsOpen) m.Add($"Bearing {name} is missing: add it to the segment it sits on.");
+            else if (PlaceProblem(Spot(name)) is { } problem) m.Add($"Bearing {name}: {problem}");
         if (BearingB - BearingA < length * 1e-3) m.Add("Bearing B must be to the right of bearing A.");
         if (BearingC is { } third)
         {
@@ -428,23 +500,31 @@ public class ShaftEngine
         double torqueSum = torques.Sum(), torqueMax = torques.Select(Math.Abs).DefaultIfEmpty(0).Max();
         if (!powerWithoutSpeed && Math.Abs(torqueSum) > 0.005 * torqueMax)
             m.Add($"The torques add up to {N(torqueSum)} Nm. At constant speed they must cancel: " + (elements
-                ? "as much power has to leave the shaft as enters it. Check the rows for where power enters and leaves."
+                ? "as much power has to leave the shaft as enters it. Check on each gear, pulley and coupling whether power enters or leaves."
                 : "enter the torque that leaves the shaft with the opposite sign."));
 
         bool loaded = Loads.Select(Resolve).Any(l => l.ForceY != 0 || l.ForceZ != 0 || l.ForceX != 0 || l.CoupleY != 0 || l.CoupleZ != 0 || l.Torque != 0);
-        if (!loaded && !powerWithoutSpeed) m.Add("Enter at least one force, couple or torque.");
+        if (!loaded && !powerWithoutSpeed) m.Add("The shaft carries no load yet: add a gear, pulley, coupling or force to a segment, with its torque or force.");
 
         for (int i = 0; i < Notches.Count; i++)
         {
             var n = Notches[i];
             string label = $"Notch {i + 1}";
             if (PlaceProblem(Spot(n)) is { } problem) { m.Add($"{label}: {problem}"); continue; }
-            double d = SmallerDiameterAt(n.Position);
+            double d = SmallerDiameterAt(n.Position), bore = LargerBoreAt(n.Position);
             if (n.Type == ShaftNotchType.RetainingRing && !(n.RootDiameter > 0)) m.Add($"{label}: enter the diameter at the bottom of the groove.");
-            if (n.Type != ShaftNotchType.Keyway)
+            if (n.Type == ShaftNotchType.TransverseHole)
+            {
+                if (!(n.HoleDiameter > 0)) m.Add($"{label}: enter the diameter of the hole.");
+                else if (n.HoleDiameter > ShaftFatigue.HoleMaxRatio * d + Tiny)
+                    m.Add($"{label}: the hole can be at most {N(ShaftFatigue.HoleMaxRatio)} times the shaft diameter there, {N(ShaftFatigue.HoleMaxRatio * d)} mm. There are no stress concentration values for a larger one.");
+                if (bore > ShaftFatigue.HoleMaxBoreRatio * d + Tiny)
+                    m.Add($"{label}: for a hole across the shaft the bore can be at most {N(ShaftFatigue.HoleMaxBoreRatio)} times the diameter there, {N(ShaftFatigue.HoleMaxBoreRatio * d)} mm.");
+            }
+            if (n.Type is ShaftNotchType.RetainingRing or ShaftNotchType.Custom)
             {
                 if (n.RootDiameter < 0 || n.RootDiameter > d) m.Add($"{label}: the groove diameter cannot be larger than the shaft there ({N(d)} mm).");
-                if (n.RootDiameter > 0 && n.RootDiameter <= BoreDiameter) m.Add($"{label}: the groove reaches the bore.");
+                if (n.RootDiameter > 0 && n.RootDiameter <= bore) m.Add($"{label}: the groove reaches the bore.");
                 if (!(n.Radius >= 0)) m.Add($"{label}: the notch radius cannot be negative.");
             }
             if (n.Type == ShaftNotchType.Custom && !(n.Kt >= 1 && n.Kts >= 1 && n.Kt <= 20 && n.Kts <= 20))
@@ -593,9 +673,38 @@ public class ShaftEngine
 
     private const double Tiny = 1e-6;
 
-    private double Area(double d) => Math.PI / 4 * (d * d - BoreDiameter * BoreDiameter);
-    private double Inertia(double d) => Math.PI / 64 * (Math.Pow(d, 4) - Math.Pow(BoreDiameter, 4));
-    private double SectionModulus(double d) => Inertia(d) / (d / 2);
+    /// <summary>Where the bore changes, the larger of the two: with the smaller diameter that is the thinnest wall there.</summary>
+    public double LargerBoreAt(double x)
+    {
+        double largest = 0, start = 0;
+        foreach (var s in Segments)
+        {
+            if (x >= start - Tiny && x <= start + s.Length + Tiny) largest = Math.Max(largest, s.Bore);
+            start += s.Length;
+        }
+        return largest;
+    }
+
+    /// <summary>The same bore through the whole shaft.</summary>
+    public void BoreThrough(double bore)
+    {
+        foreach (var s in Segments) s.Bore = bore;
+    }
+
+    private static double Area(double d, double bore) => Math.PI / 4 * (d * d - bore * bore);
+    private static double Inertia(double d, double bore) => Math.PI / 64 * (Math.Pow(d, 4) - Math.Pow(bore, 4));
+
+    /// <summary>What a hole across the shaft leaves of its cross-section.</summary>
+    private static double AreaLeft(double d, double bore, double hole)
+    {
+        // The strip of a circle as wide as the hole.
+        double Strip(double circle)
+        {
+            double r = circle / 2, h = Math.Min(hole / 2, r);
+            return r > 0 ? 2 * (h * Math.Sqrt(r * r - h * h) + r * r * Math.Asin(h / r)) : 0;
+        }
+        return 1 - (Strip(d) - Strip(bore)) / Area(d, bore);
+    }
 
     /// <summary>
     /// Shear coefficient of a round section, Cowper (1966): 0.886 for a solid steel shaft, 0.53
@@ -609,7 +718,7 @@ public class ShaftEngine
     }
 
     /// <summary>Weight per length, N/mm. Density is kg/m3, so 1e-9 kg/mm3.</summary>
-    private double LineWeight(double d) => IncludeWeight ? Area(d) * Material.Density * 1e-9 * Gravity : 0;
+    private double LineWeight(ShaftSegment s) => IncludeWeight ? Area(s.Diameter, s.Bore) * Material.Density * 1e-9 * Gravity : 0;
 
     // ============ CALCULATE ============
 
@@ -621,7 +730,7 @@ public class ShaftEngine
         SurfaceFactor = ShaftFatigue.SurfaceFactor(Surface, Material.TensileStrength);
         ReliabilityFactor = ShaftFatigue.ReliabilityFactor(Reliability);
         SpecimenLimit = ShaftFatigue.SpecimenEnduranceLimit(Material.TensileStrength);
-        ShaftMass = Segments.Sum(s => Area(s.Diameter) * s.Length) * Material.Density * 1e-9;
+        ShaftMass = Segments.Sum(s => Area(s.Diameter, s.Bore) * s.Length) * Material.Density * 1e-9;
 
         CalculateBeam();
         CalculateSections();
@@ -649,7 +758,7 @@ public class ShaftEngine
         }
         foreach (var s in Segments)
         {
-            double w = LineWeight(s.Diameter) * s.Length;
+            double w = LineWeight(s) * s.Length;
             sumY -= w;
             aboutY -= w * (start + s.Length / 2 - BearingA);
             start += s.Length;
@@ -682,7 +791,7 @@ public class ShaftEngine
         foreach (var s in Segments)
         {
             double covered = Math.Clamp(x - start, 0, s.Length);
-            y -= LineWeight(s.Diameter) * covered * (x - start - covered / 2);
+            y -= LineWeight(s) * covered * (x - start - covered / 2);
             start += s.Length;
         }
         return (y / 1000, z / 1000);
@@ -734,15 +843,15 @@ public class ShaftEngine
         return x;
     }
 
-    private double DiameterOfElement(double middle)
+    private ShaftSegment SegmentOfElement(double middle)
     {
         double start = 0;
         foreach (var s in Segments)
         {
             start += s.Length;
-            if (middle < start) return s.Diameter;
+            if (middle < start) return s;
         }
-        return Segments[^1].Diameter;
+        return Segments[^1];
     }
 
     private void CalculateBeam()
@@ -763,19 +872,20 @@ public class ShaftEngine
 
         for (int i = 0; i + 1 < n; i++)
         {
-            double l = x[i + 1] - x[i], d = DiameterOfElement((x[i] + x[i + 1]) / 2);
+            var segment = SegmentOfElement((x[i] + x[i + 1]) / 2);
+            double l = x[i + 1] - x[i], d = segment.Diameter, area = Area(d, segment.Bore), inertia = Inertia(d, segment.Bore);
             // Timoshenko element. p is the shear flexibility over the bending flexibility; with
             // p = 0 both matrices are the Euler-Bernoulli ones. The second unknown at a node is
             // the rotation of the section, which is what a bearing or a gear on it follows.
-            double shear = ShearCoefficient(Material.PoissonRatio, BoreDiameter / d) * ShearModulus * Area(d);
-            double p = 12 * e * Inertia(d) / (shear * l * l);
-            double ei = e * Inertia(d) / (l * l * l * (1 + p));
+            double shear = ShearCoefficient(Material.PoissonRatio, segment.Bore / d) * ShearModulus * area;
+            double p = 12 * e * inertia / (shear * l * l);
+            double ei = e * inertia / (l * l * l * (1 + p));
             double near = (4 + p) * l * l, far = (2 - p) * l * l;
             double[,] ke = { { 12, 6 * l, -12, 6 * l }, { 6 * l, near, -6 * l, far }, { -12, -6 * l, 12, -6 * l }, { 6 * l, far, -6 * l, near } };
             // t/mm x mm: with N, mm and tonnes the eigenvalue is in 1/s2. Translation only: in a
             // turning shaft the gyroscopic effect outweighs the rotary inertia and raises the
             // critical speed, so leaving out both is the safe side.
-            double m = Area(d) * Material.Density * 1e-12 * l / ((1 + p) * (1 + p));
+            double m = area * Material.Density * 1e-12 * l / ((1 + p) * (1 + p));
             double m1 = 13.0 / 35 + p * (7.0 / 10 + p / 3), m2 = (11.0 / 210 + p * (11.0 / 120 + p / 24)) * l;
             double m3 = 9.0 / 70 + p * (3.0 / 10 + p / 6), m4 = (13.0 / 420 + p * (3.0 / 40 + p / 24)) * l;
             double m5 = (1.0 / 105 + p * (1.0 / 60 + p / 120)) * l * l, m6 = (1.0 / 140 + p * (1.0 / 60 + p / 120)) * l * l;
@@ -787,11 +897,11 @@ public class ShaftEngine
                     mass[2 * i + r, c - r] += m * me[r, c];
                 }
 
-            double w = LineWeight(d);
+            double w = LineWeight(segment);
             fy[2 * i] -= w * l / 2; fy[2 * i + 1] -= w * l * l / 12;
             fy[2 * i + 2] -= w * l / 2; fy[2 * i + 3] += w * l * l / 12;
 
-            double polar = 2 * Inertia(d);
+            double polar = 2 * inertia;
             twist[i + 1] = twist[i] + TorqueAt(x[i], right: true) * 1000 * l / (ShearModulus * polar);
         }
 
@@ -986,6 +1096,7 @@ public class ShaftEngine
                 // Shigley's figures for an end-milled keyseat at r/d = 0.02, on the full round section.
                 ShaftNotchType.Keyway => At($"Keyway, notch {i + 1}", notch.Position, d, 0, 0.02 * d, 2.14, 3.0, 2.14),
                 ShaftNotchType.RetainingRing => At($"Ring groove, notch {i + 1}", notch.Position, notch.RootDiameter, 0, notch.Radius, 5.0, 3.0, 5.0),
+                ShaftNotchType.TransverseHole => HoleAt($"Transverse hole, notch {i + 1}", notch.Position, d, notch.HoleDiameter),
                 _ => At($"Notch {i + 1}", notch.Position, notch.RootDiameter > 0 ? notch.RootDiameter : d, 0, notch.Radius, notch.Kt, notch.Kts, notch.Kt)
             });
         }
@@ -998,29 +1109,40 @@ public class ShaftEngine
     }
 
     /// <summary>A section with the larger of the loads on its two sides, checked.</summary>
-    private ShaftSection At(string name, double x, double d, double large, double r, double kt, double kts, double ktAxial)
+    private ShaftSection At(string name, double x, double d, double large, double r, double kt, double kts, double ktAxial,
+        double hole = 0, double bendingShare = 1, double torsionShare = 1, double areaShare = 1)
     {
         double Larger(Func<bool, double> f) => Math.Abs(f(false)) >= Math.Abs(f(true)) ? f(false) : f(true);
         var section = new ShaftSection
         {
             Name = name, Position = x, Diameter = d, LargeDiameter = large, Radius = r, Kt = kt, Kts = kts, KtAxial = ktAxial,
+            Bore = LargerBoreAt(x), HoleDiameter = hole, BendingShare = bendingShare, TorsionShare = torsionShare, AreaShare = areaShare,
             Moment = Larger(side => ResultantMomentAt(x, side)),
             Torque = Larger(side => TorqueAt(x, side)),
             AxialForce = Larger(side => AxialAt(x, side))
         };
-        Check(section, d, r, BoreDiameter);
+        Check(section, d, r, section.Bore);
         return section;
+    }
+
+    /// <summary>
+    /// The axial force has no table of its own: 3, a small hole in a wide plate, on the area that is left.
+    /// </summary>
+    private ShaftSection HoleAt(string name, double x, double d, double hole)
+    {
+        double bore = LargerBoreAt(x);
+        var (kt, kts, bending, torsion) = ShaftFatigue.TransverseHole(hole / d, bore / d);
+        return At(name, x, d, 0, hole / 2, kt, kts * ShaftFatigue.HoleEdgeInTorsion, 3, hole, bending, torsion, AreaLeft(d, bore, hole));
     }
 
     private void Check(ShaftSection s, double d, double r, double bore)
     {
         double sut = Material.TensileStrength, sy = Material.YieldStrength;
-        double w = Math.PI / 32 * (Math.Pow(d, 4) - Math.Pow(bore, 4)) / d;
-        double area = Math.PI / 4 * (d * d - bore * bore);
+        double w = Inertia(d, bore) / (d / 2);
 
-        s.BendingStress = s.Moment * 1000 / w;
-        s.TorsionStress = Math.Abs(s.Torque) * 1000 / (2 * w);
-        s.AxialStress = s.AxialForce / area;
+        s.BendingStress = s.Moment * 1000 / (w * s.BendingShare);
+        s.TorsionStress = Math.Abs(s.Torque) * 1000 / (2 * w * s.TorsionShare);
+        s.AxialStress = s.AxialForce / (Area(d, bore) * s.AreaShare);
 
         s.Q = ShaftFatigue.NotchSensitivity(sut, r, torsion: false);
         s.Qs = ShaftFatigue.NotchSensitivity(sut, r, torsion: true);
@@ -1054,7 +1176,7 @@ public class ShaftEngine
     }
 
     /// <summary>
-    /// Scales the governing section, fillet and bore included, until it just reaches the target.
+    /// Scales the governing section, fillet, bore and hole included, until it just reaches the target.
     /// The loads stay, so K_t does too; the size factor and the notch sensitivity follow.
     /// </summary>
     private void CalculateRequiredDiameter()
@@ -1064,8 +1186,8 @@ public class ShaftEngine
 
         double Safety(double scale)
         {
-            var trial = new ShaftSection { Moment = g.Moment, Torque = g.Torque, AxialForce = g.AxialForce, Kt = g.Kt, Kts = g.Kts, KtAxial = g.KtAxial };
-            Check(trial, g.Diameter * scale, g.Radius * scale, BoreDiameter * scale);
+            var trial = new ShaftSection { Moment = g.Moment, Torque = g.Torque, AxialForce = g.AxialForce, Kt = g.Kt, Kts = g.Kts, KtAxial = g.KtAxial, BendingShare = g.BendingShare, TorsionShare = g.TorsionShare, AreaShare = g.AreaShare };
+            Check(trial, g.Diameter * scale, g.Radius * scale, g.Bore * scale);
             return Math.Min(trial.FatigueSafety, trial.YieldSafety);
         }
 
@@ -1157,8 +1279,17 @@ public class ShaftEngine
             yield return "The torque reverses, and the tooth forces turn round with it. The bending here is the one for the rotation entered. Run the calculation for the other rotation as well and take the lower safety factor.";
         if (Bearings.Any(b => b.Name == AxialBearing && b.Type == ShaftBearingType.CylindricalRoller) && Math.Abs(AxialReaction) >= 0.5)
             yield return $"Bearing {AxialBearing} is a cylindrical roller bearing and has to take an axial force of {Text(Math.Abs(AxialReaction), "0")} N. The common types N and NU carry none.";
-        if (BoreDiameter > 0)
-            yield return "The stress concentration factors are those of a solid shaft. A bore changes them little while it stays small against the diameter.";
+        // A transverse hole is the one notch whose factors know the bore.
+        if (Sections.Any(s => s.Bore > 0 && s.HoleDiameter == 0 && s.Kt > 1))
+            yield return "The stress concentration factors of steps, keyways and grooves are those of a solid shaft. A bore changes them little while it stays small against the diameter.";
+        var boreSteps = Enumerable.Range(1, Segments.Count - 1).Where(i => Segments[i].Bore != Segments[i - 1].Bore).ToList();
+        if (boreSteps.Count > 0)
+            yield return $"The bore changes at x = {string.Join(", ", boreSteps.Select(i => Text(Start(i), "0.#")))} mm. The section there is taken with the larger bore, but the corner inside the bore gets no stress concentration of its own. Keep it well rounded, or add it as another notch with your own K_t.";
+        if (Notches.Any(n => n.Type == ShaftNotchType.TransverseHole))
+            yield return "The transverse hole is taken as drilled right through, at the angle where it hurts most. A hole that ends in the bore or inside the shaft is normally no worse than that. Its edges have to be deburred and rounded; cross holes that meet inside the shaft, or a tight pin in the hole, are not covered.";
+        foreach (var hole in Sections.Where(s => s.HoleDiameter > 0))
+            if (Sections.Where(s => s != hole && s.Kt > 1 && Math.Abs(s.Position - hole.Position) < hole.Diameter / 2).MinBy(s => Math.Abs(s.Position - hole.Position)) is { } near)
+                yield return $"{hole.Name} is only {Text(Math.Abs(near.Position - hole.Position), "0.#")} mm from {near.Name}. Each is checked on its own, but two notches that meet are worse than either of them. Move the hole away if you can.";
 
         if (BearingC != null)
             yield return "With three bearings the bearing forces depend on the stiffness of the shaft. After changing a diameter, run the calculation again; the diameter suggested for strength assumes that the forces stay.";

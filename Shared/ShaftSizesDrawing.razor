@@ -1,0 +1,169 @@
+@using MechanicalCalculatorWeb.Services
+@* The calculated shaft with its sizes: lengths, diameters and bores below it, and above it how far each part sits
+   from the left end. For the results and the report; on the form the drawing shows one dimension at a time. *@
+@using System.Globalization
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="@((int)W)" Height="@((int)Math.Ceiling(H))" Hint="" Label="@Description">
+    @for (int i = 0; i < parts.Count; i++)
+    {
+        <rect class="part" x="@F(X(parts[i].Start))" y="@F(axis - R(i))" width="@F(parts[i].Length * along)" height="@F(2 * R(i))" />
+    }
+    <path class="part-hidden" d="@bores" />
+    <line class="drawing-axis" x1="@F(Left - 14)" y1="@F(axis)" x2="@F(Right + 14)" y2="@F(axis)" />
+    @foreach (var s in symbols)
+    {
+        <ShaftSymbol Shape="s.Shape" X="s.X" Axis="axis" Shaft="s.Shaft" Reach="s.Reach" Half="s.Half" />
+    }
+
+    @* Above: all distances run from the left end, which has the circle. *@
+    @if (places.Count > 0)
+    {
+        <path class="dim-ext" d="@(P($"M{Left} {axis - R(0) - 2}V{above + 3}") + string.Concat(places.Select(p => P($"M{X(p.At)} {axis - p.Top - 3}V{above - 5}"))))" />
+        <path class="dim-line" d="@(P($"M{Left} {above}H{X(places[^1].At)}M{Left - 3} {above}a3 3 0 1 1 6 0a3 3 0 1 1 -6 0") + string.Concat(places.Select((p, i) => Leader(X(p.At), above - 5, placeX[i], above - 10 - rise))))" />
+        <path class="dim-arrow" d="@string.Concat(places.Where(p => X(p.At) - Left > 12).Select(p => Tip(X(p.At), above, 1)))" />
+        @for (int i = 0; i < places.Count; i++)
+        {
+            <DrawingText X="placeX[i]" Y="above - 14 - rise" Symbol="@N(places[i].At)" />
+            <DrawingText X="placeX[i]" Y="above - 30 - rise" Symbol="@places[i].Name" />
+        }
+    }
+
+    @* Below: one dimension after the other, and the whole length under them. *@
+    <path class="dim-ext" d="@Extensions" />
+    <path class="dim-line" d="@(P($"M{Left} {below}H{Right}M{Left} {whole}H{Right}") + string.Concat(parts.Select((p, i) => Leader(Middle(i), below, sizeX[i], below + 7 + fall))))" />
+    <path class="dim-arrow" d="@(string.Concat(parts.Select((p, i) => p.Length * along < 20 ? "" : Tip(X(p.Start), below, -1) + Tip(X(p.Start + p.Length), below, 1))) + Tip(Left, whole, -1) + Tip(Right, whole, 1))" />
+    @for (int i = 0; i < parts.Count; i++)
+    {
+        var lines = Lines(i);
+        for (int k = 0; k < lines.Count; k++)
+        {
+            <DrawingText X="sizeX[i]" Y="below + 19 + fall + 16 * k" Symbol="@lines[k]" />
+        }
+    }
+    <DrawingText X="(Left + Right) / 2" Y="whole + 17" Symbol="@N(outline.Length)" />
+</InputDrawing>
+
+@code {
+    /// <summary>A shaft that has been calculated, so every size and place is known.</summary>
+    [Parameter, EditorRequired] public ShaftEngine Engine { get; set; } = new();
+
+    private record Place(double At, string Name, double Top);
+    private record Symbol(ShaftShape Shape, double X, double Shaft, double Reach, double Half);
+
+    private const double Left = 44, Edge = 30;
+    private double W, H, Right, axis, above, below, whole, along, scale, rise, fall;
+    private ShaftOutline outline = null!;
+    private List<ShaftOutline.Part> parts = new();
+    private List<Symbol> symbols = new();
+    private List<Place> places = new();
+    private double[] placeX = [], sizeX = [];
+    private string bores = "";
+
+    private double X(double at) => Left + at * along;
+    private double R(int i) => parts[i].Diameter * scale / 2;
+    private double Middle(int i) => X(parts[i].Start + parts[i].Length / 2);
+    private static double Wide(string text) => 7.4 * text.Length + 10;
+    private static string N(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+
+    private List<string> Lines(int i)
+    {
+        var s = Engine.Segments[i];
+        var lines = new List<string> { N(s.Length), "Ø" + N(s.Diameter) };
+        if (s.Bore > 0) lines.Add($"(Ø{N(s.Bore)})");
+        return lines;
+    }
+
+    protected override void OnParametersSet()
+    {
+        outline = new(Engine.Segments);
+        parts = outline.Parts;
+        double length = outline.Length, largest = outline.LargestDiameter;
+
+        // Whatever sits at the same place shares one dimension: a gear and the keyway under it.
+        var named = Engine.Supports.Select(s => (s.Position, s.Name))
+            .Concat(Engine.Loads.Select((l, i) => (l.Position, Name: Short(Engine.LoadLabel(i)))))
+            .Concat(Engine.Notches.Select((n, i) => (n.Position, Name: $"N{i + 1}")))
+            .GroupBy(p => Math.Round(p.Position, 6)).OrderBy(g => g.Key)
+            .Select(g => (At: g.Key, Name: string.Join(", ", g.Select(p => p.Name)))).ToList();
+        double[] placeWide = named.Select(p => Math.Max(Wide(p.Name), Wide(N(p.At)))).ToArray();
+        double[] sizeWide = parts.Select((_, i) => Lines(i).Max(Wide)).ToArray();
+
+        // Many parts need more paper rather than smaller lettering.
+        W = Math.Max(720, Math.Max(placeWide.Sum(), sizeWide.Sum()) + Left + Edge + 8);
+        Right = W - Edge;
+        along = (Right - Left) / length;
+        double height = Math.Clamp(largest * along, 44, 130);
+        scale = height / largest;
+
+        double Shaft(double at) => outline.SmallerDiameterAt(at) * scale / 2;
+        double Half(ShaftSpot spot, double most)
+        {
+            if (spot.StandsOn is not (var i and >= 0)) return most;
+            return Math.Clamp(Math.Min(spot.Position - parts[i].Start, parts[i].Start + parts[i].Length - spot.Position) * along, 6, most);
+        }
+        var reaches = ShaftShapes.Reaches(Engine.Loads, Engine.Loads.Select(l => Shaft(l.Position)).ToList(), scale, height / 2 + 30);
+        symbols = Engine.Supports.Select(s => new Symbol(ShaftShapes.Of(s.Type), X(s.Position), Shaft(s.Position), Shaft(s.Position) + 18, Half(Engine.Spot(s.Name), 10)))
+            .Concat(Engine.Loads.Select((l, i) => new Symbol(ShaftShapes.Of(l), X(l.Position), Shaft(l.Position), reaches[i], Half(Engine.Spot(l), 13))))
+            .Concat(Engine.Notches.Select(n => new Symbol(ShaftShapes.Of(n), X(n.Position), Shaft(n.Position), Shaft(n.Position), double.IsFinite(n.HoleDiameter) ? Math.Clamp(n.HoleDiameter * along / 2, 2.5, 9) : 2.5)))
+            .ToList();
+        places = named.Select(p => new Place(p.At, p.Name, symbols.Where(s => Math.Abs(s.X - X(p.At)) < 0.01).Max(s => Math.Max(s.Shaft, s.Reach)))).ToList();
+
+        double top = Math.Max(height / 2, symbols.Select(s => s.Reach).DefaultIfEmpty(0).Max());
+        placeX = Spread(places.Select(p => X(p.At)).ToArray(), placeWide, 2, W - 2);
+        sizeX = Spread(parts.Select((_, i) => Middle(i)).ToArray(), sizeWide, Left + 2, Right - 2);
+        rise = Room(placeX.Select((x, i) => x - X(places[i].At)));
+        fall = Room(sizeX.Select((x, i) => x - Middle(i)));
+        above = places.Count > 0 ? 50 + rise : 0;
+        axis = above + 16 + top;
+        below = axis + top + 20;
+        whole = below + 19 + fall + 16 * Enumerable.Range(0, parts.Count).Max(i => Lines(i).Count);
+        H = whole + 24;
+        bores = string.Concat(parts.Select((p, i) => Walls(i)));
+    }
+
+    /// <summary>The further lettering had to move, the more height its line needs to stay easy to follow.</summary>
+    private static double Room(IEnumerable<double> moved) => Math.Min(30, moved.Select(Math.Abs).DefaultIfEmpty(0).Max() / 4);
+
+    private static string Short(string name) => name.Length > 18 ? name[..17] + "…" : name;
+
+    /// <summary>Hidden edges: the wall of the bore, and its end where the next segment has a smaller one or none.</summary>
+    private string Walls(int i)
+    {
+        double Bore(int at) => at >= 0 && at < parts.Count ? Engine.Segments[at].Bore * scale / 2 : 0;
+        double b = Bore(i), from = X(parts[i].Start), to = X(parts[i].Start + parts[i].Length);
+        string End(double x, int next) => next >= 0 && next < parts.Count && Bore(next) < b
+            ? P($"M{x} {axis - b}V{axis - Bore(next)}M{x} {axis + b}V{axis + Bore(next)}") : "";
+        return b > 0 ? P($"M{from} {axis - b}H{to}M{from} {axis + b}H{to}") + End(from, i - 1) + End(to, i + 1) : "";
+    }
+
+    /// <summary>
+    /// Moves lettering apart, as little as it takes and without changing its order. Pushing it to the right and
+    /// pushing it to the left both leave it clear of each other, and so does the middle between the two.
+    /// </summary>
+    private static double[] Spread(double[] wanted, double[] wide, double from, double to)
+    {
+        int n = wanted.Length;
+        double Apart(int i) => (wide[i] + wide[i + 1]) / 2;
+        double[] right = [.. wanted], left = [.. wanted];
+        void Forward(double[] x) { for (int i = 0; i < n; i++) x[i] = Math.Max(x[i], i == 0 ? from + wide[0] / 2 : x[i - 1] + Apart(i - 1)); }
+        void Back(double[] x) { for (int i = n - 1; i >= 0; i--) x[i] = Math.Min(x[i], i == n - 1 ? to - wide[i] / 2 : x[i + 1] - Apart(i)); }
+        Forward(right); Back(right);
+        Back(left); Forward(left);
+        return right.Select((x, i) => (x + left[i]) / 2).ToArray();
+    }
+
+    /// <summary>From a place on the shaft to its lettering, where that had to move aside.</summary>
+    private static string Leader(double x, double y, double toX, double toY) => Math.Abs(toX - x) < 1.5 ? "" : P($"M{x} {y}L{toX} {toY}");
+
+    private string Extensions => string.Concat(Enumerable.Range(0, parts.Count + 1).Select(i =>
+    {
+        double x = i < parts.Count ? X(parts[i].Start) : Right;
+        double r = Math.Max(i > 0 ? R(i - 1) : 0, i < parts.Count ? R(i) : 0);
+        return P($"M{x} {axis + r + 2}V{(i == 0 || i == parts.Count ? whole : below) + 5}");
+    }));
+
+    private static string Tip(double x, double y, int way) => P($"M{x} {y}L{x - way * 8.0} {y - 2.4}L{x - way * 8.0} {y + 2.4}Z");
+
+    private string Description => $"The shaft with its sizes in mm: {parts.Count} segments, {N(outline.Length)} long. Below it the length and diameter of each segment, above it the distance of each part from the left end.";
+}

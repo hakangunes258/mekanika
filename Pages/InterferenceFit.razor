@@ -108,12 +108,7 @@
                 <div class="input-group"><input id="hub-lower-deviation-ei" type="number" step="0.1" @bind="engine.HubLowerDeviation" disabled="@(!isCustomHub)" /><span class="unit">μm</span></div>
             </div>
 
-            <ToleranceZoneDrawing Nominal="@engine.NominalDiameter" NominalSymbol="d" NominalField="nominal-diameter-d"
-                                  HoleName="Hub" ShaftName="Shaft" Press
-                                  HoleUpper="@engine.HubUpperDeviation" HoleLower="@engine.HubLowerDeviation"
-                                  ShaftUpper="@engine.ShaftUpperDeviation" ShaftLower="@engine.ShaftLowerDeviation"
-                                  HoleUpperField="hub-upper-deviation-es" HoleLowerField="hub-lower-deviation-ei"
-                                  ShaftUpperField="shaft-upper-deviation-es" ShaftLowerField="shaft-lower-deviation-ei" />
+            @ZonesDrawing
         </div>
 
         <!-- Surface & Friction Card -->
@@ -299,6 +294,10 @@ else
                     <tr><td>Minimum Contact Pressure (Operating)</td><td>p<sub>min</sub></td><td>@engine.MinContactPressure.ToString("F2")</td><td>MPa</td></tr>
                 </tbody>
             </table>
+            <div>
+                @ZonesDrawing
+                <small class="field-note">Deviations from the nominal size in µm. Their order is right, the distances are not to scale.</small>
+            </div>
 
             @if (engine.InterferenceLossReasons.Count > 0)
             {
@@ -500,6 +499,17 @@ else
 <ModuleContent Module="interference-fit" />
 
 @code {
+    /// <summary>On the form beside its fields, and again with the results.</summary>
+    private RenderFragment ZonesDrawing => __builder =>
+    {
+        <ToleranceZoneDrawing Nominal="@engine.NominalDiameter" NominalSymbol="d" NominalField="nominal-diameter-d"
+                              HoleName="Hub" ShaftName="Shaft" Press
+                              HoleUpper="@engine.HubUpperDeviation" HoleLower="@engine.HubLowerDeviation"
+                              ShaftUpper="@engine.ShaftUpperDeviation" ShaftLower="@engine.ShaftLowerDeviation"
+                              HoleUpperField="hub-upper-deviation-es" HoleLowerField="hub-lower-deviation-ei"
+                              ShaftUpperField="shaft-upper-deviation-es" ShaftLowerField="shaft-lower-deviation-ei" />
+    };
+
     /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
     private RenderFragment DimensionDrawing => __builder =>
     {

@@ -19,9 +19,9 @@ public class ShaftOutline
 
     private readonly List<ShaftSegment> segments;
 
-    /// <summary>At least one size is entered, and none is out of range.</summary>
-    public static bool CanDraw(List<ShaftSegment> segments)
-        => segments.Any(s => s.Length > 0 || s.Diameter > 0)
+    /// <summary>At least one size is entered, or something sits on a segment, and no size is out of range.</summary>
+    public static bool CanDraw(List<ShaftSegment> segments, bool occupied = false)
+        => (occupied || segments.Any(s => s.Length > 0 || s.Diameter > 0))
            && segments.All(s => s.Length is >= 0 and <= ShaftEngine.MaxDimension && s.Diameter is >= 0 and <= ShaftEngine.MaxDimension);
 
     public ShaftOutline(List<ShaftSegment> segments)
@@ -29,7 +29,7 @@ public class ShaftOutline
         this.segments = segments;
         var lengths = segments.Where(s => s.Length > 0).Select(s => s.Length).ToList();
         var diameters = segments.Where(s => s.Diameter > 0).Select(s => s.Diameter).ToList();
-        double length = lengths.Count > 0 ? lengths.Average() : diameters.Average();
+        double length = lengths.Count > 0 ? lengths.Average() : diameters.Count > 0 ? diameters.Average() : 40;
         double total = segments.Sum(s => s.Length > 0 ? s.Length : length), start = 0;
         for (int i = 0; i < segments.Count; i++)
         {

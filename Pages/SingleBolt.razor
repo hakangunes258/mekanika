@@ -506,7 +506,7 @@
                 <small class="field-note">Design life in load cycles (typical: 10⁶ - 10⁷). Only used when FA,min and FA,max differ.</small>
             </div>
 
-            <BoltLoadsDrawing Tapped="@(input.JointType == JointType.TappedHole)" Interfaces="@input.NumberOfInterfaces" Introduction="@input.Eccentricity" />
+            @LoadsDrawing
         </div>
     </div>
 
@@ -1121,6 +1121,10 @@ else
                     <tr><td>Clamp Force Reduction</td><td>F<sub>PA</sub></td><td>@((result.FPA / 1000).ToString("F2"))</td><td>kN</td></tr>
                  </tbody>
             </table>
+            <div>
+                @LoadsDrawing
+                <small class="field-note">What acts on the joint, not to scale. l<sub>A</sub> in mm.</small>
+            </div>
         </div>
 
         <!-- Three Force Scenarios Section -->
@@ -1993,6 +1997,12 @@ else
 <ModuleContent Module="single-bolt" />
 
 @code {
+    /// <summary>On the form beside its fields, and again with the results.</summary>
+    private RenderFragment LoadsDrawing => __builder =>
+    {
+        <BoltLoadsDrawing Tapped="@(input.JointType == JointType.TappedHole)" Interfaces="@input.NumberOfInterfaces" Introduction="@input.Eccentricity" />
+    };
+
     /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
     private RenderFragment DimensionDrawing => __builder =>
     {

@@ -113,12 +113,87 @@ public class ShaftSpotTests
         e.Loads.Add(new() { Kind = ShaftLoadKind.Coupling, Position = double.NaN });
         e.AnchorB = null; e.BearingB = double.NaN;
         var messages = e.Validate();
-        Assert.Contains(messages, m => m.StartsWith("Bearing B: choose the segment"));
+        Assert.Contains(messages, m => m.StartsWith("Bearing B is missing"));
         Assert.Contains(messages, m => m.Contains("Coupling") && m.Contains("choose the segment"));
         Assert.DoesNotContain(messages, m => m.Contains("to the right"));
         e.Spot("B").MeasureFromLeftEnd();                    // chosen, but still without a distance
         Assert.False(e.Spot("B").IsOpen);
         Assert.Contains(e.Validate(), m => m.StartsWith("Bearing B: choose the segment"));
+    }
+
+    // ============ ADDING AND REMOVING ON A SEGMENT ============
+
+    private static ShaftEngine Bare(params double[] lengths)
+    {
+        var e = new ShaftEngine { BearingA = double.NaN, BearingB = double.NaN };
+        e.Segments.AddRange(lengths.Select(l => new ShaftSegment { Length = l, Diameter = 30 }));
+        return e;
+    }
+
+    [Theory]
+    [InlineData(20, 30, 40)]
+    [InlineData(0, 0, 0)]                                    // nobody has entered a length yet
+    public void The_left_bearing_is_A_in_whichever_order_they_are_added(double a, double b, double c)
+    {
+        var e = Bare(a, b, c);
+        Assert.Equal("A", e.AddBearing(e.Segments[2]));
+        e.BearingTypeA = ShaftBearingType.TaperedRoller; e.BearingStiffnessA = 200;
+        Assert.Equal("A", e.AddBearing(e.Segments[0]));      // this one is left of it, so the first is B now
+        Assert.Equal((0, 2), (e.Spot("A").Index, e.Spot("B").Index));
+        Assert.Equal((ShaftBearingType.DeepGrooveBall, ShaftBearingType.TaperedRoller), (e.BearingTypeA, e.BearingTypeB));
+        Assert.Equal((null, 200.0), (e.BearingStiffnessA, e.BearingStiffnessB));
+        Assert.Equal("B", e.AxialBearing);
+        Assert.Equal("C", e.AddBearing(e.Segments[1]));
+        Assert.Null(e.AddBearing(e.Segments[1]));
+        Assert.Equal(3, e.Supports.Count());
+    }
+
+    [Theory]
+    [InlineData("A", 1, 2)]
+    [InlineData("B", 0, 1)]
+    [InlineData("C", 0, 2)]
+    public void Removing_one_of_three_bearings_leaves_an_A_and_a_B(string name, int a, int b)
+    {
+        var e = Bare(20, 30, 40);
+        e.AddBearing(e.Segments[0]); e.AddBearing(e.Segments[2]); e.AddBearing(e.Segments[1]);
+        (e.BearingOffsetCY, e.BearingStiffnessC, e.AxialBearing) = (0.2, 300, "C");
+        e.RemoveBearing(name);
+        Assert.Equal((a, b), (e.Spot("A").Index, e.Spot("B").Index));
+        Assert.Null(e.BearingC);
+        Assert.Equal(0, e.BearingOffsetCY);
+        Assert.Equal(name != "C", new[] { e.BearingStiffnessA, e.BearingStiffnessB }.Contains(300));
+        // The axial force stays with the bearing that took it, as long as that is there.
+        Assert.Equal(name == "C" ? 0 : 1, e.Spot(e.AxialBearing).Index);
+        e.RemoveBearing("A");
+        Assert.True(e.Spot("A").IsOpen);
+        Assert.Contains(e.Validate(), m => m.StartsWith("Bearing A is missing"));
+    }
+
+    [Fact]
+    public void A_segment_takes_its_bearings_along_and_leaves_its_loads()
+    {
+        var e = OnSegments();
+        int loads = e.Loads.Count, notches = e.Notches.Count;
+        e.AddBearing(e.Segments[2]);
+        e.RemoveSegment(0);                                  // that of bearing A: the third one takes its place
+        Assert.Null(e.BearingC);
+        Assert.Equal((1, 3), (e.Spot("A").Index, e.Spot("B").Index));
+        e.RemoveSegment(e.Spot(e.Loads[0]).Index);
+        Assert.Equal((loads, notches), (e.Loads.Count, e.Notches.Count));
+        Assert.True(e.Spot(e.Loads[0]).IsOpen);
+        Assert.Equal(-1, e.Spot(e.Loads[0]).StandsOn);
+    }
+
+    [Fact]
+    public void A_part_measured_from_the_left_end_is_found_on_the_segment_under_it()
+    {
+        var e = ShaftEngine.Example();
+        Assert.Equal((-1, 0), (e.Spot("A").Index, e.Spot("A").StandsOn));
+        Assert.Equal(new[] { 1, 3 }, e.Loads.Select(l => e.Spot(l).StandsOn));
+        e.Loads[0].Position = 25;                            // at a step, the one on the left
+        Assert.Equal(0, e.Spot(e.Loads[0]).StandsOn);
+        e.Loads[0].Position = 221;
+        Assert.Equal(-1, e.Spot(e.Loads[0]).StandsOn);
     }
 
     [Fact]

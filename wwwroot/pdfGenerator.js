@@ -506,72 +506,47 @@ window.generatePdf = async function (elementId, fileName) {
         }
 
         function drawTable(table) {
-        // Build rows array
-        const body = [];
-        table.querySelectorAll('tbody tr').forEach((row) => {
-            const tds   = row.querySelectorAll('td');
-            const count = tds.length;
-            const fill  = rowFill(row);
+        // The table's own heading and columns. Every table was once pressed into Description, Symbol,
+        // Value and Unit: a gear report had gear 2 under "Unit" and lost the unit, the required
+        // value and the verdict (Dec 2026).
+        const head = table.tHead ? Array.from(table.tHead.rows).pop() : null;
+        const rows = Array.from(table.querySelectorAll('tbody tr'));
+        if (!rows.length) return;
+        const spans = row => Array.from(row.cells).reduce((n, td) => n + td.colSpan, 0);
+        const count = Math.max(...[head, ...rows].filter(Boolean).map(spans));
 
-            // Determine column content
-            let rowData;
-            if (count >= 4) {
-                rowData = [
-                    cellText(tds[0]),
-                    cellText(tds[1]),
-                    cellText(tds[2]),
-                    cellText(tds[3])
-                ];
-            } else if (count === 3) {
-                rowData = [cellText(tds[0]), '', cellText(tds[1]), cellText(tds[2])];
-            } else if (count === 2) {
-                rowData = [cellText(tds[0]), '', cellText(tds[1]), ''];
-            } else {
-                rowData = [cellText(tds[0]), '', '', ''];
-            }
-
-            const isBold = row.classList.contains('highlight') ||
-                           row.classList.contains('danger')    ||
-                           row.classList.contains('warning')   ||
-                           row.classList.contains('success');
-
-            // Build cell style overrides
-            const cellStyles = {};
-            if (fill) {
-                for (let i = 0; i < 4; i++) {
-                    cellStyles[i] = { fillColor: fill };
-                }
-            }
-
-            body.push({
-                cells:      rowData,
-                isBold:     isBold,
-                cellStyles: cellStyles
+        // Aligned as on the page, whose rules differ between the kinds of table.
+        const cell = (el, styles) => {
+            const align = getComputedStyle(el).textAlign;
+            return { content: cellText(el), colSpan: el.colSpan,
+                     styles: { halign: align === 'right' || align === 'center' ? align : 'left', ...styles } };
+        };
+        const body = rows.map(row => {
+            const fill = rowFill(row);
+            let at = 0;
+            return Array.from(row.cells).map(td => {
+                const first = at === 0, last = at + td.colSpan === count;
+                at += td.colSpan;
+                const italic = getComputedStyle(td).fontStyle === 'italic';
+                return cell(td, {
+                    fontStyle: fill ? 'bold' : italic ? 'italic' : 'normal',
+                    ...(fill && { fillColor: fill }),
+                    ...(!first && (italic || last) && { textColor: [100, 100, 100] })
+                });
             });
         });
 
-        if (body.length === 0) return;
-
-        // Column widths: Description | Symbol | Value | Unit
-        const colWidths = [cW * 0.44, cW * 0.16, cW * 0.24, cW * 0.16];
+        const shares = { 4: [44, 16, 24, 16], 5: [36, 14, 18, 18, 14], 6: [28, 14, 14, 14, 14, 16] }[count]
+            ?? Array(count).fill(100 / count);
 
         doc.autoTable({
             startY:    curY,
-            margin:    { left: margin, right: margin },
+            // On the next page the heading has to start below the logo and its line.
+            margin:    { left: margin, right: margin, top: 27, bottom: 16 },
             tableWidth: cW,
-            head: [[
-                { content: 'Description', styles: { halign: 'left'   } },
-                { content: 'Symbol',      styles: { halign: 'center' } },
-                { content: 'Value',       styles: { halign: 'right'  } },
-                { content: 'Unit',        styles: { halign: 'center' } }
-            ]],
-            body: body.map(r => r.cells),
-            columnStyles: {
-                0: { cellWidth: colWidths[0], halign: 'left',   fontStyle: 'normal' },
-                1: { cellWidth: colWidths[1], halign: 'center', fontStyle: 'italic', textColor: [100, 100, 100] },
-                2: { cellWidth: colWidths[2], halign: 'right',  fontStyle: 'normal' },
-                3: { cellWidth: colWidths[3], halign: 'center', textColor: [100, 100, 100] }
-            },
+            head: head ? [Array.from(head.cells).map(th => cell(th))] : [],
+            body,
+            columnStyles: Object.fromEntries(shares.map((share, i) => [i, { cellWidth: cW * share / 100 }])),
             headStyles: {
                 fillColor:  [248, 249, 250],
                 textColor:  [44,  62,  80],
@@ -588,19 +563,6 @@ window.generatePdf = async function (elementId, fileName) {
                 textColor:  [50, 50, 50]
             },
             alternateRowStyles: { fillColor: [255, 255, 255] },
-            // Per-row styling via willDrawCell
-            willDrawCell: (data) => {
-                if (data.section !== 'body') return;
-                const rowMeta = body[data.row.index];
-                if (!rowMeta) return;
-                const fill = rowMeta.cellStyles[data.column.index];
-                if (fill && fill.fillColor) {
-                    data.cell.styles.fillColor = fill.fillColor;
-                }
-                if (rowMeta.isBold) {
-                    data.cell.styles.fontStyle = 'bold';
-                }
-            },
             didDrawPage: (data) => {
                 // Re-draw header on new page
                 if (data.pageNumber > 1) addHeader();
@@ -608,7 +570,6 @@ window.generatePdf = async function (elementId, fileName) {
         });
 
         curY = doc.lastAutoTable.finalY + 4;
-    
         }
 
         // ---- Process each .card, and every alert that stands outside one ----

@@ -15,6 +15,7 @@
         both spur, 20 deg; clockwise from the left end
         keyways at 50 and 178 mm; 750 rpm, steady torque, weight on
         machined, 99 %, target 1.5
+    The bore variant has 12 mm in all five segments; the cross hole is 5 mm at x = 115 mm.
     The variants change one input each and are named where they are quoted. Re-run them
     if Services/ShaftEngine.cs or ShaftFatigue.cs changes; Tests/ShaftTests.cs fails then.
 
@@ -37,7 +38,7 @@
     <p>This calculator does all three for a shaft of up to twelve diameters on two or three bearings, with
     forces in two planes. Gears, belt pulleys, sprockets and couplings are entered as such, and
     their forces are worked out from the torque or power. It finds the bearing forces, draws the bending moment, torque and
-    deflection, and checks every shoulder, keyway and groove for fatigue and for yielding. The
+    deflection, and checks every shoulder, keyway, groove and cross hole for fatigue and for yielding. The
     strength part follows the method of <em>Shigley's Mechanical Engineering Design</em>.</p>
 
     <details>
@@ -45,6 +46,7 @@
         <div class="mc-body">
 <pre>Nominal stresses        sigma_b = M / W          W = pi (d^4 - d_i^4) / (32 d)
                         tau     = T / (2 W)
+With a hole across      sigma_b = M / (A W)      tau = T / (2 A_s W)
 
 Fatigue notch factor    K_f  = 1 + q   (K_t  - 1)
                         K_fs = 1 + q_s (K_ts - 1)
@@ -84,6 +86,7 @@ Belt or chain           F   = k F_t     k = 1.5 V-belt, 2 flat belt, 1 chain</pr
                     <tr><td>V</td><td>Shear force</td><td>N</td></tr>
                     <tr><td>&theta;</td><td>Slope: how far the section has turned</td><td>rad</td></tr>
                     <tr><td>d, d<sub>i</sub></td><td>Diameter at the section, and bore</td><td>mm</td></tr>
+                    <tr><td>A, A<sub>s</sub></td><td>Share of the section that a hole across the shaft leaves, in bending and in torsion</td><td>&ndash;</td></tr>
                     <tr><td>K<sub>t</sub>, K<sub>ts</sub></td><td>Stress concentration in bending and torsion, from the shape alone</td><td>&ndash;</td></tr>
                     <tr><td>q, q<sub>s</sub></td><td>Notch sensitivity: how much of it the material feels in fatigue</td><td>&ndash;</td></tr>
                     <tr><td>&radic;a</td><td>Neuber constant, falls with rising tensile strength</td><td>&radic;mm</td></tr>
@@ -134,6 +137,12 @@ Critical speed       59077 rpm</pre>
             stays exactly the same.</p>
             <p><strong>What the torque does.</strong> If the drive reverses all the time, the factor
             falls to 1.41 and misses the target of 1.5.</p>
+            <p><strong>What a bore does.</strong> A bore of 12 mm through the whole shaft takes away 12&nbsp;%
+            of its mass, 1.37 instead of 1.56 kg. The safety factor only falls from 1.89 to 1.85 and the deflection
+            grows from 0.0163 to 0.0176 mm, because the material near the axis carries little.</p>
+            <p><strong>What a hole across does.</strong> A 5 mm hole in the middle of the shaft, at 115 mm, has a
+            safety factor of 5.10. That is far from critical, but only because the shaft is thicker there and the bending moment
+            lower. In the middle of segment 4, at pinion 3, the same hole has 1.49, less than the keyway.</p>
             <p><strong>What softer bearings do.</strong> With an assumed stiffness of 200 N/&micro;m at both
             bearings, the largest deflection grows from 0.0163 to 0.0289 mm and the critical speed falls
             to 47433 rpm. The safety factors stay the same.</p>
@@ -175,10 +184,15 @@ Critical speed       59077 rpm</pre>
             that adds to the other loads.</p>
             <p><strong>Everything else</strong>, such as a worm, a ring gear or a fan
             with axial thrust, goes in as <em>Forces entered by hand</em>.</p>
-            <p><strong>Where a part sits.</strong> Choose the segment for every bearing, load and
-            notch. It then moves along when you change a length or insert a segment. Without a distance
+            <p><strong>Where a part sits.</strong> Add every bearing, load and notch on the segment that
+            carries it. It then moves along when you change a length or insert a segment. Without a distance
             it sits in the middle of the segment; otherwise enter the distance from the left edge. If your drawing gives
             dimensions from one end, choose <em>No segment, from the left end</em>.</p>
+            <p><strong>Holes.</strong> A hole along the axis is the <em>Bore</em> of the segment. Every segment
+            has its own, and one button gives the same bore to all. If a bore ends inside a segment, split the
+            segment there. A hole across the shaft, for a pin or for oil, is a notch: choose <em>Hole across</em>
+            and enter its diameter. The stress concentration is worked out for holes up to 0.3 times the shaft
+            diameter.</p>
             <p><strong>Position</strong> means the middle of the gear or bearing width. For a tapered
             roller or angular contact bearing use its pressure centre from the catalogue.</p>
             <p><strong>Bearing stiffness</strong> is optional. Without it the bearings are rigid. In a

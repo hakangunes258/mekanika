@@ -495,6 +495,10 @@ else
                     <tr><td>Energy per Disc at s<sub>2</sub></td><td>W</td><td>@engine.Position2.Energy.ToString("F1")</td><td>Nmm</td></tr>
                 </tbody>
             </table>
+            <div>
+                <DiscTravelDrawing Position1="@Math.Round(engine.Position1.Deflection, 3)" Position2="@Math.Round(engine.Position2.Deflection, 3)" />
+                <small class="field-note">Travel of one disc in mm, not to scale.</small>
+            </div>
             <p class="card-note">
                 The tangent rate is dF/ds at that one deflection; the secant rate is the average over the
                 stroke. A disc spring's characteristic is a cubic, so the two differ &mdash; take the tangent
@@ -767,6 +771,10 @@ else
                     <tr><td>Mass of the Column</td><td>m<sub>stack</sub></td><td>@engine.StackMass.ToString("F1")</td><td>g</td></tr>
                 </tbody>
             </table>
+            <div>
+                <DiscStackDrawing Parallel="@engine.ParallelCount" Series="@engine.SeriesCount" />
+                <small class="field-note">Not to scale. At most four discs in a set and six sets are drawn.</small>
+            </div>
 
             @if (engine.ParallelCount > 1)
             {

@@ -113,6 +113,9 @@ async function checkPage(tab, where) {
 /** Going to a field has to mark its part of the drawing beside it, and no text in a drawing may be covered. */
 async function checkDrawing(tab) {
     const faults = await tab.run(async source => {
+        // The parts on a shaft are folded; a folded field cannot have the focus.
+        for (const b of document.querySelectorAll('.form-grid .shaft-item-toggle[aria-expanded="false"]')) b.click();
+        await new Promise(r => setTimeout(r, 50));
         const covered = eval(`(${source})`), found = covered(document);
         const drawings = [...document.querySelectorAll('.input-drawing')];
         if (!drawings.length) found.push('the form has none');
@@ -151,11 +154,14 @@ function readPdf(file) {
         const start = m.index + m[0].length;
         try { text += inflateSync(Buffer.from(raw.slice(start, start + Number(m[1])), 'latin1')).toString('latin1'); } catch { /* a picture or a font */ }
     }
+    const words = s => s.replace(/\\(.)/g, '$1');
     return {
         valid: raw.startsWith('%PDF-') && raw.trimEnd().endsWith('%%EOF'),
         size: raw.length,
         pictures: (raw.match(/\/Subtype\s*\/Image/g) ?? []).length,
-        text: [...text.matchAll(/\(((?:\\.|[^\\)])*)\)\s*Tj/g)].map(m => m[1].replace(/\\(.)/g, '$1')).join('\n')
+        text: [...text.matchAll(/\(((?:\\.|[^\\)])*)\)\s*Tj/g)].map(m => words(m[1])).join('\n'),
+        // What stands beside the logo, above the line at 22 mm of a page 297 mm high.
+        top: [...text.matchAll(/ ([\d.]+) Td\s*\(((?:\\.|[^\\)])*)\)\s*Tj/g)].filter(m => Number(m[1]) > 275 * 72 / 25.4).map(m => words(m[2]))
     };
 }
 
@@ -178,6 +184,7 @@ for (const [name, spec] of Object.entries(CALCULATORS)) TESTS[name] = async (vis
     if (spec.example) await press(tab, 'Load example');
     await fill(tab, spec.type);
     await checkDrawing(tab);
+    const onForm = await tab.run(() => document.querySelectorAll('.input-drawing').length);
     await formIsUp(tab);
     await press(tab, 'Calculate');
     const results = await resultsAreUp(tab);
@@ -196,9 +203,22 @@ for (const [name, spec] of Object.entries(CALCULATORS)) TESTS[name] = async (vis
     check(report.text.includes(title), `the PDF does not carry the title "${title}"`);
     for (const text of spec.shows ?? []) check(report.text.includes(text), `the PDF does not carry "${text}"`);
     const pictures = 1 + drawn + (spec.pictures ?? 0);
-    check(drawn > 0, 'the results have no drawing');
+    // Limits and fits, the tolerance chain and the shaft have drawings of their own there, to scale.
+    check(drawn >= onForm, `${onForm} drawings on the form, but only ${drawn} with the results and in the PDF`);
+    const covered = await tab.run(source => eval(`(${source})`)(document), overlaps.toString());
+    check(!covered.length, `drawing in the results: ${covered.join('; ')}`);
     check(report.pictures === pictures, `the PDF holds ${report.pictures} pictures, not ${pictures}`);
     check(report.size < 700_000, `the PDF weighs ${Math.round(report.size / 1000)} kB`);
+
+    // Every column of every table: short plain cells must be in the report as often as on the page
+    const cells = await tab.run(() => [...document.querySelectorAll('#results-content .card table :is(th, td):not([data-pdf-text])')]
+        .map(c => c.textContent.replace(/\s+/g, ' ').trim()).filter(c => /^[\x21-\x7e][\x20-\x7e]{0,9}$/.test(c)));
+    const printed = report.text.split('\n').map(line => line.trim());
+    const often = (list, c) => list.filter(x => x === c).length;
+    const lost = [...new Set(cells)].filter(c => often(printed, c) < often(cells, c));
+    check(!lost.length, `the PDF tables lack ${lost.slice(0, 8).map(c => `"${c}" (${often(printed, c)} of ${often(cells, c)})`).join(', ')}`);
+    const beside = [...new Set(report.top)].filter(t => t !== 'Calculation Report');
+    check(!beside.length, `the PDF prints over its page header: ${beside.join(', ')}`);
 
     if (spec.view3d) {
         await tab.run(() => document.querySelector('main .btn-3d').click());
@@ -283,6 +303,7 @@ TESTS['a shaft being filled in'] = async visitor => {
         const s = await segments();
         check(s.rows === n && s.example === n, `${s.rows} rows and ${s.example} segments in the example, not ${n}`);
         await checkDrawing(tab);
+        check(await tab.run(() => document.querySelector('main .shaft-missing').innerText) === 'Still missing: bearing A, bearing B and a load.', 'the form does not say what is missing');
         if (n < 12) await press(tab, '+ Add segment');
         await new Promise(r => setTimeout(r, 50));
     }
@@ -294,15 +315,54 @@ TESTS['a shaft being filled in'] = async visitor => {
     // A gear put on a segment goes along when a segment before it gets longer.
     await tab.run(() => { for (let i = 0; i < 9; i++) [...document.querySelectorAll('main button')].filter(b => b.textContent.trim() === 'Remove' && b.ariaLabel.startsWith('Remove segment')).at(-1).click(); });
     await tab.until('three segments', () => document.querySelectorAll('main input[id^="segment-"][id$="-length"]').length === 3);
-    await fill(tab, { 'bearing-a-segment': '0', 'bearing-b-segment': '2', 'load-2-segment': '1' });
+    const onSegment = async (n, part, field) => {
+        await tab.run(n => document.querySelector(`main button[aria-label="Add to segment ${n}"]`).click(), n);
+        await tab.until(`the tile ${part}`, l => { const b = document.querySelector(`main button[aria-label="${l}"]`); b?.click(); return !!b; }, [`${part} on segment ${n}`]);
+        await tab.until(`the cursor in ${field}`, id => document.activeElement?.id === id, [field]);
+    };
+    // Placed the wrong way round on purpose: the left bearing is A.
+    await onSegment(3, 'Bearing', 'bearing-a-position');
+    await onSegment(1, 'Bearing', 'bearing-a-position');
+    check(await tab.run(() => document.getElementById('bearing-b-segment').value) === '2', 'the bearing on the right is not B');
+    await onSegment(1, 'Coupling', 'load-1-position');
+    await onSegment(2, 'Gear', 'load-2-position');
+    await onSegment(2, 'Keyway', 'notch-1-position');
+    await onSegment(3, 'Retaining ring groove', 'notch-2-position');
+    await onSegment(3, 'Hole across', 'notch-3-position');
+    check(await tab.run(() => !document.querySelector('main .shaft-missing')), 'the form still misses something');
     await checkDrawing(tab);
-    const place = () => tab.run(() => document.getElementById('load-2-position').closest('.form-group').querySelector('.field-note')?.innerText);
+
+    // A bore in one segment is drawn there only, until it is given to all of them.
+    const bores = () => tab.run(() => document.querySelectorAll('.input-drawing path.shaft-bore').length);
+    await fill(tab, { 'notch-3-hole': 6, 'segment-1-bore': 12 });
+    check(await bores() === 1, `${await bores()} bores are drawn, not the one of segment 1`);
+    await checkDrawing(tab);
+    await tab.run(() => document.querySelector('main button[aria-label="Use the bore of segment 1 in all segments"]').click());
+    await tab.until('the bore in all segments', () => ['1', '2', '3'].every(n => document.getElementById(`segment-${n}-bore`).value === '12'));
+    check(await bores() === 3, `${await bores()} bores are drawn, not three`);
+    await checkDrawing(tab);
+    const place = () => tab.run(() => /x = [\d.]+ mm/.exec(document.querySelector('[aria-controls="load-2-fields"]').innerText.replaceAll('\u00a0', ' '))?.[0]);
     await fill(tab, { 'segment-2-length': 60, 'segment-3-length': 50 });
     check(await place() === 'x = 70 mm', `the gear is at ${await place()}, not in the middle of segment 2`);
     await fill(tab, { 'segment-1-length': 55, 'load-2-position': 12.5 });
     check(await place() === 'x = 67.5 mm', `the gear is at ${await place()} and did not go along`);
     await checkDrawing(tab);
     await checkPhone(tab, 'half a shaft');
+
+    // A click on a folded part in the drawing unfolds it and goes to its first field.
+    await tab.run(() => document.querySelector('[aria-controls="load-2-fields"]').click());
+    await tab.until('the folded gear', () => document.getElementById('load-2-fields').hidden);
+    await tab.run(() => document.querySelector('.input-drawing [data-field^="load-2-position"]').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await tab.until('the gear unfolded again', () => document.activeElement?.id === 'load-2-position');
+
+    // Without its segment a gear keeps its fields and waits for another one; a bearing is gone.
+    await fill(tab, { 'load-2-pitch-diameter': 77 });
+    await tab.run(() => document.querySelector('main button[aria-label="Remove segment 2"]').click());
+    await tab.until('the gear without a segment', () => document.querySelector('main .shaft-loose #load-2-segment')?.value === '');
+    await fill(tab, { 'load-2-segment': '1' });
+    await tab.until('the gear on the last segment', () => !document.querySelector('main .shaft-loose #load-2-segment') && document.getElementById('load-2-pitch-diameter').value === '77');
+    await tab.run(() => document.querySelector('main button[aria-label="Remove Bearing A"]').click());
+    await tab.until('bearing A missing', () => document.querySelector('main .shaft-missing')?.innerText === 'Still missing: bearing A.');
 };
 
 // ============ RUNNING THEM ============

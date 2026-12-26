@@ -15,7 +15,6 @@ public static class ShaftShare
     public static CalculationState Write(ShaftEngine e)
     {
         var s = new CalculationState(Module)
-            .Set("bore", e.BoreDiameter)
             .Set("xa", e.BearingA).Set("xb", e.BearingB)
             .Set("ta", e.BearingTypeA.ToString()).Set("tb", e.BearingTypeB.ToString())
             .Set("ax", e.AxialBearing)
@@ -53,6 +52,7 @@ public static class ShaftShare
         {
             var g = e.Segments[i];
             s.Set($"s{i}.l", g.Length).Set($"s{i}.d", g.Diameter).Set($"s{i}.r", g.FilletRadius);
+            if (g.Bore != 0) s.Set($"s{i}.b", g.Bore);
         }
         for (int i = 0; i < e.Loads.Count; i++)
         {
@@ -79,8 +79,9 @@ public static class ShaftShare
             string k = $"n{i}.";
             s.Set(k + "ty", n.Type.ToString()).Set(k + "x", n.Position);
             Place(k + "g", k + "e", e.Spot(n));
-            if (n.Type != ShaftNotchType.Keyway) s.Set(k + "d", n.RootDiameter).Set(k + "r", n.Radius);
+            if (n.Type is ShaftNotchType.RetainingRing or ShaftNotchType.Custom) s.Set(k + "d", n.RootDiameter).Set(k + "r", n.Radius);
             if (n.Type == ShaftNotchType.Custom) s.Set(k + "kt", n.Kt).Set(k + "ks", n.Kts);
+            if (n.Type == ShaftNotchType.TransverseHole) s.Set(k + "h", n.HoleDiameter);
         }
         return s;
     }
@@ -88,7 +89,7 @@ public static class ShaftShare
     public static ShaftEngine Read(CalculationState s)
     {
         var e = new ShaftEngine();
-        e.BoreDiameter = s.GetDouble("bore");
+        double through = s.GetDouble("bore");            // links from before the segments had a bore each
         e.BearingA = s.GetDouble("xa");
         e.BearingB = s.GetDouble("xb");
         e.BearingTypeA = GetEnum(s, "ta", e.BearingTypeA);
@@ -121,7 +122,7 @@ public static class ShaftShare
 
         // Clamped: the counts come off a URL.
         for (int i = 0; i < Math.Clamp(s.GetInt("n"), 0, ShaftEngine.MaxSegments); i++)
-            e.Segments.Add(new() { Length = s.GetDouble($"s{i}.l"), Diameter = s.GetDouble($"s{i}.d"), FilletRadius = s.GetDouble($"s{i}.r") });
+            e.Segments.Add(new() { Length = s.GetDouble($"s{i}.l"), Diameter = s.GetDouble($"s{i}.d"), Bore = s.GetDouble($"s{i}.b", through), FilletRadius = s.GetDouble($"s{i}.r") });
         for (int i = 0; i < Math.Clamp(s.GetInt("nl"), 0, ShaftEngine.MaxLoads); i++)
         {
             string k = $"l{i}.";
@@ -145,6 +146,7 @@ public static class ShaftShare
             n.Radius = s.GetDouble(k + "r", n.Radius);
             n.Kt = s.GetDouble(k + "kt", n.Kt);
             n.Kts = s.GetDouble(k + "ks", n.Kts);
+            n.HoleDiameter = s.GetDouble(k + "h");
             e.Notches.Add(n);
         }
 

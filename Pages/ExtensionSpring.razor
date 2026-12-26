@@ -186,7 +186,7 @@
                 </div>
             }
 
-            <ExtensionTravelDrawing InitialTension="@engine.InitialTensionInput" Travel1="@engine.Deflection1Input" Travel2="@engine.Deflection2Input" Threaded="@(engine.HookType == "Threaded")" />
+            @TravelDrawing
         </div>
 
         <!-- Material Card -->
@@ -466,6 +466,10 @@ else
                     }
                 </tbody>
             </table>
+            <div>
+                @TravelDrawing
+                <small class="field-note">Forces in N, travels in mm, not to scale.</small>
+            </div>
         </div>
     }
 
@@ -682,6 +686,12 @@ else
 <ModuleContent Module="extension-spring" />
 
 @code {
+    /// <summary>On the form beside its fields, and again with the results.</summary>
+    private RenderFragment TravelDrawing => __builder =>
+    {
+        <ExtensionTravelDrawing InitialTension="@(showResults ? Math.Round(engine.InitialTension, 1) : engine.InitialTensionInput)" Travel1="@engine.Deflection1Input" Travel2="@engine.Deflection2Input" Threaded="@(engine.HookType == "Threaded")" />
+    };
+
     /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
     private RenderFragment DimensionDrawing => __builder =>
     {

@@ -53,7 +53,11 @@ public class ShaftOutlineTests
         Assert.False(ShaftOutline.CanDraw(Shaft((50, 30), (-1, 30))));
         Assert.False(ShaftOutline.CanDraw(Shaft((50, 30), (double.NaN, 30))));
 
-        foreach (var shaft in new[] { Shaft((0, 0), (50, 0)), Shaft((0, 30), (0, 0)) })
+        // Something on a segment is reason enough to draw it, before any size.
+        Assert.True(ShaftOutline.CanDraw(Shaft((0, 0), (0, 0)), occupied: true));
+        Assert.False(ShaftOutline.CanDraw(Shaft((0, 0), (-1, 0)), occupied: true));
+
+        foreach (var shaft in new[] { Shaft((0, 0), (50, 0)), Shaft((0, 30), (0, 0)), Shaft((0, 0), (0, 0)) })
             Assert.All(new ShaftOutline(shaft).Parts, p => Assert.True(p.Length > 0 && p.Diameter > 0));
     }
 

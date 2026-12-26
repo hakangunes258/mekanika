@@ -2647,6 +2647,23 @@ are handled in code: h/r is capped at 20 (then the finding "outside the range" g
 torsion equation, stated to h/r = 4, is used on to 20. Against Shigley's Table 7-1 that gives 2,4
 for 2,2, so it errs safe, and the page says so per shoulder.
 
+**The bore belongs to the segment** (`ShaftSegment.Bore`, 0 = solid); there is no bore of the whole shaft.
+At a step `LargerBoreAt` goes with `SmallerDiameterAt`. An old link's `bore` is given to every segment. The
+corner where the bore changes has no stress concentration of its own, and a remark says so.
+
+**A hole across the shaft is a notch, `ShaftNotchType.TransverseHole`** (Dec 2026). `ShaftFatigue.TransverseHole`
+holds own fits to Shigley's Table A-16 (the publisher's appendix A is public); the table itself is not in the
+repo, a few cells are test anchors. Against K/A of the table: −1 to +4 % in bending, −5 to +12 % in torsion.
+
+- The nominal stress is that of the section WITH the hole (`BendingShare`, `TorsionShare`), as in the table.
+- **K_ts in the table is the peak SHEAR stress, and the edge of a hole is free**: the stress there is a
+  tension of twice that. √3·K_ts·τ would be 13 % too low, so K_ts is raised by 2/√3 (`HoleEdgeInTorsion`).
+  The book does not do this, so the page comes out below it.
+- Axial force has no table: K_t 3 on the area left. Below a/D = 0,05 the values run to 3 and 2; above 0,3, or
+  with a bore above 0,9 D, `Validate` refuses.
+- Not modelled: the hole's effect on stiffness and weight, a tight pin, holes that meet. A hole near another
+  notch gives a remark.
+
 **Gears, pulleys and couplings are rows of the same `Loads` list**, told apart by `ShaftLoad.Kind`.
 `ShaftEngine.Resolve` turns each into a plain Force row, `Calculate` works on those (`acting`), and
 nothing after that knows the kinds. A new element is a case in `Resolve`, `ElementForces`,
@@ -2680,7 +2697,21 @@ its left edge or in its middle (no distance). Measuring from the left end of the
   the form, `Validate` and `Calculate` call it. Setting `Position` on an anchored part has no effect.
 - The anchor holds the segment itself, not its number, so inserting one moves nothing to another segment.
   When its segment is removed, a part is open again (position NaN) and Validate asks for a place.
-- A new row is open too: nothing is put on a segment nobody chose.
+- `ShaftSpot.StandsOn` is the segment a part is found on, also one measured from the left end; the form shows it there.
+
+**The form has no cards for bearings, loads and notches: they are added on their segment** (Dec 2026, the
+user's idea). Each segment opens a palette of small pictures; a part is one line that unfolds to its fields.
+
+- A new part sits in the middle of its segment. One without a place (its segment was removed) stands under
+  "Not on a segment"; loads and notches keep their fields there, bearings are simply gone.
+- **A is always the left bearing.** `AddBearing`, `RemoveBearing` and `OrderBearings` in the engine swap the names
+  with all that belongs to them, and C takes over the name of a removed A or B. A fresh form has no bearings.
+- Folded fields stay in the DOM (`hidden`), because the drawing leads to them: `mekanikaGoToField` in
+  `shell.js` unfolds first. A click on a segment in the drawing opens its palette.
+- **`Shared/ShaftSymbol.razor` draws the parts as an assembly drawing does**, cut above and below the whole
+  shaft, for the drawing, the palette and the lines alike. A new element needs a `ShaftShape` and a tile.
+  They are symbols: `ShaftShapes.Reaches` keeps gears in proportion to each other, not to the shaft.
+- The lettering in `Sketch` looks for free room (`Free`), and the height of the picture follows from it.
 - A link carries the segment number and also the position from the left end. An old link has only the latter.
 - `Example()` has plain positions, which the tests change; the page puts them on segments.
 
@@ -2705,8 +2736,8 @@ runs exactly as before, and moment line and equilibrium cannot disagree with the
   the largest bearing force it is a finding, so most short shafts come out amber. That is meant.
 - With springs or an offset the forces move with the diameter, so `ForcesFollowTheDiameter` replaces the
   "x % larger" advice with a sentence.
-- A new bearing C has position NaN and an empty field, and Validate asks for it. It started at 0 first,
-  which is a real place on the shaft: the page calculated a bearing nobody had put anywhere.
+- A bearing without a place has position NaN, never 0, which is a real place on the shaft: the page once
+  calculated a bearing nobody had put anywhere.
 - Anchors: two equal spans against the closed form with shear (11/8 P, 5/4 wL when slender), offset
   alone, rigid body on three springs, critical speed of two spans = one span. No play, no bearing D.
 
@@ -3760,6 +3791,14 @@ bearings' L10 and S₀) are the ones whose values sit in plain sight. **Do not c
 on the strength of an external audit without re-running the inputs on the page first** — the
 three real items that came out of this one were all in the interface, not the arithmetic.
 
+### **Tables in the PDF (26 Dec 2026)**
+
+`drawTable` in `pdfGenerator.js` prints a table with its own heading, columns and alignment. It used to press every
+table into Description, Symbol, Value and Unit, so the gear reports had gear 2 under "Unit" and lost the unit, the
+required value and the verdict. On a following page the heading starts below the logo (`margin.top`). The
+browser tests count the short cells of every results table in the PDF and look for anything printed into the page
+header.
+
 ### **Form layout and input drawings (25 Dec 2026)**
 
 The calculators had drifted apart because each page restyled the shared parts in its own `<style>`
@@ -3794,8 +3833,11 @@ block. Those parts are now styled only in `app.css` and `modern-icons.css`, and
   has as many segments as the form.
 - `Derived` is for a dimension that follows from a field (D_e, D_i from D_m): the field does not mark it.
   `Quiet` is for one that shows only while its field is in use (the shaft, where all would not fit).
-- **The drawing also stands with the results and goes into the PDF.** Most pages declare it once, as
-  `DimensionDrawing`, and show it on the form and under a results table. `pdfGenerator.js` paints
+- **Every drawing of the form also stands with the results and goes into the PDF.** A page declares each one
+  once, as a `RenderFragment` (`DimensionDrawing`, `TravelDrawing` …), and shows it on the form and under the results
+  table it explains, in a `<div>` with its own `.field-note`. Limits and fits, the tolerance chain and the shaft have
+  drawings of their own there, to scale (`ShaftSizesDrawing`: lengths, diameters, bores, positions). The
+  browser tests fail when the results have fewer drawings than the form, or lettering is covered there. `pdfGenerator.js` paints
   every `svg[role="img"]` in a results card onto a canvas and embeds it as JPEG, never PNG (jsPDF writes
   an alpha channel uncompressed). A CSS property a drawing relies on has to be in `DRAWN_STYLES` there.
 - **No text may touch another text or a line.** `Tests/browser/overlaps.mjs` measures it on every form,
@@ -4112,8 +4154,8 @@ Aggressive:
 
 ---
 
-**Last Updated:** 2026-12-25
-**Template Version:** 3.28 (input drawings on every calculator and in the report)
+**Last Updated:** 2026-12-26
+**Template Version:** 3.31 (PDF: tables with their own columns, and every drawing of the form)
 **Standard Format:** `Pages/KeyConnection.razor` + `Services/KeyConnectionEngine.cs`
 **Contact:** contact@mekanika.org
 **YouTube:** youtube@mekanika.org

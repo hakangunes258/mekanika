@@ -22,38 +22,69 @@
     @* What sits on a segment moves with it, before anything below is drawn. *@
     engine.Follow();
     <div class="form-grid">
-        <!-- Segments -->
+        <!-- The shaft and all that sits on it -->
         <div class="card card-wide">
             <div class="card-header">
                 <ModuleIcon Type="shaft" Size="medium" Style="solid" />
-                <h2>Shaft Geometry</h2>
+                <h2>Shaft and Everything on It</h2>
             </div>
             @if (CanDraw)
             {
                 <div class="input-drawing">
                     <div class="drawing-scroll">@Sketch(false)</div>
-                    <p class="drawing-note"><span data-drawing-note></span><span class="drawing-hint">@(Outline.Missing != "" ? Outline.Missing : "Click a field to see its dimension here, or a part to go to its field.")</span></p>
+                    <p class="drawing-note"><span data-drawing-note></span><span class="drawing-hint">@(Outline.Missing != "" ? Outline.Missing : "Click a segment to add something to it, or a part to go to its fields.")</span></p>
                 </div>
             }
             else
             {
-                <ShaftDrawing Segments="engine.Segments.Count" Third="@(bearingCount == "3")" />
+                <ShaftDrawing Segments="engine.Segments.Count" />
             }
             <p class="card-intro">
-                Enter the shaft from left to right. Bearings, loads and notches sit on a segment and move with it when a length changes.
+                Enter the shaft from left to right and add to each segment what sits on it or is cut into it. It moves along when a length changes.
+                Directions are read like a clock, looking at the shaft from its left end: 0° is up, 90° towards you, 180° down, 270° away from you.
             </p>
-            <div class="shaft-rows">
+            <div class="shaft-fields shaft-settings">
+                <div class="form-group shaft-name">
+                    <label for="shaft-rotation">Rotation, seen from the left end</label>
+                    <select id="shaft-rotation" @bind="rotation">
+                        <option value="cw">Clockwise (top moves towards you)</option>
+                        <option value="ccw">Counter-clockwise (top moves away)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="loads-given-by">Loads given by</label>
+                    <select id="loads-given-by" @bind="givenBy">
+                        <option value="torque">Torque</option>
+                        <option value="power">Power and speed</option>
+                    </select>
+                </div>
+                @if (engine.LoadsByPower)
+                {
+                    <div class="form-group">
+                        <label for="loads-speed">Speed (n)</label>
+                        <div class="input-group">
+                            <input id="loads-speed" type="number" step="10" min="0" @bind="engine.Speed" />
+                            <span class="unit">rpm</span>
+                        </div>
+                    </div>
+                }
+            </div>
             @for (int i = 0; i < engine.Segments.Count; i++)
             {
                 int index = i;
                 var s = engine.Segments[index];
                 bool step = index + 1 < engine.Segments.Count && engine.Segments[index + 1].Diameter != s.Diameter;
+                bool adding = addingTo == s;
                 <div class="shaft-row" @key="s">
                     <div class="shaft-row-head">
                         <strong>@($"Segment {index + 1}")</strong>
                         <div class="shaft-row-tools">
+                            @if (s.Bore > 0 && engine.Segments.Any(o => o.Bore != s.Bore))
+                            {
+                                <button type="button" class="btn btn-sm btn-outline" @onclick="() => engine.BoreThrough(s.Bore)" aria-label="@($"Use the bore of segment {index + 1} in all segments")">Same bore in all</button>
+                            }
                             <button type="button" class="btn btn-sm btn-outline" @onclick="() => InsertSegment(index)" disabled="@(engine.Segments.Count >= ShaftEngine.MaxSegments)" aria-label="@($"Insert a segment after segment {index + 1}")">Insert after</button>
-                            <button type="button" class="btn btn-sm btn-outline" @onclick="() => engine.Segments.RemoveAt(index)" disabled="@(engine.Segments.Count <= 1)" aria-label="@($"Remove segment {index + 1}")">Remove</button>
+                            <button type="button" class="btn btn-sm btn-outline" @onclick="() => engine.RemoveSegment(index)" disabled="@(engine.Segments.Count <= 1)" aria-label="@($"Remove segment {index + 1}")">Remove</button>
                         </div>
                     </div>
                     <div class="shaft-fields">
@@ -71,6 +102,13 @@
                                 <span class="unit">mm</span>
                             </div>
                         </div>
+                        <div class="form-group">
+                            <label for="@Id("segment", index, "bore")">Bore, 0 = solid</label>
+                            <div class="input-group">
+                                <input id="@Id("segment", index, "bore")" type="number" step="1" min="0" @bind="s.Bore" />
+                                <span class="unit">mm</span>
+                            </div>
+                        </div>
                         @if (step)
                         {
                             <div class="form-group">
@@ -81,102 +119,54 @@
                                 </div>
                             </div>
                         }
+                        <button type="button" class="btn btn-outline shaft-add" @onclick="() => addingTo = adding ? null : s" aria-expanded="@(adding ? "true" : "false")" aria-controls="@Id("segment", index, "palette")" aria-label="@($"Add to segment {index + 1}")">@(adding ? "Close" : "+ Add part, notch")</button>
+                    </div>
+                    <div id="@Id("segment", index, "palette")" class="shaft-palette" hidden="@(!adding)">
+                        @if (adding)
+                        {
+                            @Palette(s, index)
+                        }
+                    </div>
+                    <div class="shaft-items">
+                        @foreach (var part in PartsOn(index))
+                        {
+                            <div class="shaft-item" @key="part.Key">@part.Show</div>
+                        }
                     </div>
                 </div>
             }
-            </div>
+            @if (PartsOn(-1).ToList() is { Count: > 0 } loose)
+            {
+                <div class="shaft-row shaft-loose">
+                    <div class="shaft-row-head"><strong>Not on a segment</strong></div>
+                    <p class="card-intro">Choose the segment each of these sits on, or remove it.</p>
+                    <div class="shaft-items">
+                        @foreach (var part in loose)
+                        {
+                            <div class="shaft-item" @key="part.Key">@part.Show</div>
+                        }
+                    </div>
+                </div>
+            }
             <div class="shaft-actions">
                 <button type="button" class="btn btn-sm btn-outline" @onclick="() => InsertSegment(engine.Segments.Count - 1)" disabled="@(engine.Segments.Count >= ShaftEngine.MaxSegments)">+ Add segment</button>
+                @if (StillMissing != "")
+                {
+                    <span class="shaft-missing">@StillMissing</span>
+                }
                 <span class="shaft-total">Total length: <strong>@N(engine.TotalLength, "0.###") mm</strong></span>
+                @if (engine.Loads.Count > 0)
+                {
+                    <span>Torque in minus out: <strong>@N(engine.Loads.Sum(engine.SignedTorque) * (engine.CounterClockwise ? -1 : 1), "0.###") Nm</strong></span>
+                }
             </div>
-        </div>
-
-        <!-- Bearings -->
-        <div class="card">
-            <div class="card-header">
-                <ModuleIcon Type="ball-bearing" Size="medium" Style="solid" />
-                <h2>Bearings and Bore</h2>
-            </div>
-            @PlaceFields("bearing-a", "Bearing A Sits On", engine.Spot("A"))
-            <div class="form-group">
-                <label for="bearing-a-type">Type of Bearing A</label>
-                <select id="bearing-a-type" @bind="engine.BearingTypeA">@BearingOptions</select>
-            </div>
-            <div class="form-group">
-                <label for="bearing-a-stiffness">Stiffness of Bearing A (optional)</label>
-                <div class="input-group">
-                    <input id="bearing-a-stiffness" type="number" step="10" min="0" @bind="engine.BearingStiffnessA" placeholder="rigid" />
-                    <span class="unit">N/µm</span>
-                </div>
-            </div>
-            @PlaceFields("bearing-b", "Bearing B Sits On", engine.Spot("B"))
-            <div class="form-group">
-                <label for="bearing-b-type">Type of Bearing B</label>
-                <select id="bearing-b-type" @bind="engine.BearingTypeB">@BearingOptions</select>
-                <small class="field-note">The type only sets how much tilt is acceptable.</small>
-            </div>
-            <div class="form-group">
-                <label for="bearing-b-stiffness">Stiffness of Bearing B (optional)</label>
-                <div class="input-group">
-                    <input id="bearing-b-stiffness" type="number" step="10" min="0" @bind="engine.BearingStiffnessB" placeholder="rigid" />
-                    <span class="unit">N/µm</span>
-                </div>
-                <small class="field-note">Radial, bearing and housing together. Ask the bearing maker for the value at your load. N/µm and kN/mm are the same number. Empty means rigid.</small>
-            </div>
-            <div class="form-group">
-                <label for="number-of-bearings">Number of Bearings</label>
-                <select id="number-of-bearings" @bind="bearingCount">
-                    <option value="2">2</option>
-                    <option value="3">3</option>
-                </select>
-            </div>
-            @if (engine.BearingC != null)
+            @if (engine.Loads.Any(l => l.HasTeeth))
             {
-                @PlaceFields("bearing-c", "Bearing C Sits On", engine.Spot("C"))
-                <div class="form-group">
-                    <label for="bearing-c-type">Type of Bearing C</label>
-                    <select id="bearing-c-type" @bind="engine.BearingTypeC">@BearingOptions</select>
-                </div>
-                <div class="form-group">
-                    <label for="bearing-c-stiffness">Stiffness of Bearing C (optional)</label>
-                    <div class="input-group">
-                        <input id="bearing-c-stiffness" type="number" step="10" min="0" @bind="engine.BearingStiffnessC" placeholder="rigid" />
-                        <span class="unit">N/µm</span>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label for="bearing-c-offset-up">Bearing C Out of Line, Up</label>
-                    <div class="input-group">
-                        <input id="bearing-c-offset-up" type="number" step="0.01" @bind="engine.BearingOffsetCY" />
-                        <span class="unit">mm</span>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label for="bearing-c-offset-front">Bearing C Out of Line, Towards You</label>
-                    <div class="input-group">
-                        <input id="bearing-c-offset-front" type="number" step="0.01" @bind="engine.BearingOffsetCZ" />
-                        <span class="unit">mm</span>
-                    </div>
-                    <small class="field-note">Distance from the straight line through A and B. 0 means all three are in line, a minus means down or away from you. Try the tolerance of your housing in both directions: it can change the bearing forces a lot.</small>
-                </div>
+                <p class="card-note">
+                    Gears are external gears. For a pinion that runs inside a ring gear, the direction is that of the tooth contact. Enter the forces of a ring gear or a worm by hand.
+                </p>
             }
-            <div class="form-group">
-                <label for="axial-bearing">Axial Force Taken By</label>
-                <select id="axial-bearing" @bind="engine.AxialBearing">
-                    @foreach (var s in engine.Supports)
-                    {
-                        <option value="@s.Name">@($"Bearing {s.Name}")</option>
-                    }
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="bore-diameter">Bore Diameter (d<sub>i</sub>)</label>
-                <div class="input-group">
-                    <input id="bore-diameter" type="number" step="1" min="0" @bind="engine.BoreDiameter" />
-                    <span class="unit">mm</span>
-                </div>
-                <small class="field-note">Through the whole shaft. 0 is a solid shaft.</small>
-            </div>
+            <p class="card-note">Every step in diameter is checked on its own. Add as notches only what is cut into the shaft besides.</p>
         </div>
 
         <!-- Operation -->
@@ -208,6 +198,34 @@
                 <small class="field-note">Highest load that ever occurs, over the load entered.</small>
             </div>
             <div class="form-group">
+                <label class="shaft-check" for="include-weight">
+                    <input id="include-weight" type="checkbox" @bind="engine.IncludeWeight" />
+                    <span>Include weight (horizontal shaft)</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Bearings and limits -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="safety" Size="medium" Style="solid" />
+                <h2>Bearings and Limits</h2>
+            </div>
+            <div class="form-group">
+                <label for="target-safety-factor">Target Safety Factor</label>
+                <input id="target-safety-factor" type="number" step="0.1" min="1" @bind="engine.TargetSafety" />
+            </div>
+            <div class="form-group">
+                <label for="reliability">Reliability</label>
+                <select id="reliability" @bind="reliabilityText">
+                    @foreach (var r in ShaftFatigue.Reliabilities)
+                    {
+                        <option value="@N(r.Percent, "0.##")">@N(r.Percent, "0.##") %</option>
+                    }
+                </select>
+                <small class="field-note">Share of shafts whose endurance limit is at least the one used.</small>
+            </div>
+            <div class="form-group">
                 <label for="allowable-deflection">Allowable Deflection (optional)</label>
                 <div class="input-group">
                     <input id="allowable-deflection" type="number" step="0.01" min="0" @bind="engine.AllowableDeflection" placeholder="no limit" />
@@ -215,10 +233,13 @@
                 </div>
             </div>
             <div class="form-group">
-                <label class="shaft-check" for="include-weight">
-                    <input id="include-weight" type="checkbox" @bind="engine.IncludeWeight" />
-                    <span>Include weight (horizontal shaft)</span>
-                </label>
+                <label for="axial-bearing">Axial Force Taken By</label>
+                <select id="axial-bearing" @bind="engine.AxialBearing">
+                    @foreach (var s in engine.Supports)
+                    {
+                        <option value="@s.Name">@($"Bearing {s.Name}")</option>
+                    }
+                </select>
             </div>
         </div>
 
@@ -253,270 +274,6 @@
                     <option value="@ShaftSurface.HotRolled">Hot rolled</option>
                     <option value="@ShaftSurface.Forged">As forged</option>
                 </select>
-            </div>
-            <div class="form-group">
-                <label for="reliability">Reliability</label>
-                <select id="reliability" @bind="reliabilityText">
-                    @foreach (var r in ShaftFatigue.Reliabilities)
-                    {
-                        <option value="@N(r.Percent, "0.##")">@N(r.Percent, "0.##") %</option>
-                    }
-                </select>
-                <small class="field-note">Share of shafts whose endurance limit is at least the one used.</small>
-            </div>
-            <div class="form-group">
-                <label for="target-safety-factor">Target Safety Factor</label>
-                <input id="target-safety-factor" type="number" step="0.1" min="1" @bind="engine.TargetSafety" />
-            </div>
-        </div>
-
-        <!-- Loads -->
-        <div class="card card-wide">
-            <div class="card-header">
-                <ModuleIcon Type="loading" Size="medium" Style="solid" />
-                <h2>Loads</h2>
-            </div>
-            <p class="card-intro">
-                One row for each gear, pulley or coupling. The forces and their directions are worked out from the torque, the diameter and where the other part lies.
-                Directions are read like a clock, looking at the shaft from its left end: 0° is up, 90° towards you, 180° down, 270° away from you.
-            </p>
-            <div class="shaft-fields shaft-settings">
-                <div class="form-group shaft-name">
-                    <label for="shaft-rotation">Rotation, seen from the left end</label>
-                    <select id="shaft-rotation" @bind="rotation">
-                        <option value="cw">Clockwise (top moves towards you)</option>
-                        <option value="ccw">Counter-clockwise (top moves away)</option>
-                    </select>
-                </div>
-                <div class="form-group shaft-name">
-                    <label for="loads-given-by">Loads given by</label>
-                    <select id="loads-given-by" @bind="givenBy">
-                        <option value="torque">Torque</option>
-                        <option value="power">Power and speed</option>
-                    </select>
-                </div>
-                @if (engine.LoadsByPower)
-                {
-                    <div class="form-group">
-                        <label for="loads-speed">Speed (n)</label>
-                        <div class="input-group">
-                            <input id="loads-speed" type="number" step="10" min="0" @bind="engine.Speed" />
-                            <span class="unit">rpm</span>
-                        </div>
-                    </div>
-                }
-            </div>
-            @for (int i = 0; i < engine.Loads.Count; i++)
-            {
-                int index = i;
-                var l = engine.Loads[index];
-                <div class="shaft-row" @key="l">
-                    <div class="shaft-row-head">
-                        <strong>@($"Load {index + 1}")</strong>
-                        <div class="shaft-row-tools">
-                            <button type="button" class="btn btn-sm btn-outline" @onclick="() => engine.Loads.RemoveAt(index)" aria-label="@($"Remove load {index + 1}")">Remove</button>
-                        </div>
-                    </div>
-                    <div class="shaft-element">
-                    <div class="shaft-fields">
-                        <div class="form-group shaft-name">
-                            <label for="@Id("load", index, "kind")">Type</label>
-                            <select id="@Id("load", index, "kind")" @bind="l.Kind">
-                                <option value="@ShaftLoadKind.Gear">Gear, spur or helical</option>
-                                <option value="@ShaftLoadKind.BevelGear">Bevel gear, straight or spiral</option>
-                                <option value="@ShaftLoadKind.Pulley">Pulley or sprocket</option>
-                                <option value="@ShaftLoadKind.Coupling">Coupling</option>
-                                <option value="@ShaftLoadKind.Force">Forces entered by hand</option>
-                            </select>
-                        </div>
-                        <div class="form-group shaft-name">
-                            <label for="@Id("load", index, "name")">Name</label>
-                            <input id="@Id("load", index, "name")" type="text" maxlength="40" @bind="l.Name" placeholder="e.g. Gear 2" />
-                        </div>
-                        @PlaceFields($"load-{index + 1}", "Sits on", engine.Spot(l))
-                        @if (l.Kind == ShaftLoadKind.Force)
-                        {
-                            @LoadField(index, "force-y", "Force F<sub>y</sub>", "N", l.ForceY, v => l.ForceY = v)
-                            @LoadField(index, "force-z", "Force F<sub>z</sub>", "N", l.ForceZ, v => l.ForceZ = v)
-                            @LoadField(index, "torque", "Torque T", "Nm", l.Torque, v => l.Torque = v)
-                            @LoadField(index, "force-x", "Axial force F<sub>x</sub>", "N", l.ForceX, v => l.ForceX = v)
-                            @LoadField(index, "couple-y", "Couple M<sub>xy</sub>", "Nm", l.CoupleY, v => l.CoupleY = v)
-                            @LoadField(index, "couple-z", "Couple M<sub>xz</sub>", "Nm", l.CoupleZ, v => l.CoupleZ = v)
-                        }
-                        else
-                        {
-                            <div class="form-group">
-                                <label for="@Id("load", index, "flow")">Power here</label>
-                                <select id="@Id("load", index, "flow")" value="@(l.Delivers ? "out" : "in")" @onchange="@(c => l.Delivers = c.Value?.ToString() == "out")">
-                                    <option value="in">Enters</option>
-                                    <option value="out">Leaves</option>
-                                </select>
-                            </div>
-                            @if (engine.LoadsByPower)
-                            {
-                                @LoadField(index, "power", "Power P", "kW", l.Power, v => l.Power = v)
-                            }
-                            else
-                            {
-                                @LoadField(index, "transmitted", "Torque T", "Nm", l.Transmitted, v => l.Transmitted = v)
-                            }
-                            @if (l.Kind == ShaftLoadKind.Pulley)
-                            {
-                                <div class="form-group">
-                                    <label for="@Id("load", index, "pull")">Pull on the shaft</label>
-                                    <select id="@Id("load", index, "pull")" @bind="l.PullType">
-                                        <option value="@ShaftPullType.VBelt">V-belt, 1.5 Ft</option>
-                                        <option value="@ShaftPullType.FlatBelt">Flat belt, 2 Ft</option>
-                                        <option value="@ShaftPullType.Chain">Chain, 1 Ft</option>
-                                        <option value="@ShaftPullType.Known">Known force</option>
-                                    </select>
-                                </div>
-                            }
-                            @if (l.HasTeeth || l.Kind == ShaftLoadKind.Pulley && l.PullType != ShaftPullType.Known)
-                            {
-                                @LoadField(index, "pitch-diameter", l.Kind == ShaftLoadKind.BevelGear ? "Mean diameter d<sub>m</sub>" : "Pitch diameter d", "mm", l.Diameter, v => l.Diameter = v)
-                            }
-                            @if (l.Kind == ShaftLoadKind.Coupling || l.Kind == ShaftLoadKind.Pulley && l.PullType == ShaftPullType.Known)
-                            {
-                                @LoadField(index, "side-force", l.Kind == ShaftLoadKind.Coupling ? "Side force" : "Shaft force F", "N", l.SideForce, v => l.SideForce = v)
-                            }
-                            @if (l.Kind != ShaftLoadKind.Coupling || l.SideForce != 0)
-                            {
-                                @LoadField(index, "direction", l.Kind switch { ShaftLoadKind.Gear or ShaftLoadKind.BevelGear => "Mating gear at", ShaftLoadKind.Pulley => "Other pulley at", _ => "Force towards" }, "°", l.Direction, v => l.Direction = v)
-                            }
-                            @if (l.HasTeeth)
-                            {
-                                @if (l.Kind == ShaftLoadKind.BevelGear)
-                                {
-                                    @LoadField(index, "cone-angle", "Pitch cone angle δ", "°", l.ConeAngle, v => l.ConeAngle = v)
-                                    <div class="form-group">
-                                        <label for="@Id("load", index, "tip")">Small end faces</label>
-                                        <select id="@Id("load", index, "tip")" value="@(l.TipRight ? "right" : "left")" @onchange="@(c => l.TipRight = c.Value?.ToString() == "right")">
-                                            <option value="left">Left</option>
-                                            <option value="right">Right</option>
-                                        </select>
-                                    </div>
-                                }
-                                @LoadField(index, "pressure-angle", "Pressure angle α<sub>n</sub>", "°", l.PressureAngle, v => l.PressureAngle = v)
-                                @LoadField(index, "helix-angle", l.Kind == ShaftLoadKind.BevelGear ? "Spiral angle β<sub>m</sub>" : "Helix angle β", "°", l.HelixAngle, v => l.HelixAngle = v)
-                                @if (l.HelixAngle != 0)
-                                {
-                                    <div class="form-group">
-                                        <label for="@Id("load", index, "hand")">@(l.Kind == ShaftLoadKind.BevelGear ? "Hand of spiral" : "Hand of helix")</label>
-                                        <select id="@Id("load", index, "hand")" value="@(l.LeftHand ? "left" : "right")" @onchange="@(c => l.LeftHand = c.Value?.ToString() == "left")">
-                                            <option value="right">Right</option>
-                                            <option value="left">Left</option>
-                                        </select>
-                                    </div>
-                                }
-                            }
-                        }
-                        @LoadField(index, "mass", "Mass", "kg", l.Mass, v => l.Mass = v)
-                    </div>
-                    @if (l.Kind != ShaftLoadKind.Force)
-                    {
-                        @EndView(index)
-                    }
-                    </div>
-                    @if (l.Kind == ShaftLoadKind.Force)
-                    {
-                        <div class="field-note">
-                            y points up, z towards you, x along the shaft to the right. A positive torque turns the top towards you.
-                            An axial force that acts off the axis needs a couple as well: at a height y above the axis M<sub>xy</sub> = −F<sub>x</sub> · y, at a distance z in front of it M<sub>xz</sub> = −F<sub>x</sub> · z.
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="field-note">@ElementNote(l) @ElementHint(l)</div>
-                    }
-                </div>
-            }
-            @if (engine.Loads.Any(l => l.HasTeeth))
-            {
-                <p class="card-intro">
-                    Gears are external gears. For a pinion that runs inside a ring gear, the direction is that of the tooth contact. Enter the forces of a ring gear or a worm by hand.
-                </p>
-            }
-            <div class="shaft-actions">
-                @foreach (var kind in new[] { ShaftLoadKind.Gear, ShaftLoadKind.BevelGear, ShaftLoadKind.Pulley, ShaftLoadKind.Coupling, ShaftLoadKind.Force })
-                {
-                    <button type="button" class="btn btn-sm btn-outline" @onclick="() => AddLoad(kind)" disabled="@(engine.Loads.Count >= ShaftEngine.MaxLoads)">+ @(kind == ShaftLoadKind.Force ? "Forces by hand" : ShaftEngine.KindName(kind))</button>
-                }
-                <span class="shaft-total">Torque in minus out: <strong>@N(engine.Loads.Sum(engine.SignedTorque) * (engine.CounterClockwise ? -1 : 1), "0.###") Nm</strong></span>
-            </div>
-        </div>
-
-        <!-- Notches -->
-        <div class="card card-wide">
-            <div class="card-header">
-                <ModuleIcon Type="key-connection" Size="medium" Style="solid" />
-                <h2>Keyways, Grooves and Other Notches</h2>
-            </div>
-            <p class="card-intro">Every step in diameter is checked on its own. Add here what is cut into the shaft besides.</p>
-            <div class="shaft-rows">
-            @for (int i = 0; i < engine.Notches.Count; i++)
-            {
-                int index = i;
-                var n = engine.Notches[index];
-                <div class="shaft-row" @key="n">
-                    <div class="shaft-row-head">
-                        <strong>@($"Notch {index + 1}")</strong>
-                        <div class="shaft-row-tools">
-                            <button type="button" class="btn btn-sm btn-outline" @onclick="() => engine.Notches.RemoveAt(index)" aria-label="@($"Remove notch {index + 1}")">Remove</button>
-                        </div>
-                    </div>
-                    <div class="shaft-fields">
-                        <div class="form-group shaft-name">
-                            <label for="@Id("notch", index, "type")">Type</label>
-                            <select id="@Id("notch", index, "type")" @bind="n.Type">
-                                <option value="@ShaftNotchType.Keyway">Keyway, end milled</option>
-                                <option value="@ShaftNotchType.RetainingRing">Retaining ring groove</option>
-                                <option value="@ShaftNotchType.Custom">Own stress concentration</option>
-                            </select>
-                        </div>
-                        @PlaceFields($"notch-{index + 1}", "Sits on", engine.Spot(n))
-                        @if (n.Type != ShaftNotchType.Keyway)
-                        {
-                            <div class="form-group">
-                                <label for="@Id("notch", index, "root")">Diameter in groove</label>
-                                <div class="input-group">
-                                    <input id="@Id("notch", index, "root")" type="number" step="0.1" min="0" @bind="n.RootDiameter" />
-                                    <span class="unit">mm</span>
-                                </div>
-                            </div>
-                            <div class="form-group">
-                                <label for="@Id("notch", index, "radius")">Radius in groove</label>
-                                <div class="input-group">
-                                    <input id="@Id("notch", index, "radius")" type="number" step="0.05" min="0" @bind="n.Radius" />
-                                    <span class="unit">mm</span>
-                                </div>
-                            </div>
-                        }
-                        @if (n.Type == ShaftNotchType.Custom)
-                        {
-                            <div class="form-group">
-                                <label for="@Id("notch", index, "kt")">K<sub>t</sub> (bending)</label>
-                                <input id="@Id("notch", index, "kt")" type="number" step="0.05" min="1" @bind="n.Kt" />
-                            </div>
-                            <div class="form-group">
-                                <label for="@Id("notch", index, "kts")">K<sub>ts</sub> (torsion)</label>
-                                <input id="@Id("notch", index, "kts")" type="number" step="0.05" min="1" @bind="n.Kts" />
-                            </div>
-                        }
-                    </div>
-                    @if (n.Type == ShaftNotchType.Keyway)
-                    {
-                        <div class="field-note">For a long keyway enter the end where the bending moment is larger. The bottom radius is taken as 0.02 d.</div>
-                    }
-                    else if (n.Type == ShaftNotchType.Custom)
-                    {
-                        <div class="field-note">Leave the diameter at 0 if nothing is turned away. A radius of 0 uses K<sub>t</sub> itself as the fatigue notch factor.</div>
-                    }
-                </div>
-            }
-            </div>
-            <div class="shaft-actions">
-                <button type="button" class="btn btn-sm btn-outline" @onclick="() => engine.Notches.Add(new() { Position = double.NaN })" disabled="@(engine.Notches.Count >= ShaftEngine.MaxNotches)">+ Add notch</button>
             </div>
         </div>
     </div>
@@ -814,7 +571,7 @@ else
                     <tr class="highlight"><td>Diameter there that reaches @N(engine.TargetSafety, "0.##")</td><td>d<sub>req</sub></td><td>@(engine.RequiredDiameter is { } req ? N(Math.Ceiling(req * 10 - 1e-6) / 10, "0.0") : "not reachable")</td><td>mm</td></tr>
                 </tbody>
             </table>
-            <p class="field-note">For the same load, with the fillet or groove radius and the bore growing in the same proportion.</p>
+            <p class="field-note">For the same load, with the fillet or groove radius, the bore and a hole across the shaft growing in the same proportion.</p>
             <ul class="scope-list" style="margin-top: 16px;">
                 @foreach (var line in Advice())
                 {
@@ -829,6 +586,10 @@ else
                 <ModuleIcon Type="table" Size="medium" Style="solid" />
                 <h2>Input</h2>
             </div>
+            <div class="drawing-scroll"><ShaftSizesDrawing Engine="engine" /></div>
+            <div class="diagram-caption">
+                In mm. Below: length and diameter of each segment@(engine.Segments.Any(s => s.Bore > 0) ? ", its bore in brackets," : "") and the whole length. Above: distances from the left end. N: notches. The parts on the shaft are symbols, and diameters are not always to the scale of the lengths.
+            </div>
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
@@ -836,11 +597,8 @@ else
                     {
                         var s = engine.Segments[i];
                         bool step = i + 1 < engine.Segments.Count && engine.Segments[i + 1].Diameter != s.Diameter;
-                        <tr><td>@($"Segment {i + 1}, diameter × length{(step ? $" (fillet to next {N(s.FilletRadius, "0.###")} mm)" : "")}")</td><td>d × L</td><td>@N(s.Diameter, "0.###") × @N(s.Length, "0.###")</td><td>mm</td></tr>
-                    }
-                    @if (engine.BoreDiameter > 0)
-                    {
-                        <tr><td>Bore</td><td>d<sub>i</sub></td><td>@N(engine.BoreDiameter, "0.###")</td><td>mm</td></tr>
+                        string more = string.Join(", ", new[] { s.Bore > 0 ? $"bore {N(s.Bore, "0.###")} mm" : "", step ? $"fillet to next {N(s.FilletRadius, "0.###")} mm" : "" }.Where(m => m != ""));
+                        <tr><td>@($"Segment {i + 1}, diameter × length{(more != "" ? $" ({more})" : "")}")</td><td>d × L</td><td>@N(s.Diameter, "0.###") × @N(s.Length, "0.###")</td><td>mm</td></tr>
                     }
                     @foreach (var b in engine.Bearings)
                     {
@@ -937,7 +695,6 @@ else
 
 <style>
 
-    .shaft-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 0 12px; }
     .shaft-row { border: 1px solid #dee2e6; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
     .shaft-row-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .shaft-row-tools { display: flex; gap: 6px; }
@@ -945,6 +702,33 @@ else
     .shaft-fields .form-group { margin-bottom: 0; min-width: 0; }
     .shaft-fields .shaft-name { grid-column: span 2; }
     .shaft-settings { margin-bottom: 14px; }
+    /* On the line of the fields beside it, whose labels stand above them. */
+    .shaft-add { align-self: end; height: 44px; justify-content: center; white-space: nowrap; padding-inline: 10px; }
+    .shaft-loose { border-color: #d9a441; background: #fffdf5; }
+    .shaft-missing { font-size: 14px; color: #7a5200; }
+
+    /* What can be put on a segment, as pictures. */
+    .shaft-palette:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding: 10px; border-radius: 8px; background: #f1f5f9; }
+    .shaft-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1 1 72px; max-width: 88px; padding: 8px 2px; border: 1px solid #c5ced9; border-radius: 8px; background: #fff; color: #2c3e50; font: inherit; font-size: 12px; line-height: 1.25; cursor: pointer; }
+    .shaft-tile:hover:not(:disabled) { border-color: #2471a3; background: #f0f7fc; }
+    .shaft-tile:disabled { opacity: 0.45; cursor: default; }
+    .shaft-tile svg { width: 60px; height: 48px; }
+
+    /* What sits on it: one line each, unfolded to its fields. */
+    .shaft-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 8px; }
+    .shaft-items:not(:empty) { margin-top: 12px; }
+    .shaft-item { border: 1px solid #dee2e6; border-radius: 8px; background: #f8fafc; min-width: 0; }
+    .shaft-item:has(.shaft-item-toggle[aria-expanded="true"]) { grid-column: 1 / -1; background: #fff; border-color: #9db4c8; }
+    .shaft-item-head { display: flex; align-items: center; gap: 8px; padding-right: 10px; }
+    .shaft-item-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    .shaft-item-toggle svg { flex: 0 0 45px; width: 45px; height: 36px; }
+    .shaft-item-toggle .shaft-chevron { flex: 0 0 16px; width: 16px; height: 16px; color: #2471a3; transition: transform 0.15s; }
+    .shaft-item-toggle[aria-expanded="true"] .shaft-chevron { transform: rotate(180deg); }
+    .shaft-item-toggle:hover strong { color: #2471a3; }
+    .shaft-item-text { flex: 1; min-width: 0; }
+    .shaft-item-text strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
+    .shaft-item-text span { font-size: 12px; color: #5f666e; }
+    .shaft-item-body:not([hidden]) { padding: 6px 14px 14px; }
     .shaft-element { display: flex; gap: 16px; align-items: flex-start; }
     .shaft-element > .shaft-fields { flex: 1; min-width: 0; }
     .shaft-endview { flex: 0 0 150px; }
@@ -997,11 +781,13 @@ else
 
     @@media (max-width: 480px) {
         .shaft-fields { grid-template-columns: 1fr 1fr; }
+        .shaft-row { padding: 12px 10px; }
         .shaft-element { flex-direction: column; align-items: stretch; }
         .shaft-endview { align-self: center; }
         .shaft-total { margin-left: 0; }
         /* The drawing shrinks to a third on a phone; its lettering has to stay readable. */
         .shaft-diagram text { font-size: 22px; }
+        .drawing-scroll .shaft-diagram text { font-size: 18px; }
     }
 </style>
 
@@ -1020,12 +806,18 @@ else
     private bool isSavingPdf = false;
     private bool openedFromSharedLink = false;
 
+    /// <summary>The segment whose palette is open.</summary>
+    private ShaftSegment? addingTo;
+    /// <summary>The parts whose fields are shown: a load, a notch, or the name of a bearing.</summary>
+    private readonly HashSet<object> unfolded = new();
+    /// <summary>The field to go to after the next render.</summary>
+    private string? goTo;
+
     /// <summary>The one starting state, for a fresh page and for Clear alike.</summary>
     private static ShaftEngine Blank() => new()
     {
         Segments = { new(), new(), new() },
         BearingA = double.NaN, BearingB = double.NaN,
-        Loads = { new() { Kind = ShaftLoadKind.Coupling, Position = double.NaN }, new() { Kind = ShaftLoadKind.Gear, Delivers = true, Position = double.NaN } },
         Material = MaterialService.GetMaterial("C45") ?? new()
     };
 
@@ -1034,19 +826,6 @@ else
     {
         get => engine.Material.Name ?? "";
         set => engine.Material = MaterialService.GetMaterial(value) ?? new();
-    }
-
-    /// <summary>Bearing C exists while it has a position; taking it away hands its axial force back to A.</summary>
-    private string bearingCount
-    {
-        get => engine.BearingC == null ? "2" : "3";
-        set
-        {
-            engine.BearingC = value == "3" ? engine.BearingC ?? double.NaN : null;
-            if (engine.BearingC != null) return;
-            engine.AnchorC = null;
-            if (engine.AxialBearing == "C") engine.AxialBearing = "A";
-        }
     }
 
     private string rotation
@@ -1091,13 +870,66 @@ else
 
     private static string Id(string kind, int index, string field) => $"{kind}-{index + 1}-{field}";
 
-    /// <summary>A copy of the diameter it is split from, so that inserting one draws no step that was not there.</summary>
+    /// <summary>A copy of the diameter and the bore it is split from, so that inserting one draws no step that was not there.</summary>
     private void InsertSegment(int after)
-        => engine.Segments.Insert(after + 1, new() { Diameter = engine.Segments[after].Diameter });
+        => engine.Segments.Insert(after + 1, new() { Diameter = engine.Segments[after].Diameter, Bore = engine.Segments[after].Bore });
+
+    private void AddBearing(ShaftSegment segment)
+    {
+        if (engine.AddBearing(segment) is not { } name) return;
+        foreach (var other in new[] { "A", "B", "C" }) unfolded.Remove(other);   // the names may have changed places
+        Added(name, $"bearing-{name.ToLowerInvariant()}");
+    }
 
     /// <summary>The first element brings the power in, the next ones take it out until told otherwise.</summary>
-    private void AddLoad(ShaftLoadKind kind)
-        => engine.Loads.Add(new() { Kind = kind, Position = double.NaN, Delivers = engine.Loads.Any(l => l.Kind != ShaftLoadKind.Force && !l.Delivers) });
+    private void AddLoad(ShaftSegment segment, ShaftLoadKind kind)
+    {
+        var l = new ShaftLoad { Kind = kind, Position = double.NaN, Delivers = engine.Loads.Any(l => l.Kind != ShaftLoadKind.Force && !l.Delivers) };
+        engine.Loads.Add(l);
+        engine.Spot(l).PutOn(segment);
+        Added(l, $"load-{engine.Loads.Count}");
+    }
+
+    private void AddNotch(ShaftSegment segment, ShaftNotchType type)
+    {
+        var n = new ShaftNotch { Type = type, Position = double.NaN };
+        engine.Notches.Add(n);
+        engine.Spot(n).PutOn(segment);
+        Added(n, $"notch-{engine.Notches.Count}");
+    }
+
+    private void Added(object part, string id)
+    {
+        addingTo = null;
+        unfolded.Add(part);
+        goTo = $"{id}-position";
+    }
+
+    private void OrderBearings()
+    {
+        if (!engine.OrderBearings()) return;
+        bool a = unfolded.Remove("A"), b = unfolded.Remove("B");
+        if (a) unfolded.Add("B");
+        if (b) unfolded.Add("A");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (goTo is not { } id) return;
+        goTo = null;
+        try { await JSRuntime.InvokeVoidAsync("mekanikaGoToField", id); } catch (JSException) { /* only a convenience */ }
+    }
+
+    /// <summary>What Calculate would ask for next, while the shaft is being put together.</summary>
+    private string StillMissing
+    {
+        get
+        {
+            var missing = engine.Supports.Where(s => engine.Spot(s.Name).IsOpen).Select(s => $"bearing {s.Name}").ToList();
+            if (engine.Loads.Count == 0) missing.Add("a load");
+            return missing.Count == 0 ? "" : $"Still missing: {(missing.Count == 1 ? missing[0] : $"{string.Join(", ", missing.SkipLast(1))} and {missing[^1]}")}.";
+        }
+    }
 
     /// <summary>What the row does to the shaft, while it is being filled in.</summary>
     private string ElementNote(ShaftLoad l)
@@ -1152,6 +984,8 @@ else
         engine = ShaftEngine.Example();
         engine.PutAllOnTheirSegments();
         engine.Material = MaterialService.GetMaterial("C45") ?? new();
+        addingTo = null;
+        unfolded.Clear();
         validationMessages.Clear();
     }
 
@@ -1162,6 +996,7 @@ else
         await Task.Delay(250);
         try
         {
+            OrderBearings();
             validationMessages = engine.Validate();
 
             if (validationMessages.Count > 0)
@@ -1236,6 +1071,7 @@ else
         return $"Notch {i + 1}, " + n.Type switch
         {
             ShaftNotchType.Keyway => "keyway",
+            ShaftNotchType.TransverseHole => $"transverse hole (diameter {N(n.HoleDiameter, "0.###")} mm)",
             ShaftNotchType.RetainingRing => $"ring groove ({root}radius {N(n.Radius, "0.###")} mm)",
             _ => $"own values ({root}radius {N(n.Radius, "0.###")} mm, K_t {N(n.Kt, "0.##")}, K_ts {N(n.Kts, "0.##")})"
         };
@@ -1266,6 +1102,8 @@ else
                 yield return $"The fillet at {g.Name} multiplies the bending stress by {N(g.Kf, "0.00")}. A larger radius is the cheapest gain, if the part against the shoulder leaves room for it; otherwise use a spacer ring or a relief groove.";
             else if (g.Name.StartsWith("Keyway"))
                 yield return "The keyway governs. Moving its end away from the highest bending moment, or using a key with a sled-runner keyway, helps more than a stronger steel.";
+            else if (g.HoleDiameter > 0)
+                yield return "The hole across the shaft governs. Move it to where the bending moment is small, or use a smaller hole; its edge weakens the shaft more than the material it takes away.";
             else if (g.Name.StartsWith("Ring groove"))
                 yield return "The retaining ring groove governs. Such a groove belongs where the bending moment is small; next to a loaded hub a spacer sleeve is better.";
             if (yields)
@@ -1312,11 +1150,23 @@ else
     /// Where a bearing, load or notch sits: a segment and the distance from its left edge, or the
     /// distance from the left end of the shaft. Nothing is chosen until the visitor does, and Calculate asks for it.
     /// </summary>
-    private RenderFragment PlaceFields(string id, string label, ShaftSpot spot) => __builder =>
+    private RenderFragment PlaceFields(string id, ShaftSpot spot) => __builder =>
     {
         string chosen = spot.IsOpen ? "" : spot.Index >= 0 ? $"{spot.Index}" : "end";
+        @if (!spot.IsOpen)
+        {
+            <div class="form-group">
+                <label for="@($"{id}-position")">@(spot.Index >= 0 ? "From its left edge" : "From the left end")</label>
+                <div class="input-group">
+                    <input id="@($"{id}-position")" type="number" step="any" min="0" placeholder="@(spot.Index >= 0 ? "middle" : "")"
+                           value="@BindConverter.FormatValue(spot.Distance, CultureInfo.InvariantCulture)"
+                           @onchange="@(EventCallback.Factory.CreateBinder<double?>(this, v => spot.Distance = v, spot.Distance, CultureInfo.InvariantCulture))" />
+                    <span class="unit">mm</span>
+                </div>
+            </div>
+        }
         <div class="form-group shaft-name">
-            <label for="@($"{id}-segment")">@label</label>
+            <label for="@($"{id}-segment")">Sits on</label>
             <select id="@($"{id}-segment")" value="@chosen" @onchange="@(c => Put(spot, c.Value?.ToString()))">
                 @if (spot.IsOpen)
                 {
@@ -1330,29 +1180,329 @@ else
                 <option value="end">No segment, from the left end</option>
             </select>
         </div>
-        @if (!spot.IsOpen)
-        {
-            <div class="form-group">
-                <label for="@($"{id}-position")">@(spot.Index >= 0 ? "From its left edge" : "From the left end")</label>
-                <div class="input-group">
-                    <input id="@($"{id}-position")" type="number" step="any" min="0" placeholder="@(spot.Index >= 0 ? "middle" : "")"
-                           value="@BindConverter.FormatValue(spot.Distance, CultureInfo.InvariantCulture)"
-                           @onchange="@(EventCallback.Factory.CreateBinder<double?>(this, v => spot.Distance = v, spot.Distance, CultureInfo.InvariantCulture))" />
-                    <span class="unit">mm</span>
-                </div>
-                @if (spot.Index >= 0 && spot.Segment!.Length > 0)
-                {
-                    <small class="field-note">x = @N(spot.Position, "0.###") mm</small>
-                }
-            </div>
-        }
     };
 
     private void Put(ShaftSpot spot, string? choice)
     {
         if (choice == "end") spot.MeasureFromLeftEnd();
         else if (int.TryParse(choice, out int i) && i < engine.Segments.Count) spot.PutOn(engine.Segments[i]);
+        OrderBearings();
     }
+
+    // ============ WHAT SITS ON A SEGMENT ============
+
+    /// <summary>The bearings, loads and notches found on a segment; for -1 those that are on none.</summary>
+    private IEnumerable<(object Key, RenderFragment Show)> PartsOn(int segment)
+    {
+        foreach (string name in engine.Supports.Select(s => s.Name).ToList())
+            if (engine.Spot(name) is var spot && !spot.IsOpen && spot.StandsOn == segment) yield return (name, BearingPart(name, spot));
+        for (int i = 0; i < engine.Loads.Count; i++)
+            if (engine.Spot(engine.Loads[i]) is var spot && spot.StandsOn == segment) yield return (engine.Loads[i], LoadPart(i, spot));
+        for (int i = 0; i < engine.Notches.Count; i++)
+            if (engine.Spot(engine.Notches[i]) is var spot && spot.StandsOn == segment) yield return (engine.Notches[i], NotchPart(i, spot));
+    }
+
+    /// <summary>One part: its symbol and a line about it, which unfolds to its fields. Folded, the fields stay on the page, so the drawing can lead to them.</summary>
+    private RenderFragment Part(object key, string id, ShaftShape shape, string title, string about, ShaftSpot spot, Action remove, RenderFragment fields) => __builder =>
+    {
+        bool open = unfolded.Contains(key);
+        string place = spot.StandsOn < 0 ? "" : engine.TotalLength > 0 && double.IsFinite(spot.Position) ? $"x\u00a0=\u00a0{N(spot.Position, "0.###")}\u00a0mm" : "";
+        <div class="shaft-item-head">
+            <button type="button" class="shaft-item-toggle" aria-expanded="@(open ? "true" : "false")" aria-controls="@($"{id}-fields")" @onclick="() => { if (!unfolded.Remove(key)) unfolded.Add(key); }">
+                @Picture(shape)
+                <span class="shaft-item-text"><strong>@title</strong> <span>@string.Join(" · ", new[] { about, place }.Where(s => s != ""))</span></span>
+                <svg class="shaft-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.5l5 5 5 -5" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline" @onclick="() => { unfolded.Remove(key); remove(); }" aria-label="@($"Remove {title}")">Remove</button>
+        </div>
+        <div id="@($"{id}-fields")" class="shaft-item-body" hidden="@(!open)">@fields</div>
+    };
+
+    private RenderFragment BearingPart(string name, ShaftSpot spot)
+    {
+        var s = engine.Supports.First(s => s.Name == name);
+        string id = $"bearing-{name.ToLowerInvariant()}";
+        return Part(name, id, ShaftShapes.Of(s.Type), $"Bearing {name}", BearingName(s.Type), spot, () => { unfolded.Clear(); engine.RemoveBearing(name); },
+            @<text>
+                <div class="shaft-fields">
+                    @PlaceFields(id, spot)
+                    <div class="form-group shaft-name">
+                        <label for="@($"{id}-type")">Type</label>
+                        <select id="@($"{id}-type")" value="@s.Type" @onchange="@(c => SetType(name, Enum.Parse<ShaftBearingType>(c.Value!.ToString()!)))">@BearingOptions</select>
+                    </div>
+                    <div class="form-group">
+                        <label for="@($"{id}-stiffness")">Stiffness (optional)</label>
+                        <div class="input-group">
+                            <input id="@($"{id}-stiffness")" type="number" step="any" min="0" placeholder="rigid" value="@BindConverter.FormatValue(s.Stiffness, CultureInfo.InvariantCulture)"
+                                   @onchange="@(EventCallback.Factory.CreateBinder<double?>(this, v => SetStiffness(name, v), s.Stiffness, CultureInfo.InvariantCulture))" />
+                            <span class="unit">N/µm</span>
+                        </div>
+                    </div>
+                    @if (name == "C")
+                    {
+                        <div class="form-group">
+                            <label for="bearing-c-offset-up">Out of line, up</label>
+                            <div class="input-group">
+                                <input id="bearing-c-offset-up" type="number" step="0.01" @bind="engine.BearingOffsetCY" />
+                                <span class="unit">mm</span>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="bearing-c-offset-front">Out of line, to you</label>
+                            <div class="input-group">
+                                <input id="bearing-c-offset-front" type="number" step="0.01" @bind="engine.BearingOffsetCZ" />
+                                <span class="unit">mm</span>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="field-note">
+                    The type only sets how much tilt is acceptable. The stiffness is radial, bearing and housing together: ask the bearing maker for the value at your load. N/µm and kN/mm are the same number.
+                    @if (name == "C")
+                    {
+                        <text>Out of line is the distance from the straight line through A and B; a minus means down or away from you. Try the tolerance of your housing in both directions: it can change the bearing forces a lot.</text>
+                    }
+                </div>
+            </text>);
+    }
+
+    private void SetType(string bearing, ShaftBearingType type)
+    {
+        if (bearing == "A") engine.BearingTypeA = type;
+        else if (bearing == "B") engine.BearingTypeB = type;
+        else engine.BearingTypeC = type;
+    }
+
+    private void SetStiffness(string bearing, double? stiffness)
+    {
+        if (bearing == "A") engine.BearingStiffnessA = stiffness;
+        else if (bearing == "B") engine.BearingStiffnessB = stiffness;
+        else engine.BearingStiffnessC = stiffness;
+    }
+
+    private RenderFragment LoadPart(int index, ShaftSpot spot)
+    {
+        var l = engine.Loads[index];
+        double size = engine.LoadsByPower ? l.Power : l.Transmitted;
+        string about = l.Kind == ShaftLoadKind.Force ? "forces by hand"
+            : ElementType(l) + (size > 0 ? $" · {N(size, "0.###")} {(engine.LoadsByPower ? "kW" : "Nm")} {(l.Delivers ? "leaves" : "enters")}" : "");
+        return Part(l, $"load-{index + 1}", ShaftShapes.Of(l), engine.LoadLabel(index), about, spot, () => engine.Loads.Remove(l),
+            @<text>
+                <div class="shaft-element">
+                    <div class="shaft-fields">
+                        <div class="form-group shaft-name">
+                            <label for="@Id("load", index, "kind")">Type</label>
+                            <select id="@Id("load", index, "kind")" @bind="l.Kind">
+                                <option value="@ShaftLoadKind.Gear">Gear, spur or helical</option>
+                                <option value="@ShaftLoadKind.BevelGear">Bevel gear, straight or spiral</option>
+                                <option value="@ShaftLoadKind.Pulley">Pulley or sprocket</option>
+                                <option value="@ShaftLoadKind.Coupling">Coupling</option>
+                                <option value="@ShaftLoadKind.Force">Forces entered by hand</option>
+                            </select>
+                        </div>
+                        <div class="form-group shaft-name">
+                            <label for="@Id("load", index, "name")">Name</label>
+                            <input id="@Id("load", index, "name")" type="text" maxlength="40" @bind="l.Name" placeholder="e.g. Gear 2" />
+                        </div>
+                        @PlaceFields($"load-{index + 1}", spot)
+                        @if (l.Kind == ShaftLoadKind.Force)
+                        {
+                            @LoadField(index, "force-y", "Force F<sub>y</sub>", "N", l.ForceY, v => l.ForceY = v)
+                            @LoadField(index, "force-z", "Force F<sub>z</sub>", "N", l.ForceZ, v => l.ForceZ = v)
+                            @LoadField(index, "torque", "Torque T", "Nm", l.Torque, v => l.Torque = v)
+                            @LoadField(index, "force-x", "Axial force F<sub>x</sub>", "N", l.ForceX, v => l.ForceX = v)
+                            @LoadField(index, "couple-y", "Couple M<sub>xy</sub>", "Nm", l.CoupleY, v => l.CoupleY = v)
+                            @LoadField(index, "couple-z", "Couple M<sub>xz</sub>", "Nm", l.CoupleZ, v => l.CoupleZ = v)
+                        }
+                        else
+                        {
+                            <div class="form-group">
+                                <label for="@Id("load", index, "flow")">Power here</label>
+                                <select id="@Id("load", index, "flow")" value="@(l.Delivers ? "out" : "in")" @onchange="@(c => l.Delivers = c.Value?.ToString() == "out")">
+                                    <option value="in">Enters</option>
+                                    <option value="out">Leaves</option>
+                                </select>
+                            </div>
+                            @if (engine.LoadsByPower)
+                            {
+                                @LoadField(index, "power", "Power P", "kW", l.Power, v => l.Power = v)
+                            }
+                            else
+                            {
+                                @LoadField(index, "transmitted", "Torque T", "Nm", l.Transmitted, v => l.Transmitted = v)
+                            }
+                            @if (l.Kind == ShaftLoadKind.Pulley)
+                            {
+                                <div class="form-group">
+                                    <label for="@Id("load", index, "pull")">Pull on the shaft</label>
+                                    <select id="@Id("load", index, "pull")" @bind="l.PullType">
+                                        <option value="@ShaftPullType.VBelt">V-belt, 1.5 Ft</option>
+                                        <option value="@ShaftPullType.FlatBelt">Flat belt, 2 Ft</option>
+                                        <option value="@ShaftPullType.Chain">Chain, 1 Ft</option>
+                                        <option value="@ShaftPullType.Known">Known force</option>
+                                    </select>
+                                </div>
+                            }
+                            @if (l.HasTeeth || l.Kind == ShaftLoadKind.Pulley && l.PullType != ShaftPullType.Known)
+                            {
+                                @LoadField(index, "pitch-diameter", l.Kind == ShaftLoadKind.BevelGear ? "Mean diameter d<sub>m</sub>" : "Pitch diameter d", "mm", l.Diameter, v => l.Diameter = v)
+                            }
+                            @if (l.Kind == ShaftLoadKind.Coupling || l.Kind == ShaftLoadKind.Pulley && l.PullType == ShaftPullType.Known)
+                            {
+                                @LoadField(index, "side-force", l.Kind == ShaftLoadKind.Coupling ? "Side force" : "Shaft force F", "N", l.SideForce, v => l.SideForce = v)
+                            }
+                            @if (l.Kind != ShaftLoadKind.Coupling || l.SideForce != 0)
+                            {
+                                @LoadField(index, "direction", l.Kind switch { ShaftLoadKind.Gear or ShaftLoadKind.BevelGear => "Mating gear at", ShaftLoadKind.Pulley => "Other pulley at", _ => "Force towards" }, "°", l.Direction, v => l.Direction = v)
+                            }
+                            @if (l.HasTeeth)
+                            {
+                                @if (l.Kind == ShaftLoadKind.BevelGear)
+                                {
+                                    @LoadField(index, "cone-angle", "Pitch cone angle δ", "°", l.ConeAngle, v => l.ConeAngle = v)
+                                    <div class="form-group">
+                                        <label for="@Id("load", index, "tip")">Small end faces</label>
+                                        <select id="@Id("load", index, "tip")" value="@(l.TipRight ? "right" : "left")" @onchange="@(c => l.TipRight = c.Value?.ToString() == "right")">
+                                            <option value="left">Left</option>
+                                            <option value="right">Right</option>
+                                        </select>
+                                    </div>
+                                }
+                                @LoadField(index, "pressure-angle", "Pressure angle α<sub>n</sub>", "°", l.PressureAngle, v => l.PressureAngle = v)
+                                @LoadField(index, "helix-angle", l.Kind == ShaftLoadKind.BevelGear ? "Spiral angle β<sub>m</sub>" : "Helix angle β", "°", l.HelixAngle, v => l.HelixAngle = v)
+                                @if (l.HelixAngle != 0)
+                                {
+                                    <div class="form-group">
+                                        <label for="@Id("load", index, "hand")">@(l.Kind == ShaftLoadKind.BevelGear ? "Hand of spiral" : "Hand of helix")</label>
+                                        <select id="@Id("load", index, "hand")" value="@(l.LeftHand ? "left" : "right")" @onchange="@(c => l.LeftHand = c.Value?.ToString() == "left")">
+                                            <option value="right">Right</option>
+                                            <option value="left">Left</option>
+                                        </select>
+                                    </div>
+                                }
+                            }
+                        }
+                        @LoadField(index, "mass", "Mass", "kg", l.Mass, v => l.Mass = v)
+                    </div>
+                    @if (l.Kind != ShaftLoadKind.Force)
+                    {
+                        @EndView(index)
+                    }
+                </div>
+                @if (l.Kind == ShaftLoadKind.Force)
+                {
+                    <div class="field-note">
+                        y points up, z towards you, x along the shaft to the right. A positive torque turns the top towards you.
+                        An axial force that acts off the axis needs a couple as well: at a height y above the axis M<sub>xy</sub> = −F<sub>x</sub> · y, at a distance z in front of it M<sub>xz</sub> = −F<sub>x</sub> · z.
+                    </div>
+                }
+                else
+                {
+                    <div class="field-note">@ElementNote(l) @ElementHint(l)</div>
+                }
+            </text>);
+    }
+
+    private RenderFragment NotchPart(int index, ShaftSpot spot)
+    {
+        var n = engine.Notches[index];
+        string about = n.Type switch { ShaftNotchType.Keyway => "keyway", ShaftNotchType.RetainingRing => "retaining ring groove", ShaftNotchType.TransverseHole => n.HoleDiameter > 0 ? $"hole Ø{N(n.HoleDiameter, "0.###")} across the shaft" : "hole across the shaft", _ => "own stress concentration" };
+        return Part(n, $"notch-{index + 1}", ShaftShapes.Of(n), $"Notch {index + 1}", about, spot, () => engine.Notches.Remove(n),
+            @<text>
+                <div class="shaft-fields">
+                    <div class="form-group shaft-name">
+                        <label for="@Id("notch", index, "type")">Type</label>
+                        <select id="@Id("notch", index, "type")" @bind="n.Type">
+                            <option value="@ShaftNotchType.Keyway">Keyway, end milled</option>
+                            <option value="@ShaftNotchType.RetainingRing">Retaining ring groove</option>
+                            <option value="@ShaftNotchType.TransverseHole">Hole across the shaft (pin, oil)</option>
+                            <option value="@ShaftNotchType.Custom">Own stress concentration</option>
+                        </select>
+                    </div>
+                    @PlaceFields($"notch-{index + 1}", spot)
+                    @if (n.Type == ShaftNotchType.TransverseHole)
+                    {
+                        <div class="form-group">
+                            <label for="@Id("notch", index, "hole")">Hole diameter</label>
+                            <div class="input-group">
+                                <input id="@Id("notch", index, "hole")" type="number" step="0.5" min="0" @bind="n.HoleDiameter" />
+                                <span class="unit">mm</span>
+                            </div>
+                        </div>
+                    }
+                    @if (n.Type is ShaftNotchType.RetainingRing or ShaftNotchType.Custom)
+                    {
+                        <div class="form-group">
+                            <label for="@Id("notch", index, "root")">Diameter in groove</label>
+                            <div class="input-group">
+                                <input id="@Id("notch", index, "root")" type="number" step="0.1" min="0" @bind="n.RootDiameter" />
+                                <span class="unit">mm</span>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="@Id("notch", index, "radius")">Radius in groove</label>
+                            <div class="input-group">
+                                <input id="@Id("notch", index, "radius")" type="number" step="0.05" min="0" @bind="n.Radius" />
+                                <span class="unit">mm</span>
+                            </div>
+                        </div>
+                    }
+                    @if (n.Type == ShaftNotchType.Custom)
+                    {
+                        <div class="form-group">
+                            <label for="@Id("notch", index, "kt")">K<sub>t</sub> (bending)</label>
+                            <input id="@Id("notch", index, "kt")" type="number" step="0.05" min="1" @bind="n.Kt" />
+                        </div>
+                        <div class="form-group">
+                            <label for="@Id("notch", index, "kts")">K<sub>ts</sub> (torsion)</label>
+                            <input id="@Id("notch", index, "kts")" type="number" step="0.05" min="1" @bind="n.Kts" />
+                        </div>
+                    }
+                </div>
+                @if (n.Type == ShaftNotchType.Keyway)
+                {
+                    <div class="field-note">For a long keyway enter the end where the bending moment is larger. The bottom radius is taken as 0.02 d.</div>
+                }
+                else if (n.Type == ShaftNotchType.TransverseHole)
+                {
+                    <div class="field-note">A round hole right across the axis, at most @N(ShaftFatigue.HoleMaxRatio, "0.#") times the shaft diameter. The stress concentration is worked out from it and from the bore. A hole along the axis is the bore of the segment.</div>
+                }
+                else if (n.Type == ShaftNotchType.Custom)
+                {
+                    <div class="field-note">Leave the diameter at 0 if nothing is turned away. A radius of 0 uses K<sub>t</sub> itself as the fatigue notch factor.</div>
+                }
+            </text>);
+    }
+
+    /// <summary>A piece of shaft with one part on it.</summary>
+    private static RenderFragment Picture(ShaftShape shape) =>
+        @<svg viewBox="0 0 60 48" aria-hidden="true">
+            <rect x="3" y="@(shape >= ShaftShape.Keyway ? 11 : 16)" width="54" height="@(shape >= ShaftShape.Keyway ? 26 : 16)" fill="#dfe5ec" stroke="#2b3550" stroke-width="1.4" />
+            <ShaftSymbol Shape="shape" X="30" Axis="24" Shaft="@(shape >= ShaftShape.Keyway ? 13 : 8)" Reach="@(shape == ShaftShape.Coupling ? 20 : 23)" Half="@(shape == ShaftShape.Hole ? 4 : shape <= ShaftShape.SelfAligning ? 9 : 10)" />
+            @if (shape == ShaftShape.Force)
+            {
+                <path d="M30 1V9M30 16l-5 -9h10Z" fill="#0077be" stroke="#0077be" stroke-width="2" />
+            }
+        </svg>;
+
+    private RenderFragment Palette(ShaftSegment s, int index) => __builder =>
+    {
+        bool full = engine.Loads.Count >= ShaftEngine.MaxLoads;
+        @Tile(ShaftShape.Ball, "Bearing", index, engine.Supports.Count() == 3 && engine.Supports.All(b => !engine.Spot(b.Name).IsOpen), () => AddBearing(s))
+        @Tile(ShaftShape.Gear, "Gear", index, full, () => AddLoad(s, ShaftLoadKind.Gear))
+        @Tile(ShaftShape.BevelTipRight, "Bevel gear", index, full, () => AddLoad(s, ShaftLoadKind.BevelGear))
+        @Tile(ShaftShape.VBeltPulley, "Pulley or sprocket", index, full, () => AddLoad(s, ShaftLoadKind.Pulley))
+        @Tile(ShaftShape.Coupling, "Coupling", index, full, () => AddLoad(s, ShaftLoadKind.Coupling))
+        @Tile(ShaftShape.Force, "Forces by hand", index, full, () => AddLoad(s, ShaftLoadKind.Force))
+        full = engine.Notches.Count >= ShaftEngine.MaxNotches;
+        @Tile(ShaftShape.Keyway, "Keyway", index, full, () => AddNotch(s, ShaftNotchType.Keyway))
+        @Tile(ShaftShape.Ring, "Retaining ring groove", index, full, () => AddNotch(s, ShaftNotchType.RetainingRing))
+        @Tile(ShaftShape.Hole, "Hole across", index, full, () => AddNotch(s, ShaftNotchType.TransverseHole))
+        @Tile(ShaftShape.Mark, "Other notch", index, full, () => AddNotch(s, ShaftNotchType.Custom))
+    };
+
+    private RenderFragment Tile(ShaftShape shape, string label, int index, bool full, Action add) =>
+        @<button type="button" class="shaft-tile" disabled="@full" @onclick="add" aria-label="@($"{label} on segment {index + 1}")">@Picture(shape)<span>@label</span></button>;
 
     /// <summary>For the input table: the segment, where one was chosen.</summary>
     private static string OnSegment(ShaftSpot spot) => spot.Index >= 0 ? $" on segment {spot.Index + 1}" : "";
@@ -1396,6 +1546,15 @@ else
                 @if (s.IsShoulder)
                 {
                     <tr><td>Larger diameter</td><td>D</td><td>@N(s.LargeDiameter, "0.##")</td><td>mm</td></tr>
+                }
+                @if (s.Bore > 0)
+                {
+                    <tr><td>Bore</td><td>d<sub>i</sub></td><td>@N(s.Bore, "0.##")</td><td>mm</td></tr>
+                }
+                @if (s.HoleDiameter > 0)
+                {
+                    <tr><td>Hole across the shaft</td><td>a</td><td>@N(s.HoleDiameter, "0.##")</td><td>mm</td></tr>
+                    <tr><td>Section modulus left by the hole, bending and torsion</td><td>A, A<sub>s</sub></td><td>@N(s.BendingShare, "0.00"), @N(s.TorsionShare, "0.00")</td><td>–</td></tr>
                 }
                 @if (s.Radius > 0)
                 {
@@ -1441,7 +1600,7 @@ else
     private double X(double x) => Left + x / engine.TotalLength * (Right - Left);
 
     /// <summary>The form redraws while it is being filled in, so half an input must not break it.</summary>
-    private bool CanDraw => ShaftOutline.CanDraw(engine.Segments);
+    private bool CanDraw => ShaftOutline.CanDraw(engine.Segments, engine.AnchorA?.Segment != null || engine.AnchorB?.Segment != null || engine.Loads.Count > 0 || engine.Notches.Count > 0);
     private ShaftOutline Outline => new(engine.Segments);
 
     private RenderFragment Sketch(bool result) => __builder =>
@@ -1449,103 +1608,163 @@ else
         var outline = Outline;
         double length = outline.Length, largest = outline.LargestDiameter;
         double natural = largest * (Right - Left) / length, height = Math.Clamp(natural, 44, 130);
-        double scale = height / largest, axis = 74 + height / 2, bottom = axis + height / 2, H = bottom + (result ? 58 : 84);
+        double scale = height / largest;
         // On the form every part names its fields, and the dimension in use stands below the shaft.
         string? On1(string fields) => result ? null : fields;
-        double line = bottom + 74;
         double Drawn(double at) => Left + at / length * (Right - Left);
         // A position the user entered; the stand-in length of an open segment is not part of it.
         double X(double x) => Drawn(outline.Along(x));
         double? At(ShaftSpot spot) => outline.Along(spot) is { } at ? Drawn(at) : null;
         double Radius(double drawn) => outline.SmallerDiameterAt((drawn - Left) / (Right - Left) * length) * scale / 2;
+        // Half the width of a symbol: up to the edge of its segment, where that is near.
+        double Half(ShaftSpot spot, double x, double most)
+        {
+            if (spot.StandsOn is not (var i and >= 0)) return most;
+            var part = outline.Parts[i];
+            return Math.Clamp(Math.Min(x - Drawn(part.Start), Drawn(part.Start + part.Length) - x), 6, most);
+        }
+
+        // Everything on the shaft with its place and size, before the axis has a height: up is negative here.
+        var bearings = engine.Supports.Select(s => (s.Name, s.Type, Spot: engine.Spot(s.Name))).Where(b => At(b.Spot) != null)
+            .Select(b => (b.Name, b.Type, X: At(b.Spot)!.Value, Half: Half(b.Spot, At(b.Spot)!.Value, 10))).ToList();
+        var loads = engine.Loads.Select((l, i) => (Index: i, Load: l, Force: engine.Resolve(l), Spot: engine.Spot(l))).Where(l => At(l.Spot) != null)
+            .Select(l => (l.Index, l.Load, l.Force, X: At(l.Spot)!.Value, Half: Half(l.Spot, At(l.Spot)!.Value, 13))).ToList();
+        var reaches = ShaftShapes.Reaches(loads.Select(l => l.Load).ToList(), loads.Select(l => Radius(l.X)).ToList(), scale, height / 2 + 46);
+        var notches = engine.Notches.Select((n, i) => (Index: i, Notch: n, Spot: engine.Spot(n))).Where(n => At(n.Spot) != null)
+            .Select(n => (n.Index, n.Notch, X: At(n.Spot)!.Value)).ToList();
+
+        // The lettering keeps clear of all that: names go up and marks go down until they stand free.
+        var taken = outline.Parts.Select(p => (L: Drawn(p.Start), R: Drawn(p.Start + p.Length), T: -p.Diameter * scale / 2, B: p.Diameter * scale / 2)).ToList();
+        taken.AddRange(bearings.Select(b => (b.X - b.Half, b.X + b.Half, -Radius(b.X) - 21, Radius(b.X) + 21)));
+        taken.AddRange(loads.Select((l, i) => (l.X - l.Half, l.X + l.Half, -reaches[i] - (l.Force.ForceY != 0 || l.Load.Kind == ShaftLoadKind.Force ? 30 : 0), reaches[i])));
+        double Free(double x, double width, double from, int way)
+        {
+            const double tall = 15;                          // as much as the larger lettering on a phone needs
+            double near = from;                              // the side of the text that faces the shaft
+            for (int tries = 0; tries < 60; tries++)
+            {
+                double top = way > 0 ? near : near - tall;
+                var hit = taken.Where(o => o.L < x + width / 2 && o.R > x - width / 2 && o.T < top + tall && o.B > top).ToList();
+                if (hit.Count == 0) { taken.Add((x - width / 2, x + width / 2, top, top + tall)); break; }
+                near = way > 0 ? hit.Max(o => o.B) + 3 : hit.Min(o => o.T) - 3;
+            }
+            return near;
+        }
+        var names = loads.Select((l, i) =>
+        {
+            string name = engine.LoadLabel(l.Index);
+            if (name.Length > 18) name = name[..17] + "…";
+            double width = 7 * name.Length + 8, x = Math.Clamp(l.X, width / 2, W - width / 2);
+            return (Text: name, X: x, Y: Free(x, width, -reaches[i] - 3, -1));
+        }).ToList();
+        var notchY = notches.Select(n => Free(n.X, 20, Radius(n.X) + 4, 1)).ToList();
+        var bearingY = bearings.Select(b => Free(b.X, 14, Radius(b.X) + 24, 1)).ToList();
+
+        double axis = 6 - Math.Min(taken.Min(o => o.T), -height / 2 - (result ? 8 : 26)), lowest = axis + taken.Max(o => o.B);
+        double line = lowest + 28, H = lowest + (result ? 26 : 38);
 
         <svg class="shaft-diagram" viewBox="0 0 @F(W) @F(H)" role="img" aria-label="The shaft with its bearings, loads and notches">
             @for (int i = 0; i < engine.Segments.Count; i++)
             {
                 var s = outline.Parts[i];
+                var segment = engine.Segments[i];
                 double x = Drawn(s.Start), h = s.Diameter * scale;
-                <g data-field="@On1($"{Id("segment", i, "length")} {Id("segment", i, "diameter")} {Id("segment", i, "fillet")}")">
+                <g data-field="@On1($"{Id("segment", i, "length")} {Id("segment", i, "diameter")} {Id("segment", i, "fillet")} {Id("segment", i, "bore")}")" @onclick="() => addingTo = segment">
                     <rect class="shaft-part" x="@F(x)" y="@F(axis - h / 2)" width="@F(s.Length / length * (Right - Left))" height="@F(h)" fill="@(s.Open ? "#fff" : "#dfe5ec")" stroke="@(s.Open ? "#6b7785" : "#2b3550")" stroke-width="1.5" stroke-dasharray="@(s.Open ? "5 4" : null)" />
                 </g>
             }
-            @if (engine.BoreDiameter > 0 && engine.BoreDiameter < largest)
+            @for (int i = 0; i < engine.Segments.Count; i++)
             {
-                double b = engine.BoreDiameter * scale / 2;
-                <g>
-                    <line x1="@F(Left)" x2="@F(Right)" y1="@F(axis - b)" y2="@F(axis - b)" stroke="#2b3550" stroke-dasharray="6 4" />
-                    <line x1="@F(Left)" x2="@F(Right)" y1="@F(axis + b)" y2="@F(axis + b)" stroke="#2b3550" stroke-dasharray="6 4" />
-                </g>
+                // Hidden edges: the wall of the bore, and its end where the next segment has another one.
+                var s = outline.Parts[i];
+                double Bore(int at) => at >= 0 && at < engine.Segments.Count && engine.Segments[at].Bore is var bore && bore > 0 && bore < outline.Parts[at].Diameter ? bore * scale / 2 : 0;
+                double b = Bore(i), from = Drawn(s.Start), to = Drawn(s.Start + s.Length);
+                string End(double x, int next) => next >= 0 && next < engine.Segments.Count && Bore(next) < b
+                    ? Svg.P($"M{x} {axis - b}V{axis - Bore(next)}M{x} {axis + b}V{axis + Bore(next)}") : "";
+                string walls = Svg.P($"M{from} {axis - b}H{to}M{from} {axis + b}H{to}") + End(from, i - 1) + End(to, i + 1);
+                @if (b > 0)
+                {
+                    <path class="shaft-bore" d="@walls" fill="none" stroke="#2b3550" stroke-dasharray="6 4" pointer-events="none" />
+                }
             }
-            <line x1="@F(Left - 14)" x2="@F(Right + 14)" y1="@F(axis)" y2="@F(axis)" stroke="#868e96" stroke-dasharray="14 4 3 4" />
+            <line x1="@F(Left - 14)" x2="@F(Right + 14)" y1="@F(axis)" y2="@F(axis)" stroke="#868e96" stroke-dasharray="14 4 3 4" pointer-events="none" />
+            @if (result)
+            {
+                // Under the parts, so that it crosses none of their lettering.
+                double x = X(engine.Governing.Position);
+                <line x1="@F(x)" x2="@F(x)" y1="@F(axis - height / 2 - 8)" y2="@F(lowest + 6)" stroke="#8a1c1c" stroke-width="1.5" stroke-dasharray="3 3" />
+            }
             @for (int i = 0; i < outline.Parts.Count; i++)
             {
-                // The number the select names. In the upper corner that no fillet or diameter uses, and in
-                // the middle on the segment that has both; there it needs room above a load.
+                // The number of the segment, as on its card. In the upper corner that no fillet or diameter uses, and in
+                // the middle on the segment that has both.
                 var s = outline.Parts[i];
                 double from = Drawn(s.Start), to = Drawn(s.Start + s.Length), h = s.Diameter * scale;
                 bool central = from <= W / 2 && to >= W / 2;
-                @if (to - from >= 22 && h >= (central ? 46 : 20))
+                @if (to - from >= 22 && h >= 20)
                 {
-                    <g><text x="@F(central ? (from + to) / 2 : from > W / 2 ? from + 9 : to - 9)" y="@F(axis - h / 2 + 14)" font-size="12" font-weight="600" text-anchor="middle" fill="#5f6b79" stroke="@(s.Open ? "#fff" : "#dfe5ec")" stroke-width="3" paint-order="stroke">@(i + 1)</text></g>
+                    double middle = (from + to) / 2;
+                    if (notches.Any(n => Math.Abs(n.X - middle) < 14) && to - from >= 80) middle += 28;
+                    <g pointer-events="none"><text x="@F(central ? middle : from > W / 2 ? from + 9 : to - 9)" y="@F(axis - h / 2 + 14)" font-size="12" font-weight="600" text-anchor="middle" fill="#5f6b79" stroke="@(s.Open ? "#fff" : "#dfe5ec")" stroke-width="3" paint-order="stroke">@(i + 1)</text></g>
                 }
             }
-            @foreach (var name in engine.Supports.Select(s => s.Name))
+            @for (int i = 0; i < bearings.Count; i++)
             {
-                @if (At(engine.Spot(name)) is { } x)
-                {
-                    double y = axis + Radius(x) + 2;
-                    <g data-field="@On1($"bearing-{name.ToLowerInvariant()}-segment bearing-{name.ToLowerInvariant()}-position bearing-{name.ToLowerInvariant()}-type bearing-{name.ToLowerInvariant()}-stiffness")">
-                        <path class="shaft-part" d="M @F(x) @F(y) l -9 15 h 18 Z" fill="#fff" stroke="#2b3550" stroke-width="1.5" />
-                        <text x="@F(x)" y="@F(y + 19)" dominant-baseline="hanging" font-size="13" font-weight="700" text-anchor="middle" fill="#2b3550">@name</text>
-                    </g>
-                }
+                var b = bearings[i];
+                string id = $"bearing-{b.Name.ToLowerInvariant()}";
+                <g data-field="@On1($"{id}-position {id}-segment {id}-type {id}-stiffness")">
+                    <ShaftSymbol Shape="ShaftShapes.Of(b.Type)" X="b.X" Axis="axis" Shaft="Radius(b.X)" Reach="Radius(b.X) + 21" Half="b.Half" />
+                    <text x="@F(b.X)" y="@F(axis + bearingY[i])" dominant-baseline="hanging" font-size="13" font-weight="700" text-anchor="middle" fill="#2b3550" stroke="#fff" stroke-width="3" paint-order="stroke">@b.Name</text>
+                </g>
             }
-            @for (int i = 0; i < engine.Notches.Count; i++)
+            @for (int i = 0; i < loads.Count; i++)
             {
-                var n = engine.Notches[i];
-                @if (At(engine.Spot(n)) is { } x)
-                {
-                    double y = axis + Radius(x);
-                    <g data-field="@On1(NotchFields(i))">
-                        <path d="M @F(x) @F(y - 7) l -4 7 h 8 Z" fill="#8a1c1c" />
-                        <text x="@F(x)" y="@F(y + 4)" dominant-baseline="hanging" font-size="11" text-anchor="middle" fill="#8a1c1c">@($"N{i + 1}")</text>
-                    </g>
-                }
+                var l = loads[i];
+                <g data-field="@On1(LoadFields(l.Index))">
+                    <ShaftSymbol Shape="ShaftShapes.Of(l.Load)" X="l.X" Axis="axis" Shaft="Radius(l.X)" Reach="reaches[i]" Half="l.Half" />
+                </g>
             }
-            @for (int i = 0; i < engine.Loads.Count; i++)
+            @for (int i = 0; i < notches.Count; i++)
             {
-                var l = engine.Resolve(engine.Loads[i]);
-                @if (At(engine.Spot(engine.Loads[i])) is { } x && (l.ForceY != 0 || l.ForceZ != 0 || l.ForceX != 0 || l.Torque != 0 || l.CoupleY != 0 || l.CoupleZ != 0 || l.Mass != 0))
-                {
-                    double top = axis - Radius(x);
-                    string name = engine.LoadLabel(i);
-                    // Neighbours would print over each other: every second name goes one line up.
-                    double nameY = i % 2 == 0 ? 26 : 12;
-                    <g data-field="@On1(LoadFields(i))">
-                        <text x="@F(Math.Clamp(x, 50, W - 50))" y="@F(nameY)" font-size="12" text-anchor="middle" fill="#0b5a8f">@(name.Length > 18 ? name[..17] + "…" : name)</text>
-                        <line x1="@F(x)" x2="@F(x)" y1="32" y2="@F(top)" stroke="#0077be" stroke-width="2" />
-                        @if (l.ForceY < 0)
+                var n = notches[i];
+                <g data-field="@On1(NotchFields(n.Index))">
+                    <ShaftSymbol Shape="ShaftShapes.Of(n.Notch)" X="n.X" Axis="axis" Shaft="Radius(n.X)" Half="@(double.IsFinite(n.Notch.HoleDiameter) ? Math.Clamp(n.Notch.HoleDiameter * (Right - Left) / length / 2, 2.5, 9) : 2.5)" />
+                    <text x="@F(n.X)" y="@F(axis + notchY[i])" dominant-baseline="hanging" font-size="11" text-anchor="middle" fill="#8a1c1c" stroke="#fff" stroke-width="3" paint-order="stroke">@($"N{n.Index + 1}")</text>
+                </g>
+            }
+            @for (int i = 0; i < loads.Count; i++)
+            {
+                // On top of everything: the forces and the name.
+                var l = loads[i];
+                double x = l.X, top = axis - reaches[i];
+                bool open = l.Load.Kind == ShaftLoadKind.Force && l.Force.ForceY == 0;
+                <g data-field="@On1(LoadFields(l.Index))">
+                    <text x="@F(names[i].X)" y="@F(axis + names[i].Y - 3)" font-size="12" text-anchor="middle" fill="#0b5a8f" stroke="#fff" stroke-width="3" paint-order="stroke">@names[i].Text</text>
+                    @if (l.Force.ForceY != 0 || open)
+                    {
+                        <line x1="@F(x)" x2="@F(x)" y1="@F(top - 27)" y2="@F(top - 1)" stroke="#0077be" stroke-width="2" stroke-dasharray="@(open ? "3 3" : null)" />
+                    }
+                    @if (l.Force.ForceY < 0)
+                    {
+                        <path d="M @F(x) @F(top) l -5 -10 h 10 Z" fill="#0077be" />
+                    }
+                    else if (l.Force.ForceY > 0)
+                    {
+                        <path d="M @F(x) @F(top - 29) l -5 10 h 10 Z" fill="#0077be" />
+                    }
+                    @if (l.Force.ForceZ != 0)
+                    {
+                        <circle cx="@F(x)" cy="@F(axis)" r="7" fill="#fff" stroke="#0077be" stroke-width="2" />
+                        @if (l.Force.ForceZ > 0)
                         {
-                            <path d="M @F(x) @F(top) l -5 -10 h 10 Z" fill="#0077be" />
+                            <circle cx="@F(x)" cy="@F(axis)" r="2.5" fill="#0077be" />
                         }
-                        else if (l.ForceY > 0)
+                        else
                         {
-                            <path d="M @F(x) 30 l -5 10 h 10 Z" fill="#0077be" />
+                            <path d="M @F(x - 4.5) @F(axis - 4.5) l 9 9 M @F(x + 4.5) @F(axis - 4.5) l -9 9" stroke="#0077be" stroke-width="2" />
                         }
-                        @if (l.ForceZ != 0)
-                        {
-                            <circle cx="@F(x)" cy="@F(axis)" r="7" fill="#fff" stroke="#0077be" stroke-width="2" />
-                            @if (l.ForceZ > 0)
-                            {
-                                <circle cx="@F(x)" cy="@F(axis)" r="2.5" fill="#0077be" />
-                            }
-                            else
-                            {
-                                <path d="M @F(x - 4.5) @F(axis - 4.5) l 9 9 M @F(x + 4.5) @F(axis - 4.5) l -9 9" stroke="#0077be" stroke-width="2" />
-                            }
-                        }
-                    </g>
-                }
+                    }
+                </g>
             }
             @if (!result)
             {
@@ -1560,6 +1779,12 @@ else
                                           Outside="to - from < 90" Flip="to > W / 2" From="from" To="to" At="line" FromEdge="axis + r" ToEdge="axis + r" />
                         <DrawingDimension Quiet Symbol="Ø" Value="s.Diameter" Field="@Id("segment", i, "diameter")" Note="@($"Diameter of segment {i + 1}.")" Vertical Beside Flip="from > W / 2"
                                           From="axis - r" To="axis + r" At="aside" FromEdge="aside" ToEdge="aside" />
+                        @if (s.Bore > 0 && s.Bore < part.Diameter)
+                        {
+                            double b = s.Bore * scale / 2;
+                            <DrawingDimension Quiet Symbol="bore" Value="s.Bore" Field="@Id("segment", i, "bore")" Note="@($"Bore of segment {i + 1}, along the axis.")" Vertical Beside Flip="from > W / 2"
+                                              From="axis - b" To="axis + b" At="aside" FromEdge="aside" ToEdge="aside" />
+                        }
                         @if (i + 1 < engine.Segments.Count && engine.Segments[i + 1].Diameter != s.Diameter)
                         {
                             double low = Math.Min(r, outline.Parts[i + 1].Diameter * scale / 2);
@@ -1578,7 +1803,7 @@ else
                         double from = spot.Index >= 0 ? Drawn(outline.Parts[spot.Index].Start) : Left;
                         string note = spot.Index >= 0 ? $"Position of {name}, from the left edge of segment {spot.Index + 1}{(spot.Distance == null ? ": its middle" : "")}." : $"Position of {name}, from the left end of the shaft.";
                         <DrawingDimension Quiet Symbol="@(spot.Index >= 0 ? "" : "x")" Value="@(spot.Index >= 0 ? 0 : spot.Position)" Suffix="@(spot.Index >= 0 ? FromEdge(spot) : "")" Field="@($"{id}-position {id}-segment")" Note="@note"
-                                          Outside="x - from < 70" Flip="x > W / 2" From="from" To="x" At="line" FromEdge="axis" ToEdge="bottom + 36" />
+                                          Outside="x - from < 70" Flip="x > W / 2" From="from" To="x" At="line" FromEdge="axis" ToEdge="lowest + 2" />
                     }
                 }
             }
@@ -1586,21 +1811,20 @@ else
             {
                 double x = X(engine.Governing.Position);
                 <g>
-                    <line x1="@F(x)" x2="@F(x)" y1="@F(axis - height / 2 - 8)" y2="@F(bottom + 36)" stroke="#8a1c1c" stroke-width="1.5" stroke-dasharray="3 3" />
-                    <text x="@F(Math.Clamp(x, 70, W - 70))" y="@F(bottom + 40)" dominant-baseline="hanging" font-size="12" text-anchor="middle" fill="#8a1c1c">lowest safety: @Safety(engine.MinimumSafety)</text>
+                    <text x="@F(Math.Clamp(x, 70, W - 70))" y="@F(lowest + 9)" dominant-baseline="hanging" font-size="12" text-anchor="middle" fill="#8a1c1c">lowest safety: @Safety(engine.MinimumSafety)</text>
                 </g>
             }
         </svg>
         <div class="diagram-caption">
-            Arrow: F<sub>y</sub>. Circle with a dot: F<sub>z</sub> towards you, with a cross: away from you. Triangles: bearings. N: notches.@(Math.Abs(natural - height) > 1 ? " Diameters are not to the scale of the lengths." : "")
+            Bearings, gears and the other parts are symbols, not to size. Arrow: F<sub>y</sub>. Circle with a dot: F<sub>z</sub> towards you, with a cross: away from you. N: notches.@(Math.Abs(natural - height) > 1 ? " Diameters are not to the scale of the lengths." : "")
         </div>
     };
 
     private static string FromEdge(ShaftSpot spot)
         => spot.Distance is { } d ? N(d, "0.###") : spot.Segment!.Length > 0 ? N(spot.Segment.Length / 2, "0.###") : "middle";
 
-    private static string NotchFields(int i) => string.Join(' ', new[] { "segment", "position", "type", "root", "radius", "kt", "kts" }.Select(f => Id("notch", i, f)));
-    private static string LoadFields(int i) => string.Join(' ', new[] { "kind", "name", "segment", "position", "force-y", "force-z", "torque", "force-x", "couple-y", "couple-z", "flow", "power", "transmitted", "pull", "pitch-diameter", "side-force", "direction", "cone-angle", "tip", "pressure-angle", "helix-angle", "hand", "mass" }.Select(f => Id("load", i, f)));
+    private static string NotchFields(int i) => string.Join(' ', new[] { "position", "segment", "type", "root", "radius", "kt", "kts", "hole" }.Select(f => Id("notch", i, f)));
+    private static string LoadFields(int i) => string.Join(' ', new[] { "position", "segment", "kind", "name", "force-y", "force-z", "torque", "force-x", "couple-y", "couple-z", "flow", "power", "transmitted", "pull", "pitch-diameter", "side-force", "direction", "cone-angle", "tip", "pressure-angle", "helix-angle", "hand", "mass" }.Select(f => Id("load", i, f)));
 
     /// <summary>
     /// One gear, pulley or coupling seen from the left end of the shaft, so that a wrong side or
@@ -1730,6 +1954,8 @@ else
     private void ClearForm()
     {
         engine = Blank();
+        addingTo = null;
+        unfolded.Clear();
         validationMessages.Clear();
         showResults = false;
         openedFromSharedLink = false;

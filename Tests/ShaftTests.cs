@@ -455,7 +455,7 @@ public class ShaftTests
             for (int i = 0; i + 1 < n; i++)
             {
                 double p = e.Nodes[i].X, q = e.Nodes[i + 1].X;
-                double stiffness = ShearStiffness(e.SmallerDiameterAt((p + q) / 2), e.BoreDiameter) * g / (206000 / 2.6);
+                double stiffness = ShearStiffness(e.SmallerDiameterAt((p + q) / 2), e.LargerBoreAt((p + q) / 2)) * g / (206000 / 2.6);
                 y[i + 1] = y[i] - (moment(q, false) - moment(p, true)) * 1000 / stiffness;
             }
             int a = e.Nodes.ToList().IndexOf(e.NodeA), b = e.Nodes.ToList().IndexOf(e.NodeB);
@@ -480,7 +480,7 @@ public class ShaftTests
         foreach (var (length, bore) in new[] { (900.0, 0.0), (400, 0), (120, 0), (120, 18), (120, 27) })
         {
             var e = Plain(length, 30, new ShaftLoad { Position = length / 2, ForceY = -1000 });
-            e.BoreDiameter = bore;
+            e.BoreThrough(bore);
             e.Calculate();
             double ei = 206000 * Math.PI / 64 * (Math.Pow(30, 4) - Math.Pow(bore, 4));
             Near(-1000 * Math.Pow(length, 3) / (48 * ei) - 1000 * length / (4 * ShearStiffness(30, bore)), e.MaxDeflection.DeflectionY, 1e-7);
@@ -499,7 +499,7 @@ public class ShaftTests
     }
 
     /// <summary>
-    /// A short stepped, hollow shaft with loads in both planes, one overhung, and a couple: bending
+    /// A short stepped shaft with a bore of its own in each segment (one is solid), with loads in both planes, one overhung, and a couple: bending
     /// integrated twice from M / EI, shear from the moment line, against the engine's matrix.
     /// </summary>
     [Fact]
@@ -507,8 +507,8 @@ public class ShaftTests
     {
         var e = new ShaftEngine
         {
-            Segments = { new() { Length = 45, Diameter = 35, FilletRadius = 1 }, new() { Length = 60, Diameter = 52, FilletRadius = 1 }, new() { Length = 70, Diameter = 44, FilletRadius = 1 }, new() { Length = 38, Diameter = 30, FilletRadius = 1 } },
-            BoreDiameter = 14, BearingA = 22, BearingB = 158, IncludeWeight = false, Material = Steel(650, 430),
+            Segments = { new() { Length = 45, Diameter = 35, Bore = 14, FilletRadius = 1 }, new() { Length = 60, Diameter = 52, Bore = 26, FilletRadius = 1 }, new() { Length = 70, Diameter = 44, FilletRadius = 1 }, new() { Length = 38, Diameter = 30, Bore = 12, FilletRadius = 1 } },
+            BearingA = 22, BearingB = 158, IncludeWeight = false, Material = Steel(650, 430),
             Loads = { new() { Position = 75, ForceY = -6200, ForceZ = 2300, CoupleY = 45 }, new() { Position = 128, ForceY = 1700, ForceZ = -5100 }, new() { Position = 200, ForceY = -1450, ForceZ = 900 } }
         };
         Assert.Empty(e.Validate());
@@ -520,7 +520,7 @@ public class ShaftTests
         for (int i = 0; i + 1 < n; i++)
         {
             double p = e.Nodes[i].X, h = e.Nodes[i + 1].X - p, d = e.SmallerDiameterAt(p + h / 2);
-            double ei = 206000 * Math.PI / 64 * (Math.Pow(d, 4) - Math.Pow(14, 4));
+            double ei = 206000 * Math.PI / 64 * (Math.Pow(d, 4) - Math.Pow(e.LargerBoreAt(p + h / 2), 4));
             double m0 = e.MomentAt(p, true).Item1 * 1000 / ei, m1 = e.MomentAt(p + h, false).Item1 * 1000 / ei;
             slope[i + 1] = slope[i] + (m0 + m1) / 2 * h;
             y[i + 1] = y[i] + slope[i] * h + (2 * m0 + m1) / 6 * h * h;
@@ -887,7 +887,7 @@ public class ShaftTests
 
         foreach (var (change, message) in new (Action, string)[]
         {
-            (() => e.BearingC = 1300, "Bearing C: the position must be between 0 and"), (() => e.BearingC = double.NaN, "Bearing C: choose the segment it sits on"),
+            (() => e.BearingC = 1300, "Bearing C: the position must be between 0 and"), (() => e.BearingC = double.NaN, "Bearing C is missing"),
             (() => e.BearingC = 300, "another place"), (() => (e.BearingC, e.BearingOffsetCY) = (700, 11), "offset of bearing C"),
             (() => (e.BearingOffsetCY, e.BearingOffsetCZ) = (0, double.NaN), "offset of bearing C"),
             (() => (e.BearingOffsetCZ, e.BearingStiffnessC) = (0, 0), "stiffness of bearing C"),
@@ -1083,7 +1083,7 @@ public class ShaftTests
     public void Bore_weakens_and_lightens()
     {
         var solid = Calculated();
-        var hollow = Calculated(e => e.BoreDiameter = 15);
+        var hollow = Calculated(e => e.BoreThrough(15));
         Assert.True(hollow.MinimumSafety < solid.MinimumSafety);
         Assert.True(hollow.ShaftMass < solid.ShaftMass);
         Assert.True(hollow.MaxDeflection.Deflection > solid.MaxDeflection.Deflection);
@@ -1153,7 +1153,112 @@ public class ShaftTests
         Assert.Equal(2.57, Shoulder34(e), 2);
         Assert.Equal(1.71, Shoulder34(Calculated(x => { x.Material = e.Material; x.Segments[2].FilletRadius = 0.2; })), 2);
         Assert.Equal(2.53, Calculated(x => x.Material = MaterialService.GetMaterial("42CrMo4")!).MinimumSafety, 2);
+        var hollow = Calculated(x => { x.Material = e.Material; x.BoreThrough(12); });
+        Assert.Equal(1.85, hollow.MinimumSafety, 2);
+        Assert.Equal(0.0176, hollow.MaxDeflection.Deflection, 4);
+        Assert.Equal((1.56, 1.37), (Math.Round(Calculated().ShaftMass, 2), Math.Round(hollow.ShaftMass, 2)));
+        double Hole(double at) => Calculated(x => { x.Material = e.Material; x.Notches.Add(new() { Type = ShaftNotchType.TransverseHole, Position = at, HoleDiameter = 5 }); })
+            .Sections.Single(s => s.HoleDiameter > 0).FatigueSafety;
+        Assert.Equal(5.10, Hole(115), 2);
+        Assert.Equal(1.49, Hole(177.5), 2);
         Assert.Equal(1.41, Calculated(x => { x.Material = e.Material; x.TorqueCycle = ShaftTorqueCycle.Reversing; }).MinimumSafety, 2);
+    }
+
+    /// <summary>A bore in one segment only: its weight, and the section it weakens. The others keep their stress.</summary>
+    [Fact]
+    public void Bore_belongs_to_its_segment()
+    {
+        var solid = Calculated();
+        var one = Calculated(e => e.Segments[^1].Bore = 10);
+        var last = one.Segments[^1];
+        Near(Math.PI / 4 * 100 * last.Length * 7850e-9, solid.ShaftMass - one.ShaftMass, 1e-9);
+        double step = one.TotalLength - last.Length;
+        Assert.Equal(10, one.LargerBoreAt(step));
+        Assert.Equal(0, one.LargerBoreAt(step - 1));
+        foreach (var (was, now) in solid.Sections.Zip(one.Sections).Where(p => p.First.Position < step - 1))
+            Near(was.TorsionStress + 1, now.TorsionStress + 1, 1e-9);
+        Assert.Contains(one.Remarks(), n => n.Contains("The bore changes at x ="));
+        Assert.DoesNotContain(Calculated(e => e.BoreThrough(10)).Remarks(), n => n.Contains("The bore changes"));
+    }
+
+    // ============ HOLE ACROSS THE SHAFT ============
+
+    /// <summary>
+    /// A few cells of Shigley's Table A-16 as K / A, the peak stress over the stress of the full section.
+    /// The fits may be off, but hardly to the unsafe side.
+    /// </summary>
+    [Theory]
+    [InlineData(0.05, 0.0, 2.42 / 0.88, 1.77 / 0.95)]
+    [InlineData(0.10, 0.0, 2.27 / 0.83, 1.68 / 0.92)]
+    [InlineData(0.20, 0.0, 2.07 / 0.68, 1.58 / 0.83)]
+    [InlineData(0.30, 0.0, 1.94 / 0.54, 1.51 / 0.74)]
+    [InlineData(0.10, 0.6, 2.36 / 0.85, 1.69 / 0.87)]
+    [InlineData(0.20, 0.6, 2.23 / 0.72, 1.76 / 0.77)]
+    [InlineData(0.30, 0.6, 2.14 / 0.58, 1.89 / 0.68)]
+    [InlineData(0.10, 0.9, 2.49 / 0.86, 1.76 / 0.94)]
+    [InlineData(0.20, 0.9, 2.39 / 0.73, 1.96 / 0.88)]
+    [InlineData(0.30, 0.9, 2.52 / 0.64, 2.18 / 0.80)]
+    public void Transverse_hole_follows_the_table(double hole, double bore, double bending, double torsion)
+    {
+        var (kt, kts, a, aS) = ShaftFatigue.TransverseHole(hole, bore);
+        Assert.InRange(kt / a / bending, 0.99, 1.04);
+        Assert.InRange(kts / aS / torsion, 0.98, 1.12);
+    }
+
+    /// <summary>A vanishing hole is one in a wide plate, and nothing jumps where the fits begin.</summary>
+    [Fact]
+    public void Small_hole_runs_down_to_the_wide_plate()
+    {
+        foreach (double m in new[] { 0, 0.5, 0.9 })
+        {
+            Assert.Equal((3.0, 2.0, 1.0, 1.0), ShaftFatigue.TransverseHole(0, m));
+            var (below, at) = (ShaftFatigue.TransverseHole(0.05 - 1e-9, m), ShaftFatigue.TransverseHole(0.05, m));
+            Near(at.Kt, below.Kt, 1e-6); Near(at.Kts, below.Kts, 1e-6);
+            Near(at.BendingShare, below.BendingShare, 1e-6); Near(at.TorsionShare, below.TorsionShare, 1e-6);
+        }
+    }
+
+    /// <summary>The stresses of a hole through a hollow shaft, with the area left counted in thin strips.</summary>
+    [Fact]
+    public void Transverse_hole_takes_its_share_of_the_section()
+    {
+        const double d = 40, bore = 16, hole = 8;
+        ShaftEngine With(ShaftNotchType type) => new()
+        {
+            Segments = { new() { Length = 300, Diameter = d, Bore = bore } },
+            BearingA = 0, BearingB = 300, IncludeWeight = false, Material = Steel(650, 430), AxialBearing = "A",
+            Loads = { new() { Position = 50, Torque = 200 }, new() { Position = 150, ForceY = -4000 }, new() { Position = 250, Torque = -200, ForceX = 9000 } },
+            Notches = { new() { Type = type, Position = 100, HoleDiameter = hole, Kt = 1, Kts = 1 } }
+        };
+        var e = With(ShaftNotchType.TransverseHole);
+        Assert.Empty(e.Validate());
+        e.Calculate();
+        var s = e.Sections.Single(s => s.HoleDiameter > 0);
+        var (kt, kts, a, aS) = ShaftFatigue.TransverseHole(hole / d, bore / d);
+        double w = Math.PI / 32 * (Math.Pow(d, 4) - Math.Pow(bore, 4)) / d, area = Math.PI / 4 * (d * d - bore * bore);
+        const int strips = 100_000;
+        double Half(double circle, double y) => Math.Sqrt(Math.Max(0, circle * circle / 4 - y * y));
+        double gone = Enumerable.Range(0, strips).Sum(i => { double y = hole * ((i + 0.5) / strips - 0.5); return 2 * (Half(d, y) - Half(bore, y)) * hole / strips; });
+        Near(200_000 / (w * a), s.BendingStress, 1e-9);
+        Near(200_000 / (2 * w * aS), s.TorsionStress, 1e-9);
+        Near(9000 / (area - gone), Math.Abs(s.AxialStress), 1e-6);
+        Assert.Equal(kt, s.Kt, 12);
+        // The free edge of the hole: the equivalent stress sqrt(3) K tau has to be twice the shear peak.
+        Near(2 * kts, Math.Sqrt(3) * s.Kts, 1e-12);
+
+        var plain = With(ShaftNotchType.Custom);
+        plain.Calculate();
+        Assert.True(s.FatigueSafety < plain.Sections.Single(p => p.Name.StartsWith("Notch 1")).FatigueSafety / 2);
+        Assert.Contains(e.Remarks(), n => n.Contains("transverse hole"));
+        Assert.DoesNotContain(e.Remarks(), n => n.Contains("two notches that meet"));
+        Assert.Contains(Calculated(x => x.Notches.Add(new() { Type = ShaftNotchType.TransverseHole, Position = 60, HoleDiameter = 4 })).Remarks(), n => n.Contains("10 mm from Keyway"));
+
+        // The diameter found is one at which the same section, all in proportion, just meets the target.
+        double scale = e.RequiredDiameter!.Value / e.Governing.Diameter;
+        Assert.Same(s, e.Governing);
+        e.Segments[0].Diameter *= scale; e.Segments[0].Bore *= scale; e.Notches[0].HoleDiameter *= scale;
+        e.Calculate();
+        Near(e.TargetSafety, e.MinimumSafety, 1e-3);
     }
 
     // ============ SHARE LINK ============
@@ -1163,7 +1268,7 @@ public class ShaftTests
     {
         var e = ShaftEngine.Example();
         e.Material = MaterialService.GetMaterial("42CrMo4")!;
-        e.BoreDiameter = 8; e.BearingTypeA = ShaftBearingType.TaperedRoller; e.BearingTypeB = ShaftBearingType.SelfAligning; e.AxialBearing = "B";
+        e.BoreThrough(8); e.Segments[2].Bore = 12.5; e.Segments[4].Bore = 0; e.BearingTypeA = ShaftBearingType.TaperedRoller; e.BearingTypeB = ShaftBearingType.SelfAligning; e.AxialBearing = "B";
         e.TorqueCycle = ShaftTorqueCycle.Pulsating; e.IncludeWeight = false; e.OverloadFactor = 1.75; e.Surface = ShaftSurface.Forged;
         e.Reliability = 99.9; e.TargetSafety = 2; e.AllowableDeflection = 0.05; e.BearingStiffnessA = 210; e.BearingStiffnessB = 95.5;
         e.CounterClockwise = true; e.LoadsByPower = true;
@@ -1175,20 +1280,29 @@ public class ShaftTests
         e.Loads.Add(new() { Kind = ShaftLoadKind.BevelGear, Diameter = 88, ConeAngle = 26.5, TipRight = true, HelixAngle = 35, Power = 2 });
         e.Notches.Add(new() { Type = ShaftNotchType.RetainingRing, Position = 100, RootDiameter = 37.5, Radius = 0.3 });
         e.Notches.Add(new() { Type = ShaftNotchType.Custom, Position = 120, RootDiameter = 38, Radius = 0.4, Kt = 2.3, Kts = 1.7 });
+        e.Notches.Add(new() { Type = ShaftNotchType.TransverseHole, Position = 130, HoleDiameter = 6.5 });
         e.Spot("A").PutOn(e.Segments[0]); e.Spot("C").PutOn(e.Segments[2]); e.Spot("C").Distance = 45.5;
         e.Spot(e.Loads[0]).PutOn(e.Segments[1]); e.Spot(e.Notches[1]).PutOn(e.Segments[4]); e.Spot(e.Notches[1]).Distance = 0;
 
         var back = ShaftShare.Read(CalculationState.Deserialize(ShaftShare.Write(e).Serialize())!);
         static string Dump(ShaftEngine x) => System.Text.Json.JsonSerializer.Serialize(new
         {
-            x.Segments, x.BoreDiameter, x.BearingA, x.BearingB, x.BearingTypeA, x.BearingTypeB, x.BearingStiffnessA, x.BearingStiffnessB, x.AxialBearing,
+            x.Segments, x.BearingA, x.BearingB, x.BearingTypeA, x.BearingTypeB, x.BearingStiffnessA, x.BearingStiffnessB, x.AxialBearing,
             x.BearingC, x.BearingTypeC, x.BearingStiffnessC, x.BearingOffsetCY, x.BearingOffsetCZ, x.CounterClockwise, x.LoadsByPower, x.Loads, x.AnchorA, x.AnchorB, x.AnchorC,
-            Notches = x.Notches.Select(n => new { n.Type, n.Position, n.Anchor, n.RootDiameter, Rest = n.Type == ShaftNotchType.Custom ? $"{n.Kt} {n.Kts} {n.Radius}" : "" }),
+            Notches = x.Notches.Select(n => new { n.Type, n.Position, n.Anchor, n.RootDiameter, n.HoleDiameter, Rest = n.Type == ShaftNotchType.Custom ? $"{n.Kt} {n.Kts} {n.Radius}" : "" }),
             x.TorqueCycle, x.IncludeWeight, x.Speed, x.OverloadFactor, Material = x.Material.Name, x.Surface, x.Reliability, x.TargetSafety, x.AllowableDeflection
         });
         Assert.Equal(Dump(e), Dump(back));
         // Every settable input of the engine is in that dump: a new one has to be added here and to the link.
-        Assert.Equal(30, typeof(ShaftEngine).GetProperties().Count(q => q.SetMethod?.IsPublic == true));
+        Assert.Equal(29, typeof(ShaftEngine).GetProperties().Count(q => q.SetMethod?.IsPublic == true));
+    }
+
+    /// <summary>A link from before the segments had a bore each carries one for the whole shaft.</summary>
+    [Fact]
+    public void Old_link_with_one_bore_gives_it_to_every_segment()
+    {
+        var s = ShaftShare.Write(ShaftEngine.Example()).Set("bore", 11.0);
+        Assert.All(ShaftShare.Read(s).Segments, g => Assert.Equal(11, g.Bore));
     }
 
     [Fact]
@@ -1260,10 +1374,15 @@ public class ShaftTests
     [InlineData("length", "length must be")]
     [InlineData("diameter", "diameter must be")]
     [InlineData("bore", "larger than the bore")]
+    [InlineData("borenegative", "Segment 2: the bore cannot be negative")]
+    [InlineData("boreapart", "Step 1 to 2: the bore of the one segment is as wide")]
+    [InlineData("nohole", "enter the diameter of the hole")]
+    [InlineData("holelarge", "at most 0.3 times")]
+    [InlineData("holethin", "at most 0.9 times")]
     [InlineData("fillet", "fillet radius")]
     [InlineData("bearing", "right of bearing A")]
     [InlineData("torque", "add up to")]
-    [InlineData("noload", "at least one force")]
+    [InlineData("noload", "no load yet")]
     [InlineData("loadposition", "position must be")]
     [InlineData("groove", "bottom of the groove")]
     [InlineData("rootlarge", "cannot be larger")]
@@ -1278,7 +1397,12 @@ public class ShaftTests
         {
             case "length": e.Segments[0].Length = 0; break;
             case "diameter": e.Segments[1].Diameter = -5; break;
-            case "bore": e.BoreDiameter = 25; break;
+            case "bore": e.BoreThrough(25); break;
+            case "borenegative": e.Segments[1].Bore = -1; break;
+            case "boreapart": e.Segments[1].Bore = e.Segments[0].Diameter; break;
+            case "nohole": e.Notches[0] = new() { Type = ShaftNotchType.TransverseHole, Position = 50 }; break;
+            case "holelarge": e.Notches[0] = new() { Type = ShaftNotchType.TransverseHole, Position = 50, HoleDiameter = 15 }; break;
+            case "holethin": e.Segments.ForEach(g => (g.Diameter, g.Bore) = (40, 37)); e.Notches[0] = new() { Type = ShaftNotchType.TransverseHole, Position = 50, HoleDiameter = 3 }; break;
             case "fillet": e.Segments[0].FilletRadius = 0; break;
             case "bearing": e.BearingB = 5; break;
             case "torque": e.Loads[1].Torque = 150; break;

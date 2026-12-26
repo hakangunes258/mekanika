@@ -211,7 +211,17 @@ window.mekanikaNavOpened = function (open) {
 
     document.addEventListener('click', function (e) {
         var part = e.target.closest && e.target.closest(PARTS);
-        var field = part && document.getElementById(ids(part)[0]);
-        if (field) field.focus();
+        if (part) window.mekanikaGoToField(ids(part)[0]);
     });
+
+    // A field inside a folded part is unfolded first: by its own button, so that the page knows.
+    window.mekanikaGoToField = function (id) {
+        var field = document.getElementById(id);
+        if (!field) return;
+        var folded = field.closest('[hidden]');
+        var button = folded && document.querySelector('[aria-controls="' + folded.id + '"]');
+        if (!button) { field.focus(); return; }
+        button.click();
+        requestAnimationFrame(function () { field.focus(); });
+    };
 })();

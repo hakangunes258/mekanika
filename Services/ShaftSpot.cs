@@ -31,20 +31,26 @@ public class ShaftSpot(List<ShaftSegment> segments, Func<double> position, Actio
         Attach(segment, stays ? Math.Round(inside, 9) : null);
     }
 
-    /// <summary>On the segment it stands on already, in the middle where it is exactly there. At a step, the one on the left.</summary>
+    /// <summary>The number of the segment it is found on, also when it is measured from the left end; -1 off the shaft. At a step, the one on the left.</summary>
+    public int StandsOn
+    {
+        get
+        {
+            if (Index >= 0) return Index;
+            double start = 0;
+            for (int i = 0; i < segments.Count; start += segments[i++].Length)
+                if (Position >= start && Position <= start + segments[i].Length) return i;
+            return -1;
+        }
+    }
+
+    /// <summary>On the segment it stands on already, in the middle where it is exactly there.</summary>
     public void PutOnItsSegment()
     {
-        double start = 0;
-        foreach (var s in segments)
-        {
-            if (Position >= start && Position <= start + s.Length)
-            {
-                PutOn(s);
-                if (Distance is { } d && Math.Abs(d - s.Length / 2) < 1e-9) Attach(s, null);
-                return;
-            }
-            start += s.Length;
-        }
+        if (StandsOn is not (var i and >= 0)) return;
+        var s = segments[i];
+        PutOn(s);
+        if (Distance is { } d && Math.Abs(d - s.Length / 2) < 1e-9) Attach(s, null);
     }
 
     /// <summary>From the left end from now on, at the place it has.</summary>

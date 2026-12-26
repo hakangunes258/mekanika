@@ -180,7 +180,7 @@
                 </div>
             }
 
-            <TorsionAnglesDrawing Winding="@engine.WindingDirection" LoadDirection="@engine.LoadDirection" LegType="@engine.LegType" Angle1="@engine.Angle1Input" Angle2="@engine.Angle2Input" />
+            @AnglesDrawing
         </div>
 
         <!-- Material Card -->
@@ -411,6 +411,10 @@ else
                         }
                     </tbody>
                 </table>
+                <div>
+                    @AnglesDrawing
+                    <small class="field-note">Both angles are counted from the leg without load. Not to scale.</small>
+                </div>
             </div>
         }
 
@@ -672,6 +676,12 @@ else
 <ModuleContent Module="torsion-spring" />
 
 @code {
+    /// <summary>On the form beside its fields, and again with the results.</summary>
+    private RenderFragment AnglesDrawing => __builder =>
+    {
+        <TorsionAnglesDrawing Winding="@engine.WindingDirection" LoadDirection="@engine.LoadDirection" LegType="@engine.LegType" Angle1="@engine.Angle1Input" Angle2="@engine.Angle2Input" />
+    };
+
     /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
     private RenderFragment DimensionDrawing => __builder =>
     {

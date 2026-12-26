@@ -11,6 +11,7 @@ public enum ShaftSurface { Ground, Machined, HotRolled, Forged }
 ///     fit (machined 4.51 / -0.265), which gives a few per cent more endurance;
 ///   - size factor, reliability factors, criteria: Chapters 6 and 7;
 ///   - Neuber constant: Eqs. 6-35a and b (kpsi and inch; converted, see <see cref="NeuberRoot"/>);
+///   - transverse hole: fits to Table A-16, see <see cref="TransverseHole"/>;
 ///   - shoulder fillet: Pilkey, Formulas for Stress, Strain, and Structural Matrices, the
 ///     equation form of Peterson's charts.
 /// The scheme is used whole. DIN 743 splits the same influences differently, so a factor from
@@ -111,6 +112,40 @@ public static class ShaftFatigue
         double torsion = Poly(0.905 + 0.783 * s - 0.075 * t, -0.437 - 1.969 * s + 0.553 * t, 1.557 + 1.073 * s - 0.578 * t, -1.061 + 0.171 * s + 0.086 * t);
         return (bending, torsion, axial);
     }
+
+    /// <summary>Largest hole over shaft diameter, and bore over shaft diameter, of the transverse hole fits.</summary>
+    public const double HoleMaxRatio = 0.3, HoleMaxBoreRatio = 0.9;
+
+    /// <summary>
+    /// A round hole drilled right across a shaft or tube: K_t and K_ts on the nominal stress of the
+    /// section with the hole in it, and the share of the full section modulus that is left for each.
+    /// a = hole / D, m = bore / D.
+    ///
+    /// Own fits to Shigley's Table A-16 (after Peterson), a from 0.05 to 0.3 and m from 0 to 0.9. Against
+    /// the table K / share comes out at -1 to +4 % in bending and -5 to +12 % in torsion. A smaller hole is
+    /// run down to the values of a hole in a wide plate, 3 and 2.
+    ///
+    /// K_ts is the largest SHEAR stress at the hole, as in the table. See <see cref="HoleEdgeInTorsion"/>.
+    /// </summary>
+    public static (double Kt, double Kts, double BendingShare, double TorsionShare) TransverseHole(double a, double m)
+    {
+        double x = Math.Clamp(a, 0.05, HoleMaxRatio), m2 = m * m, m3 = m2 * m;
+        double kt = 2.597 - 3.344 * x + 3.846 * x * x + m2 * (0.319 - 1.675 * x + 10.143 * x * x);
+        double bending = 0.943 - 1.16 * x - 0.669 * x * x + m2 * (0.078 - 0.7 * x + 2.736 * x * x);
+        double kts = 1.86 - 0.11 * m - 0.73 * m2 + 0.92 * m3 + x * (-1.95 - 1.05 * m + 11.63 * m2 - 10.61 * m3)
+                     + x * x * (2.74 - 16.37 * m + 51.65 * m2 - 29.09 * m3);
+        double torsion = 0.99 - 0.1 * m + 0.22 * m2 - 0.11 * m3 + x * (-0.74 + 1.81 * m - 9.38 * m2 + 8.33 * m3)
+                         + x * x * (-0.29 - 9.07 * m + 29.73 * m2 - 21.64 * m3);
+        double small = Math.Min(1, Math.Max(0, a) / 0.05);
+        double Down(double atEnd, double v) => atEnd + (v - atEnd) * small;
+        return (Down(3, kt), Down(2, kts), Down(1, bending), Down(1, torsion));
+    }
+
+    /// <summary>
+    /// The edge of a hole is free, so torsion makes a plain tension of twice the shear stress there, not a
+    /// shear. As sqrt(3) K_ts tau would count it 13 % too low, K_ts is raised by 2 / sqrt(3).
+    /// </summary>
+    public static readonly double HoleEdgeInTorsion = 2 / Math.Sqrt(3);
 
     // ============ CRITERIA (alternating and midrange von Mises stress) ============
 

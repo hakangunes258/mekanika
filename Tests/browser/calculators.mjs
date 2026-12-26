@@ -56,7 +56,7 @@ export const CALCULATORS = {
     },
     'compression-spring': {
         starts: 'blank', shows: ['7.46'], view3d: true,
-        type: { 'wire-diameter-d': 3, 'mean-coil-diameter-dm': 24, 'free-length-l': 80, 'active-coils-n': 8 }
+        type: { 'wire-diameter-d': 3, 'mean-coil-diameter-dm': 24, 'free-length-l': 80, 'active-coils-n': 8, 'working-length-l-l-0-free-length-unloaded-l': 55 }
     },
     'extension-spring': {
         starts: 'blank', shows: ['0.995'],

@@ -217,10 +217,7 @@
                 </div>
             }
 
-            <SpringLengthsDrawing FreeLength="@engine.FreeLength" Length1="@assembledLength" Length2="@compressedLength" Two="@(loadType != "Static")"
-                                  FreeLengthField="free-length-l"
-                                  Length1Field="@(loadType == "Static" ? "working-length-l-l-0-free-length-unloaded-l" : "assembled-length-l-l-0-free-length-unloaded")"
-                                  Length2Field="compressed-length-l" />
+            @LengthsDrawing
 
         </div>
 
@@ -413,6 +410,10 @@ else
                     }
                 </tbody>
             </table>
+            <div>
+                @LengthsDrawing
+                <small class="field-note">In mm, not to scale.</small>
+            </div>
 
             @* Over-compression is reported by the "Solid Length Clearance" row in the
                Design Guidelines card, which covers both load types; no banner repeated
@@ -1166,6 +1167,15 @@ else
 <ModuleContent Module="compression-spring" />
 
 @code {
+    /// <summary>On the form beside its fields, and again with the results.</summary>
+    private RenderFragment LengthsDrawing => __builder =>
+    {
+        <SpringLengthsDrawing FreeLength="@engine.FreeLength" Length1="@assembledLength" Length2="@compressedLength" Two="@(loadType != "Static")"
+                              FreeLengthField="free-length-l"
+                              Length1Field="@(loadType == "Static" ? "working-length-l-l-0-free-length-unloaded-l" : "assembled-length-l-l-0-free-length-unloaded")"
+                              Length2Field="compressed-length-l" />
+    };
+
     /// <summary>On the form beside its fields, and again with the results, from where it goes into the PDF.</summary>
     private RenderFragment DimensionDrawing => __builder =>
     {
