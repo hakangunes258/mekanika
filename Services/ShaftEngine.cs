@@ -455,6 +455,8 @@ public class ShaftEngine
             }
         }
         if (!geometryOk) return m;
+        for (int i = 0; i < Segments.Count; i++)
+            if (BoreProblem(i) is { } problem) m.Add($"Segment {i + 1}: {problem}");
 
         for (int i = 0; i + 1 < Segments.Count; i++)
         {
@@ -684,6 +686,22 @@ public class ShaftEngine
         }
         return largest;
     }
+
+    /// <summary>
+    /// The widest way in for a tool that bores this segment from one of the ends: the narrowest bore between it
+    /// and that end. 0 when the shaft is solid somewhere on both sides, infinite for a segment at an end.
+    /// </summary>
+    private double WayIn(int index)
+    {
+        static double Narrowest(IEnumerable<ShaftSegment> between) => between.Select(s => s.Bore).DefaultIfEmpty(double.PositiveInfinity).Min();
+        return Math.Max(Narrowest(Segments.Take(index)), Narrowest(Segments.Skip(index + 1)));
+    }
+
+    /// <summary>Why the bore of a segment cannot be made, or null. The form says so while the shaft is being entered.</summary>
+    public string? BoreProblem(int index)
+        => Segments[index].Bore > 0 && !(WayIn(index) > 0)
+            ? "the bore cannot be made, because the shaft is solid on both sides of it and no tool gets in. Carry it through to one end of the shaft, or enter 0."
+            : null;
 
     /// <summary>The same bore through the whole shaft.</summary>
     public void BoreThrough(double bore)
@@ -1285,6 +1303,9 @@ public class ShaftEngine
         var boreSteps = Enumerable.Range(1, Segments.Count - 1).Where(i => Segments[i].Bore != Segments[i - 1].Bore).ToList();
         if (boreSteps.Count > 0)
             yield return $"The bore changes at x = {string.Join(", ", boreSteps.Select(i => Text(Start(i), "0.#")))} mm. The section there is taken with the larger bore, but the corner inside the bore gets no stress concentration of its own. Keep it well rounded, or add it as another notch with your own K_t.";
+        var recesses = Enumerable.Range(0, Segments.Count).Where(i => Segments[i].Bore > WayIn(i)).Select(i => $"{i + 1}").ToList();
+        if (recesses.Count > 0)
+            yield return $"The bore of segment {string.Join(", ", recesses)} is wider than the way in from either end. It takes a boring tool that reaches through the narrower bore, so check that it can be made.";
         if (Notches.Any(n => n.Type == ShaftNotchType.TransverseHole))
             yield return "The transverse hole is taken as drilled right through, at the angle where it hurts most. A hole that ends in the bore or inside the shaft is normally no worse than that. Its edges have to be deburred and rounded; cross holes that meet inside the shaft, or a tight pin in the hole, are not covered.";
         foreach (var hole in Sections.Where(s => s.HoleDiameter > 0))

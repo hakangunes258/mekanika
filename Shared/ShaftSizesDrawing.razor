@@ -1,77 +1,180 @@
 @using MechanicalCalculatorWeb.Services
-@* The calculated shaft with its sizes: lengths, diameters and bores below it, and above it how far each part sits
-   from the left end. For the results and the report; on the form the drawing shows one dimension at a time. *@
+@* The shaft with its sizes: length, diameter and bore of every segment below it, and above it how far each part sits
+   from the left end. On the form it stands from the start, with "?" for what is missing, and leads to the
+   fields; with the results and in the report the same picture has no fields to go to. *@
 @using System.Globalization
 @using static MechanicalCalculatorWeb.Shared.Svg
 
-<InputDrawing Width="@((int)W)" Height="@((int)Math.Ceiling(H))" Hint="" Label="@Description">
+<InputDrawing Width="@((int)W)" Height="@((int)Math.Ceiling(H))" Hint="@Hint" Label="@Description" Scroll>
     @for (int i = 0; i < parts.Count; i++)
     {
-        <rect class="part" x="@F(X(parts[i].Start))" y="@F(axis - R(i))" width="@F(parts[i].Length * along)" height="@F(2 * R(i))" />
+        var (p, segment) = (parts[i], Engine.Segments[i]);
+        <g data-field="@Fields("segment", i, "length", "diameter", "fillet", "bore")" @onclick="() => OnSegment.InvokeAsync(segment)">
+            <rect class="shaft-part" x="@F(X(p.Start))" y="@F(axis - R(i))" width="@F(p.Length * along)" height="@F(2 * R(i))"
+                  fill="@(p.Open ? "#fff" : "#dfe5ec")" stroke="@(p.Open ? "#6b7785" : "#2b3550")" stroke-width="1.5" stroke-dasharray="@(p.Open ? "5 4" : null)" />
+        </g>
     }
-    <path class="part-hidden" d="@bores" />
-    <line class="drawing-axis" x1="@F(Left - 14)" y1="@F(axis)" x2="@F(Right + 14)" y2="@F(axis)" />
+    @for (int i = 0; i < parts.Count; i++)
+    {
+        @if (Rounding(i) is { } round)
+        {
+            <g data-field="@round.Fields">
+                <path class="shaft-fillet" d="@round.Patch" fill="#dfe5ec" />
+                <path d="@round.Arc" fill="none" stroke="#2b3550" stroke-width="1.5" />
+            </g>
+        }
+    }
+    @for (int i = 0; i < parts.Count; i++)
+    {
+        @if (Walls(i) is { Length: > 0 } walls)
+        {
+            <path class="shaft-bore" d="@walls" fill="none" stroke="@(Engine.BoreProblem(i) == null ? "#2b3550" : "#c0392b")" stroke-width="1.1" stroke-dasharray="6 4" pointer-events="none" />
+        }
+    }
+    <line class="drawing-axis" x1="@F(Left - 14)" y1="@F(axis)" x2="@F(Right + 14)" y2="@F(axis)" pointer-events="none" />
+    @for (int i = 0; i < parts.Count; i++)
+    {
+        @if (NumberAt(i) is { } x)
+        {
+            <g pointer-events="none"><text x="@F(x)" y="@F(axis - NumberUp(i))" text-anchor="middle" font-weight="600" style="fill: #5f6b79; stroke: @(parts[i].Open ? "#fff" : "#dfe5ec")">@(i + 1)</text></g>
+        }
+    }
     @foreach (var s in symbols)
     {
-        <ShaftSymbol Shape="s.Shape" X="s.X" Axis="axis" Shaft="s.Shaft" Reach="s.Reach" Half="s.Half" />
+        <g data-field="@s.Fields">
+            <ShaftSymbol Shape="s.Shape" X="s.X" Axis="axis" Shaft="s.Shaft" Reach="s.Reach" Half="s.Half" />
+        </g>
     }
 
     @* Above: all distances run from the left end, which has the circle. *@
     @if (places.Count > 0)
     {
-        <path class="dim-ext" d="@(P($"M{Left} {axis - R(0) - 2}V{above + 3}") + string.Concat(places.Select(p => P($"M{X(p.At)} {axis - p.Top - 3}V{above - 5}"))))" />
-        <path class="dim-line" d="@(P($"M{Left} {above}H{X(places[^1].At)}M{Left - 3} {above}a3 3 0 1 1 6 0a3 3 0 1 1 -6 0") + string.Concat(places.Select((p, i) => Leader(X(p.At), above - 5, placeX[i], above - 10 - rise))))" />
-        <path class="dim-arrow" d="@string.Concat(places.Where(p => X(p.At) - Left > 12).Select(p => Tip(X(p.At), above, 1)))" />
+        <path class="dim-ext" d="@P($"M{Left} {axis - R(0) - 2}V{above + 3}")" />
+        <path class="dim-line" d="@P($"M{Left} {above}H{X(places[^1].At)}M{Left - 3} {above}a3 3 0 1 1 6 0a3 3 0 1 1 -6 0")" />
         @for (int i = 0; i < places.Count; i++)
         {
-            <DrawingText X="placeX[i]" Y="above - 14 - rise" Symbol="@N(places[i].At)" />
-            <DrawingText X="placeX[i]" Y="above - 30 - rise" Symbol="@places[i].Name" />
+            var p = places[i];
+            <g class="dim" data-field="@p.Fields" data-note="@($"{p.Name}: distance from the left end of the shaft.")">
+                <path class="dim-ext" d="@P($"M{X(p.At)} {axis - p.Top - 3}V{above - 5}")" />
+                <path class="dim-line" d="@Leader(X(p.At), above - 5, placeX[i], above - 10 - rise)" />
+                @if (X(p.At) - Left > 12)
+                {
+                    <path class="dim-arrow" d="@Tip(X(p.At), above, 1)" />
+                }
+                <DrawingText X="placeX[i]" Y="above - 14 - rise" Symbol="@p.Number" />
+                <DrawingText X="placeX[i]" Y="above - 30 - rise" Symbol="@p.Name" />
+            </g>
+        }
+    }
+
+    @* The forces on top of the lines that run up from the parts. *@
+    @for (int i = 0; i < loadSymbols.Count; i++)
+    {
+        @if (loadSymbols[i] is { } s)
+        {
+            <g data-field="@s.Fields"><ShaftForce Force="forces[i]" Mark="marks[i]" X="s.X" Axis="axis" Reach="s.Reach" /></g>
         }
     }
 
     @* Below: one dimension after the other, and the whole length under them. *@
     <path class="dim-ext" d="@Extensions" />
-    <path class="dim-line" d="@(P($"M{Left} {below}H{Right}M{Left} {whole}H{Right}") + string.Concat(parts.Select((p, i) => Leader(Middle(i), below, sizeX[i], below + 7 + fall))))" />
-    <path class="dim-arrow" d="@(string.Concat(parts.Select((p, i) => p.Length * along < 20 ? "" : Tip(X(p.Start), below, -1) + Tip(X(p.Start + p.Length), below, 1))) + Tip(Left, whole, -1) + Tip(Right, whole, 1))" />
     @for (int i = 0; i < parts.Count; i++)
     {
+        var p = parts[i];
         var lines = Lines(i);
-        for (int k = 0; k < lines.Count; k++)
+        <g class="dim" data-field="@Fields("segment", i, "length")" data-note="@($"Length of segment {i + 1}.")">
+            <path class="dim-hit" d="@P($"M{X(p.Start)} {below}H{X(p.Start + p.Length)}")" />
+            <path class="dim-line" d="@(P($"M{X(p.Start)} {below}H{X(p.Start + p.Length)}") + Leader(Middle(i), below, sizeX[i], below + 7 + fall))" />
+            @if (p.Length * along >= 20)
+            {
+                <path class="dim-arrow" d="@(Tip(X(p.Start), below, -1) + Tip(X(p.Start + p.Length), below, 1))" />
+            }
+            <DrawingText X="sizeX[i]" Y="below + 19 + fall" Symbol="@lines[0]" />
+        </g>
+        <g class="dim" data-field="@Fields("segment", i, "diameter")" data-note="@($"Diameter of segment {i + 1}.")">
+            <DrawingText X="sizeX[i]" Y="below + 35 + fall" Symbol="@lines[1]" />
+        </g>
+        @if (lines.Count > 2)
         {
-            <DrawingText X="sizeX[i]" Y="below + 19 + fall + 16 * k" Symbol="@lines[k]" />
+            <g class="dim" data-field="@Fields("segment", i, "bore")" data-note="@($"Bore of segment {i + 1}, along the axis.")">
+                <DrawingText X="sizeX[i]" Y="below + 51 + fall" Symbol="@lines[2]" />
+            </g>
+        }
+        @if (fillets[i] is { } r && (Form || r.Free))
+        {
+            <g class="dim" data-field="@Fields("segment", i, "fillet")" data-note="Fillet: the rounding in the step to the next segment. The larger it is, the lower the stress.">
+                @if (r.Free)
+                {
+                    <DrawingText X="r.X" Y="r.Y" Symbol="@r.Text" />
+                }
+                else
+                {
+                    <path class="dim-line shaft-corner" d="@P($"M{r.Step - 4} {r.Corner}a4 4 0 1 1 8 0a4 4 0 1 1 -8 0")" />
+                }
+            </g>
         }
     }
-    <DrawingText X="(Left + Right) / 2" Y="whole + 17" Symbol="@N(outline.Length)" />
+    @if (parts.Count > 1)
+    {
+        <path class="dim-line" d="@P($"M{Left} {whole}H{Right}")" />
+        <path class="dim-arrow" d="@(Tip(Left, whole, -1) + Tip(Right, whole, 1))" />
+        <DrawingText X="(Left + Right) / 2" Y="whole + 17" Symbol="@Total" />
+    }
 </InputDrawing>
 
 @code {
-    /// <summary>A shaft that has been calculated, so every size and place is known.</summary>
     [Parameter, EditorRequired] public ShaftEngine Engine { get; set; } = new();
+    /// <summary>On the form: every part and size names its fields.</summary>
+    [Parameter] public bool Form { get; set; }
+    [Parameter] public string Hint { get; set; } = "";
+    /// <summary>A click on a segment.</summary>
+    [Parameter] public EventCallback<ShaftSegment> OnSegment { get; set; }
 
-    private record Place(double At, string Name, double Top);
-    private record Symbol(ShaftShape Shape, double X, double Shaft, double Reach, double Half);
+    private record Place(double At, string Name, string Number, double Top, string? Fields);
+    /// <summary>Top is how far it reaches up, with the arrow of its force.</summary>
+    private record Symbol(ShaftShape Shape, double X, double Shaft, double Reach, double Half, double Top, string? Fields);
 
     private const double Left = 44, Edge = 30;
     private double W, H, Right, axis, above, below, whole, along, scale, rise, fall;
     private ShaftOutline outline = null!;
     private List<ShaftOutline.Part> parts = new();
     private List<Symbol> symbols = new();
+    private List<Symbol?> loadSymbols = new();
+    private List<ShaftLoad> forces = new();
+    private ShaftShapes.ForceMark?[] marks = [];
     private List<Place> places = new();
+    private List<Rounded?> fillets = new();
     private double[] placeX = [], sizeX = [];
-    private string bores = "";
 
     private double X(double at) => Left + at * along;
     private double R(int i) => parts[i].Diameter * scale / 2;
     private double Middle(int i) => X(parts[i].Start + parts[i].Length / 2);
     private static double Wide(string text) => 7.4 * text.Length + 10;
-    private static string N(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+    private static string N(double v) => v > 0 ? v.ToString("0.###", CultureInfo.InvariantCulture) : v == 0 ? "0" : "?";
+    private static string Size(double v) => ShaftOutline.Usable(v) ? N(v) : "?";
+    private string Total => Engine.Segments.All(s => ShaftOutline.Usable(s.Length)) ? N(outline.Length) : "?";
+
+    private string? Fields(string kind, int i, params string[] fields) => Form ? string.Join(' ', fields.Select(f => $"{kind}-{i + 1}-{f}")) : null;
+    private string? BearingFields(string name) => Form ? string.Join(' ', new[] { "position", "segment", "type", "stiffness" }.Select(f => $"bearing-{name.ToLowerInvariant()}-{f}")) : null;
+    private string? LoadFields(int i) => Fields("load", i, "position", "segment", "kind", "name", "force-y", "force-z", "torque", "force-x", "couple-y", "couple-z", "flow", "power", "transmitted", "pull",
+        "pitch-diameter", "side-force", "direction", "cone-angle", "tip", "pressure-angle", "helix-angle", "hand", "mass");
+    private string? NotchFields(int i) => Fields("notch", i, "position", "segment", "type", "root", "radius", "kt", "kts", "hole");
 
     private List<string> Lines(int i)
     {
         var s = Engine.Segments[i];
-        var lines = new List<string> { N(s.Length), "Ø" + N(s.Diameter) };
-        if (s.Bore > 0) lines.Add($"(Ø{N(s.Bore)})");
+        var lines = new List<string> { Size(s.Length), "Ø" + Size(s.Diameter) };
+        if (ShaftOutline.Usable(s.Bore)) lines.Add($"(Ø{N(s.Bore)})");
         return lines;
+    }
+
+    /// <summary>The distance from the left end, "?" while a length before it is missing.</summary>
+    private string Number(ShaftSpot spot)
+    {
+        if (spot.Index is not (var i and >= 0)) return N(spot.Position);
+        var s = Engine.Segments[i];
+        bool known = Engine.Segments.Take(i).All(o => ShaftOutline.Usable(o.Length)) && (spot.Distance != null || ShaftOutline.Usable(s.Length));
+        return known ? N(Engine.Segments.Take(i).Sum(o => o.Length) + (spot.Distance ?? s.Length / 2)) : "?";
     }
 
     protected override void OnParametersSet()
@@ -80,46 +183,78 @@
         parts = outline.Parts;
         double length = outline.Length, largest = outline.LargestDiameter;
 
+        // Whatever is not on the shaft, or not yet, is left out.
+        var bearings = Engine.Supports.Select(s => (s.Name, s.Type, Spot: Engine.Spot(s.Name))).Where(b => outline.Along(b.Spot) != null).ToList();
+        var loads = Engine.Loads.Select((l, i) => (Load: l, Index: i, Spot: Engine.Spot(l))).Where(l => outline.Along(l.Spot) != null).ToList();
+        var notches = Engine.Notches.Select((n, i) => (Notch: n, Index: i, Spot: Engine.Spot(n))).Where(n => outline.Along(n.Spot) != null).ToList();
+        double At(ShaftSpot spot) => outline.Along(spot)!.Value;
+
         // Whatever sits at the same place shares one dimension: a gear and the keyway under it.
-        var named = Engine.Supports.Select(s => (s.Position, s.Name))
-            .Concat(Engine.Loads.Select((l, i) => (l.Position, Name: Short(Engine.LoadLabel(i)))))
-            .Concat(Engine.Notches.Select((n, i) => (n.Position, Name: $"N{i + 1}")))
-            .GroupBy(p => Math.Round(p.Position, 6)).OrderBy(g => g.Key)
-            .Select(g => (At: g.Key, Name: string.Join(", ", g.Select(p => p.Name)))).ToList();
-        double[] placeWide = named.Select(p => Math.Max(Wide(p.Name), Wide(N(p.At)))).ToArray();
+        var named = bearings.Select(b => (b.Spot, b.Name, Fields: BearingFields(b.Name)))
+            .Concat(loads.Select(l => (l.Spot, Name: Short(Engine.LoadLabel(l.Index)), Fields: LoadFields(l.Index))))
+            .Concat(notches.Select(n => (n.Spot, Name: $"N{n.Index + 1}", Fields: NotchFields(n.Index))))
+            .GroupBy(p => Math.Round(At(p.Spot), 6)).OrderBy(g => g.Key)
+            .Select(g => (At: g.Key, Name: string.Join(", ", g.Select(p => p.Name)), Number: Number(g.First().Spot), Fields: Form ? string.Join(' ', g.Select(p => p.Fields)) : null)).ToList();
+        double[] placeWide = named.Select(p => Math.Max(Wide(p.Name), Wide(p.Number))).ToArray();
         double[] sizeWide = parts.Select((_, i) => Lines(i).Max(Wide)).ToArray();
 
         // Many parts need more paper rather than smaller lettering.
         W = Math.Max(720, Math.Max(placeWide.Sum(), sizeWide.Sum()) + Left + Edge + 8);
         Right = W - Edge;
         along = (Right - Left) / length;
-        double height = Math.Clamp(largest * along, 44, 130);
+        double height = ShaftShapes.Height(largest * along, largest, loads.Select(l => l.Load));
         scale = height / largest;
 
-        double Shaft(double at) => outline.SmallerDiameterAt(at) * scale / 2;
-        double Half(ShaftSpot spot, double most)
+        double Shaft(ShaftSpot spot) => outline.SmallerDiameterAt(At(spot)) * scale / 2;
+        // Half the width of a symbol: up to the edge of its segment, where that is near.
+        double Half(ShaftSpot spot, double most, double least = 6)
         {
             if (spot.StandsOn is not (var i and >= 0)) return most;
-            return Math.Clamp(Math.Min(spot.Position - parts[i].Start, parts[i].Start + parts[i].Length - spot.Position) * along, 6, most);
+            return Math.Clamp(Math.Min(At(spot) - parts[i].Start, parts[i].Start + parts[i].Length - At(spot)) * along, least, most);
         }
-        var reaches = ShaftShapes.Reaches(Engine.Loads, Engine.Loads.Select(l => Shaft(l.Position)).ToList(), scale, height / 2 + 30);
-        symbols = Engine.Supports.Select(s => new Symbol(ShaftShapes.Of(s.Type), X(s.Position), Shaft(s.Position), Shaft(s.Position) + 18, Half(Engine.Spot(s.Name), 10)))
-            .Concat(Engine.Loads.Select((l, i) => new Symbol(ShaftShapes.Of(l), X(l.Position), Shaft(l.Position), reaches[i], Half(Engine.Spot(l), 13))))
-            .Concat(Engine.Notches.Select(n => new Symbol(ShaftShapes.Of(n), X(n.Position), Shaft(n.Position), Shaft(n.Position), double.IsFinite(n.HoleDiameter) ? Math.Clamp(n.HoleDiameter * along / 2, 2.5, 9) : 2.5)))
-            .ToList();
-        places = named.Select(p => new Place(p.At, p.Name, symbols.Where(s => Math.Abs(s.X - X(p.At)) < 0.01).Max(s => Math.Max(s.Shaft, s.Reach)))).ToList();
+        var reaches = ShaftShapes.Reaches(loads.Select(l => l.Load).ToList(), loads.Select(l => Shaft(l.Spot)).ToList(), scale);
+        Symbol Standing(ShaftShape shape, ShaftSpot spot, double reach, string? fields)
+            => new(shape, X(At(spot)), Shaft(spot), reach, Half(spot, ShaftShapes.Half(shape, Shaft(spot))), reach, fields);
+        var standing = bearings.Select(b => Standing(ShaftShapes.Of(b.Type), b.Spot, Shaft(b.Spot) + ShaftShapes.Rise(Shaft(b.Spot)), BearingFields(b.Name)))
+            .Concat(loads.Select((l, k) => Standing(ShaftShapes.Of(l.Load), l.Spot, reaches[k], LoadFields(l.Index)))).ToList();
+        // A force entered by hand has no body that could be in the way.
+        var bodies = Enumerable.Range(0, standing.Count).Where(i => standing[i].Shape != ShaftShape.Force).ToList();
+        var narrowed = ShaftShapes.Apart(bodies.Select(i => standing[i].X).ToList(), bodies.Select(i => standing[i].Half).ToList());
+        for (int k = 0; k < bodies.Count; k++) standing[bodies[k]] = standing[bodies[k]] with { Half = narrowed[k] };
 
-        double top = Math.Max(height / 2, symbols.Select(s => s.Reach).DefaultIfEmpty(0).Max());
+        var solid = bodies.Select(i => (standing[i].X, standing[i].Half, standing[i].Reach)).ToList();
+        standing = standing.Select(s => s.Shape == ShaftShape.Force && ShaftShapes.Surface(s.X, s.Shaft, solid) is var on ? s with { Reach = on, Top = on } : s).ToList();
+
+        forces = Engine.Loads.Select(Engine.Resolve).ToList();
+        int Drawn(int load) => loads.FindIndex(o => o.Index == load) is var k and >= 0 ? bearings.Count + k : -1;
+        marks = ShaftShapes.Marks(forces.Select((f, i) => Drawn(i) is var k and >= 0 ? (f, standing[k].Shape == ShaftShape.Force, standing[k].X, standing[k].Reach) : ((ShaftLoad, bool, double, double)?)null).ToList(),
+            solid, named.Select(p => X(p.At)).ToList());
+        for (int i = 0; i < marks.Length; i++)
+            if (marks[i] is { } m) standing[Drawn(i)] = standing[Drawn(i)] with { Top = m.Top };
+        loadSymbols = forces.Select((_, i) => Drawn(i) is var k and >= 0 ? standing[k] : null).ToList();
+
+        // A keyway is as long as the hub on it, where there is one.
+        var cuts = notches.Select(n => new Symbol(ShaftShapes.Of(n.Notch), X(At(n.Spot)), Shaft(n.Spot), Shaft(n.Spot),
+            n.Notch.Type == ShaftNotchType.Keyway ? Half(n.Spot, Math.Max(ShaftShapes.Half(ShaftShape.Keyway, 0), loadSymbols.OfType<Symbol>().Where(s => s.Shape != ShaftShape.Force && Math.Abs(s.X - X(At(n.Spot))) < 0.01).Select(s => s.Half).DefaultIfEmpty(0).Max()), 3)
+                : double.IsFinite(n.Notch.HoleDiameter) ? Math.Clamp(n.Notch.HoleDiameter * along / 2, 2.5, 9) : 2.5, Shaft(n.Spot), NotchFields(n.Index))).ToList();
+        var cutHalf = ShaftShapes.Apart(cuts.Select(c => c.X).ToList(), cuts.Select(c => c.Half).ToList());
+        cuts = cuts.Select((c, i) => c.Shape == ShaftShape.Keyway ? c with { Half = cutHalf[i] } : c).ToList();
+        // The lower of two parts at one place stays in sight in front of the higher one.
+        symbols = standing.OrderByDescending(s => s.Reach).Concat(cuts).ToList();
+        places = named.Select(p => new Place(p.At, p.Name, p.Number, symbols.Where(s => Math.Abs(s.X - X(p.At)) < 0.01).Max(s => s.Top), p.Fields)).ToList();
+
+        double top = Math.Max(height / 2, symbols.Select(s => s.Top).DefaultIfEmpty(0).Max());
+        double bottom = Math.Max(height / 2, symbols.Select(s => s.Reach).DefaultIfEmpty(0).Max());
         placeX = Spread(places.Select(p => X(p.At)).ToArray(), placeWide, 2, W - 2);
         sizeX = Spread(parts.Select((_, i) => Middle(i)).ToArray(), sizeWide, Left + 2, Right - 2);
         rise = Room(placeX.Select((x, i) => x - X(places[i].At)));
         fall = Room(sizeX.Select((x, i) => x - Middle(i)));
         above = places.Count > 0 ? 50 + rise : 0;
         axis = above + 16 + top;
-        below = axis + top + 20;
+        below = axis + bottom + 20;
         whole = below + 19 + fall + 16 * Enumerable.Range(0, parts.Count).Max(i => Lines(i).Count);
-        H = whole + 24;
-        bores = string.Concat(parts.Select((p, i) => Walls(i)));
+        fillets = Fillets();
+        H = whole + (parts.Count > 1 ? 24 : 8);
     }
 
     /// <summary>The further lettering had to move, the more height its line needs to stay easy to follow.</summary>
@@ -130,11 +265,76 @@
     /// <summary>Hidden edges: the wall of the bore, and its end where the next segment has a smaller one or none.</summary>
     private string Walls(int i)
     {
-        double Bore(int at) => at >= 0 && at < parts.Count ? Engine.Segments[at].Bore * scale / 2 : 0;
+        double Bore(int at) => at >= 0 && at < parts.Count && Engine.Segments[at].Bore is var bore && bore > 0 && bore < parts[at].Diameter ? bore * scale / 2 : 0;
         double b = Bore(i), from = X(parts[i].Start), to = X(parts[i].Start + parts[i].Length);
         string End(double x, int next) => next >= 0 && next < parts.Count && Bore(next) < b
             ? P($"M{x} {axis - b}V{axis - Bore(next)}M{x} {axis + b}V{axis + Bore(next)}") : "";
         return b > 0 ? P($"M{from} {axis - b}H{to}M{from} {axis + b}H{to}") + End(from, i - 1) + End(to, i + 1) : "";
+    }
+
+    /// <summary>How far above the axis it stands: just inside the surface, or under the wall of the bore where that would cross it.</summary>
+    private double NumberUp(int i)
+    {
+        double up = R(i) - 15, wall = Engine.Segments[i].Bore * scale / 2;
+        return wall > up - 3 && wall < up + 14 && wall > 18 ? wall - 14 : up;
+    }
+
+    /// <summary>Where the number of the segment stands, clear of a groove or a hole; null where there is no room for it.</summary>
+    private double? NumberAt(int i)
+    {
+        double from = X(parts[i].Start), to = X(parts[i].Start + parts[i].Length);
+        if (to - from < 22 || R(i) < 10) return null;
+        double[] choices = [(from + to) / 2, from + 11, to - 11];
+        return choices.Cast<double?>().FirstOrDefault(x => symbols.All(s => s.Shape < ShaftShape.Keyway || s.Shape == ShaftShape.Keyway && R(i) >= 24 || Math.Abs(s.X - x!.Value) > s.Half + 9));
+    }
+
+    private record Rounded(bool Free, double X, double Y, double Step, double Corner, string Text);
+
+    /// <summary>
+    /// The fillet in the step after each segment. Its size stands beside the step, under the thinner segment or else under
+    /// the thicker one; where neither has room, a circle shows the corner while the field is in use.
+    /// </summary>
+    private List<Rounded?> Fillets()
+    {
+        var all = new List<Rounded?>();
+        for (int i = 0; i < parts.Count; i++)
+        {
+            all.Add(null);
+            if (i + 1 >= parts.Count) break;
+            var (a, b) = (Engine.Segments[i], Engine.Segments[i + 1]);
+            if (!(a.Diameter > 0 && b.Diameter > 0) || a.Diameter == b.Diameter) continue;
+            int thin = a.Diameter < b.Diameter ? i : i + 1;
+            string text = "r" + Size(a.FilletRadius);
+            double step = X(parts[i + 1].Start), wide = Wide(text) - 6;
+            foreach (int under in new[] { thin, thin == i ? i + 1 : i })
+            {
+                double x = step + (under == i ? -1 : 1) * (4 + wide / 2), y = axis + R(under) + 16;
+                bool free = wide + 8 < parts[under].Length * along && symbols.All(s => s.Reach <= s.Shaft || Math.Abs(s.X - x) > s.Half + wide / 2)
+                    && all.All(o => o is not { Free: true } || Math.Abs(o.Y - y) > 16 || Math.Abs(o.X - x) > (Wide(o.Text) - 6 + wide) / 2 + 4);
+                if (free || under == thin) all[i] = new(free, x, y, step, axis + R(thin), text);
+                if (free) break;
+            }
+        }
+        return all;
+    }
+
+    /// <summary>The fillet itself in both corners of a step: larger than it is where nobody could see it, and never higher than the step.</summary>
+    private (string Patch, string Arc, string? Fields)? Rounding(int i)
+    {
+        if (i + 1 >= parts.Count || parts[i].Open || parts[i + 1].Open || !(Engine.Segments[i].FilletRadius > 0)) return null;
+        int thin = R(i) < R(i + 1) ? i : i + 1, way = thin == i ? -1 : 1;
+        double step = X(parts[i + 1].Start), low = R(thin);
+        double r = Math.Min(Math.Clamp(Engine.Segments[i].FilletRadius * scale, 4, 14), Math.Min(Math.Abs(R(i) - R(i + 1)), parts[thin].Length * along / 2));
+        if (r < 1.5) return null;
+        string patch = "", arc = "";
+        foreach (int side in new[] { -1, 1 })
+        {
+            double corner = axis + side * low;
+            string curve = P($"M{step} {corner + side * r}Q{step} {corner} {step + way * r} {corner}");
+            arc += curve;
+            patch += curve + P($"v{-side}H{step - way}V{corner + side * r}Z");
+        }
+        return (patch, arc, Form ? $"{Fields("segment", i, "fillet")} {Fields("segment", thin, "length", "diameter", "bore")}" : null);
     }
 
     /// <summary>
@@ -160,10 +360,10 @@
     {
         double x = i < parts.Count ? X(parts[i].Start) : Right;
         double r = Math.Max(i > 0 ? R(i - 1) : 0, i < parts.Count ? R(i) : 0);
-        return P($"M{x} {axis + r + 2}V{(i == 0 || i == parts.Count ? whole : below) + 5}");
+        return P($"M{x} {axis + r + 2}V{(parts.Count > 1 && (i == 0 || i == parts.Count) ? whole : below) + 5}");
     }));
 
     private static string Tip(double x, double y, int way) => P($"M{x} {y}L{x - way * 8.0} {y - 2.4}L{x - way * 8.0} {y + 2.4}Z");
 
-    private string Description => $"The shaft with its sizes in mm: {parts.Count} segments, {N(outline.Length)} long. Below it the length and diameter of each segment, above it the distance of each part from the left end.";
+    private string Description => $"The shaft with its sizes in mm: {parts.Count} {(parts.Count == 1 ? "segment" : "segments")}{(Total == "?" ? "" : $", {Total} long")}. Below it the length and diameter of each segment, above it the distance of each part from the left end.";
 }

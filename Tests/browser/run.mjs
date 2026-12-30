@@ -130,7 +130,6 @@ async function checkDrawing(tab) {
             await new Promise(r => setTimeout(r, 20));
             const marked = [...document.querySelectorAll('.input-drawing .is-active')];
             if (!marked.length || marked.some(e => !ids(e).includes(id))) found.push(`${id} is not marked`);
-            if (marked.some(e => e.matches('.quiet'))) found.push(...covered(document));
         }
         return [...new Set(found)];
     }, overlaps.toString());
@@ -289,19 +288,19 @@ TESTS['a damaged link over results'] = async visitor => {
     await tab.until('the form with the reason', () => !document.getElementById('results-content') && document.querySelector('main .alert-danger'));
 };
 
-// The drawing has to follow the rows of the form, from the example shaft to the visitor's own one.
+// The form starts with one empty segment, and the drawing shows what the visitor has added and nothing else.
 TESTS['a shaft being filled in'] = async visitor => {
     const tab = await visitor.open(`${site.url}/shaft/`);
     await formIsUp(tab);
     const segments = () => tab.run(() => ({
         rows: document.querySelectorAll('main input[id^="segment-"][id$="-length"]').length,
-        example: document.querySelectorAll('.input-drawing rect.part').length,
+        parts: document.querySelectorAll('.input-drawing [data-field^="load"], .input-drawing [data-field^="bearing"], .input-drawing [data-field^="notch"]').length,
         own: document.querySelectorAll('.input-drawing rect.shaft-part').length,
         dashed: document.querySelectorAll('.input-drawing rect.shaft-part[stroke-dasharray]').length
     }));
-    for (let n = 3; n <= 12; n++) {
+    for (let n = 1; n <= 12; n++) {
         const s = await segments();
-        check(s.rows === n && s.example === n, `${s.rows} rows and ${s.example} segments in the example, not ${n}`);
+        check(s.rows === n && s.own === n && s.dashed === n && s.parts === 0, `not ${n} empty segments: ${JSON.stringify(s)}`);
         await checkDrawing(tab);
         check(await tab.run(() => document.querySelector('main .shaft-missing').innerText) === 'Still missing: bearing A, bearing B and a load.', 'the form does not say what is missing');
         if (n < 12) await press(tab, '+ Add segment');
@@ -309,7 +308,7 @@ TESTS['a shaft being filled in'] = async visitor => {
     }
     await fill(tab, { 'segment-1-length': 40, 'segment-1-diameter': 30, 'segment-3-diameter': 50 });
     const s = await segments();
-    check(s.example === 0 && s.own === 12 && s.dashed === 11, `own shaft: ${JSON.stringify(s)}`);
+    check(s.own === 12 && s.dashed === 11, `own shaft: ${JSON.stringify(s)}`);
     await checkDrawing(tab);
 
     // A gear put on a segment goes along when a segment before it gets longer.
@@ -332,6 +331,19 @@ TESTS['a shaft being filled in'] = async visitor => {
     check(await tab.run(() => !document.querySelector('main .shaft-missing')), 'the form still misses something');
     await checkDrawing(tab);
 
+    // Every size stands in the drawing, also while no field is in use, and "?" for one that is missing.
+    const lettering = () => tab.run(() => [...document.querySelectorAll('.input-drawing text')].map(t => t.textContent.trim()));
+    let written = await lettering();
+    for (const text of ['40', 'Ø30', '?', 'Ø?', 'Ø50', '20', 'A, Coupling 1', 'Gear 2, N1']) check(written.includes(text), `the drawing does not show "${text}": ${written.join(' | ')}`);
+
+    // A bore with solid shaft on both sides cannot be made. The form says so at once.
+    const closed = () => tab.run(() => document.querySelector('main .shaft-row .alert-warning')?.innerText.trim() ?? '');
+    await fill(tab, { 'segment-2-diameter': 40, 'segment-2-bore': 8 });
+    check((await closed()).includes('Segment 2: the bore cannot be made'), 'the form accepts a bore that no tool reaches');
+    await fill(tab, { 'segment-3-bore': 8 });
+    check(await closed() === '', `the form still refuses a bore that is open at one end: ${await closed()}`);
+    await fill(tab, { 'segment-2-bore': 0, 'segment-3-bore': 0, 'segment-2-diameter': 0 });
+
     // A bore in one segment is drawn there only, until it is given to all of them.
     const bores = () => tab.run(() => document.querySelectorAll('.input-drawing path.shaft-bore').length);
     await fill(tab, { 'notch-3-hole': 6, 'segment-1-bore': 12 });
@@ -346,6 +358,8 @@ TESTS['a shaft being filled in'] = async visitor => {
     check(await place() === 'x = 70 mm', `the gear is at ${await place()}, not in the middle of segment 2`);
     await fill(tab, { 'segment-1-length': 55, 'load-2-position': 12.5 });
     check(await place() === 'x = 67.5 mm', `the gear is at ${await place()} and did not go along`);
+    written = await lettering();
+    for (const text of ['55', '60', '50', '165', '67.5', '(Ø12)']) check(written.includes(text), `the drawing does not show "${text}": ${written.join(' | ')}`);
     await checkDrawing(tab);
     await checkPhone(tab, 'half a shaft');
 
@@ -363,6 +377,13 @@ TESTS['a shaft being filled in'] = async visitor => {
     await tab.until('the gear on the last segment', () => !document.querySelector('main .shaft-loose #load-2-segment') && document.getElementById('load-2-pitch-diameter').value === '77');
     await tab.run(() => document.querySelector('main button[aria-label="Remove Bearing A"]').click());
     await tab.until('bearing A missing', () => document.querySelector('main .shaft-missing')?.innerText === 'Still missing: bearing A.');
+    check(!/[.;][A-Z]/.test(await tab.run(() => document.querySelector('.diagram-caption').innerText)), 'two sentences of the caption run together');
+
+    // Clear goes back to one empty segment, without a word about a part that is gone.
+    await press(tab, 'Clear');
+    await tab.until('one empty segment again', () => document.querySelectorAll('.input-drawing rect.shaft-part').length === 1);
+    const cleared = await segments(), note = await tab.run(() => document.querySelector('[data-drawing-note]').textContent);
+    check(cleared.rows === 1 && cleared.dashed === 1 && cleared.parts === 0 && note === '', `after Clear: ${JSON.stringify(cleared)} "${note}"`);
 };
 
 // ============ RUNNING THEM ============

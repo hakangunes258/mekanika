@@ -777,13 +777,18 @@ select:focus {
 
 .input-drawing [data-drawing-note]:not(:empty) + .drawing-hint { display: none; }
 
-/* A dimension that would crowd the picture shows only while its field is in use. */
-.input-drawing .quiet:not(.is-active) { display: none; }
 .input-drawing .is-active .shaft-part { fill: #9fd0ee; stroke: #0077be; }
+.input-drawing .is-active .shaft-fillet { fill: #9fd0ee; }
+/* A fillet without room for its size: the corner is ringed while its field is in use. */
+.input-drawing .dim:not(.is-active) .shaft-corner { opacity: 0; }
+
+/* Under a drawing as wide as the page the sentence takes one line. */
+@media (min-width: 761px) {
+    .drawing-scroll + .drawing-note { min-height: 20px; }
+}
 
 /* A long shaft on a phone: scrolled sideways rather than shrunk until nobody can read it. */
 .drawing-scroll { overflow-x: auto; }
-.drawing-scroll svg { min-width: 520px; }
 
 /* Two drawings side by side in a card across the whole form. */
 .drawing-pair {

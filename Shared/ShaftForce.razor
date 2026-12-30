@@ -1,0 +1,55 @@
+@* The force of a load, above the part it acts on: an arrow up or down for F_y, one along the shaft for F_x, and a
+   circle for F_z with a dot towards the viewer or a cross away. Beside each other, so that none hides another or the
+   keyway under the part. *@
+@using MechanicalCalculatorWeb.Services
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+@if (Mark is { } m)
+{
+    double top = Axis - Reach, foot = Axis - m.Level, middle = foot - 14;
+    bool upright = m.Open || Force.ForceY != 0;
+    double z = upright ? X + m.Side * 15 : X, along = upright || Force.ForceZ != 0 ? X - m.Side * 20 : X;
+    @if (upright)
+    {
+        <path d="@P($"M{X} {foot - 27}V{top - 1}")" fill="none" stroke="@Blue" stroke-width="2" stroke-dasharray="@(m.Open ? "3 3" : null)" />
+    }
+    else if (m.Level > Reach + 1)
+    {
+        <path d="@P($"M{X} {foot - 5}V{top}")" fill="none" stroke="@Blue" stroke-width="0.9" />
+    }
+    @if (Force.ForceY != 0)
+    {
+        <path d="@(Force.ForceY < 0 ? P($"M{X} {top}l-5 -10h10Z") : P($"M{X} {foot - 29}l-5 10h10Z"))" fill="@Blue" />
+    }
+    @if (Force.ForceX != 0)
+    {
+        int way = Force.ForceX > 0 ? 1 : -1;
+        <path d="@P($"M{along - way * 10} {middle}h{way * 14}")" fill="none" stroke="@Blue" stroke-width="2" />
+        <path d="@P($"M{along + way * 10} {middle}l{-way * 9} -4.5v9Z")" fill="@Blue" />
+    }
+    @if (Force.ForceZ != 0)
+    {
+        <circle cx="@F(z)" cy="@F(middle)" r="7" fill="#fff" stroke="@Blue" stroke-width="2" />
+        @if (Force.ForceZ > 0)
+        {
+            <circle cx="@F(z)" cy="@F(middle)" r="2.5" fill="@Blue" />
+        }
+        else
+        {
+            <path d="@P($"M{z - 4.5} {middle - 4.5}l9 9M{z + 4.5} {middle - 4.5}l-9 9")" fill="none" stroke="@Blue" stroke-width="2" />
+        }
+    }
+}
+
+@code {
+    private const string Blue = "#0077be";
+
+    /// <summary>The load as the forces it comes down to.</summary>
+    [Parameter, EditorRequired] public ShaftLoad Force { get; set; } = new();
+    /// <summary>Where the arrows stand; null when there is nothing to draw.</summary>
+    [Parameter] public ShaftShapes.ForceMark? Mark { get; set; }
+    [Parameter] public double X { get; set; }
+    [Parameter] public double Axis { get; set; }
+    /// <summary>How far the part under it reaches from the axis.</summary>
+    [Parameter] public double Reach { get; set; }
+}

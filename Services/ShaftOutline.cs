@@ -1,7 +1,7 @@
 namespace MechanicalCalculatorWeb.Services;
 
 /// <summary>
-/// The shaft as the form draws it while it is still being filled in. A segment without a length or a
+/// The shaft as the form draws it, from the empty form on. A segment without a usable length or
 /// diameter gets a stand-in, so that a new segment is seen at once and in its place. Only the drawing
 /// uses these sizes; the calculation asks for every one of them.
 /// </summary>
@@ -19,14 +19,12 @@ public class ShaftOutline
 
     private readonly List<ShaftSegment> segments;
 
-    /// <summary>At least one size is entered, or something sits on a segment, and no size is out of range.</summary>
-    public static bool CanDraw(List<ShaftSegment> segments, bool occupied = false)
-        => (occupied || segments.Any(s => s.Length > 0 || s.Diameter > 0))
-           && segments.All(s => s.Length is >= 0 and <= ShaftEngine.MaxDimension && s.Diameter is >= 0 and <= ShaftEngine.MaxDimension);
+    /// <summary>A size that can be drawn. Any other one counts as missing.</summary>
+    public static bool Usable(double size) => size is > 0 and <= ShaftEngine.MaxDimension;
 
-    public ShaftOutline(List<ShaftSegment> segments)
+    public ShaftOutline(List<ShaftSegment> shaft)
     {
-        this.segments = segments;
+        segments = shaft.Select(s => new ShaftSegment { Length = Usable(s.Length) ? s.Length : 0, Diameter = Usable(s.Diameter) ? s.Diameter : 0 }).ToList();
         var lengths = segments.Where(s => s.Length > 0).Select(s => s.Length).ToList();
         var diameters = segments.Where(s => s.Diameter > 0).Select(s => s.Diameter).ToList();
         double length = lengths.Count > 0 ? lengths.Average() : diameters.Count > 0 ? diameters.Average() : 40;

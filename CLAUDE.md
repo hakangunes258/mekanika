@@ -2650,6 +2650,8 @@ for 2,2, so it errs safe, and the page says so per shoulder.
 **The bore belongs to the segment** (`ShaftSegment.Bore`, 0 = solid); there is no bore of the whole shaft.
 At a step `LargerBoreAt` goes with `SmallerDiameterAt`. An old link's `bore` is given to every segment. The
 corner where the bore changes has no stress concentration of its own, and a remark says so.
+**A bore must reach one end of the shaft** (Dec 2026, the user's find): `BoreProblem(i)` refuses one with solid
+segments on both sides, and the form says so while typing. One wider than the way in is only a remark.
 
 **A hole across the shaft is a notch, `ShaftNotchType.TransverseHole`** (Dec 2026). `ShaftFatigue.TransverseHole`
 holds own fits to Shigley's Table A-16 (the publisher's appendix A is public); the table itself is not in the
@@ -2710,7 +2712,10 @@ user's idea). Each segment opens a palette of small pictures; a part is one line
   `shell.js` unfolds first. A click on a segment in the drawing opens its palette.
 - **`Shared/ShaftSymbol.razor` draws the parts as an assembly drawing does**, cut above and below the whole
   shaft, for the drawing, the palette and the lines alike. A new element needs a `ShaftShape` and a tile.
-  They are symbols: `ShaftShapes.Reaches` keeps gears in proportion to each other, not to the shaft.
+  They are symbols. `ShaftShapes` holds the layout of both drawings of the shaft: `Height` lowers the shaft so that a
+  large gear stays in proportion to it, `Apart` narrows parts that stand close together, `Marks` puts the arrows.
+- **The forces (`Shared/ShaftForce.razor`) stand above the part, never on the axis**, where the keyway is: F_y an
+  arrow up or down, F_x one along the shaft, F_z the circle beside them. They go higher when a neighbour is in the way.
 - The lettering in `Sketch` looks for free room (`Free`), and the height of the picture follows from it.
 - A link carries the segment number and also the position from the left end. An old link has only the latter.
 - `Example()` has plain positions, which the tests change; the page puts them on segments.
@@ -3827,12 +3832,14 @@ block. Those parts are now styled only in `app.css` and `modern-icons.css`, and
   new module. Mark in blue, not in orange.
 - **Fixed proportions, never to scale**, and the page says so. Values are printed at the symbols. The
   shaft and the tolerance chain are the exceptions: they are drawn from the user's own lengths.
-- **The shaft is drawn from the first size on.** `Services/ShaftOutline.cs` gives a segment without a length or
-  a diameter a dashed stand-in, and the note names what is missing. Entered positions do not count that
-  stand-in length (`Along`). Only the drawing uses it, never the engine. Before any size is typed, the example
-  has as many segments as the form.
+- **The shaft form starts with one empty segment, and the drawing shows only what the visitor has added**, no
+  example parts (the user's wish, Dec 2026); the caption explains only what is there. `Services/ShaftOutline.cs`
+  gives a segment without a usable length or diameter a dashed stand-in, and the note names what is missing.
+  Entered positions do not count that stand-in length (`Along`). Only the drawing uses it, never the engine.
 - `Derived` is for a dimension that follows from a field (D_e, D_i from D_m): the field does not mark it.
-  `Quiet` is for one that shows only while its field is in use (the shaft, where all would not fit).
+- **The shaft's sizes always stand in its drawing**, "?" for a missing one. `ShaftSizesDrawing` is one component for
+  the form (`Form`: fields, forces, clicks) and the results; `Sketch` on the page draws only the result with the
+  governing section. Dimensions shown only while their field was in use were read as missing.
 - **Every drawing of the form also stands with the results and goes into the PDF.** A page declares each one
   once, as a `RenderFragment` (`DimensionDrawing`, `TravelDrawing` …), and shows it on the form and under the results
   table it explains, in a `<div>` with its own `.field-note`. Limits and fits, the tolerance chain and the shaft have
@@ -4154,8 +4161,8 @@ Aggressive:
 
 ---
 
-**Last Updated:** 2026-12-26
-**Template Version:** 3.31 (PDF: tables with their own columns, and every drawing of the form)
+**Last Updated:** 2026-12-28
+**Template Version:** 3.34 (the shaft form starts with one empty segment)
 **Standard Format:** `Pages/KeyConnection.razor` + `Services/KeyConnectionEngine.cs`
 **Contact:** contact@mekanika.org
 **YouTube:** youtube@mekanika.org

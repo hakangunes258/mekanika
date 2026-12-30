@@ -7,7 +7,7 @@
 {
     case ShaftShape.Keyway:
         double tall = Math.Min(10, Shaft * 0.7);
-        <rect class="shaft-part" x="@F(X - 13)" y="@F(Axis - tall / 2)" width="26" height="@F(tall)" rx="@F(tall / 2)" fill="#fff" stroke="@Cut" stroke-width="1.5" />
+        <rect class="shaft-part" x="@F(X - Half)" y="@F(Axis - tall / 2)" width="@F(2 * Half)" height="@F(tall)" rx="@F(Math.Min(Half, tall / 2))" fill="#fff" stroke="@Cut" stroke-width="1.5" />
         break;
     case ShaftShape.Ring:
         double deep = Math.Min(5, Shaft * 0.35);

@@ -4,7 +4,7 @@
    its first extension line, or of its line when it is horizontal. Beside sets the text level next to a
    short vertical dimension. Both put the text on the other side with Flip. *@
 
-<g class="@(Quiet ? "dim quiet" : "dim")" data-field="@(Derived ? null : Field)" data-goto="@(Derived ? Field : null)" data-note="@Note">
+<g class="dim" data-field="@(Derived ? null : Field)" data-goto="@(Derived ? Field : null)" data-note="@Note">
     <path class="dim-hit" d="@HitPath" />
     <path class="dim-ext" d="@ExtensionPath" />
     <path class="dim-line" d="@LinePath" />
@@ -17,8 +17,6 @@
     /// <summary>The id of the input this dimension belongs to.</summary>
     [Parameter] public string? Field { get; set; }
     /// <summary>Not an input itself but worked out from Field: a click still goes there, but the field does not mark it.</summary>
-    /// <summary>Only shown while its field is in use, where all of them would not fit.</summary>
-    [Parameter] public bool Quiet { get; set; }
     [Parameter] public bool Derived { get; set; }
     [Parameter] public string? Note { get; set; }
     [Parameter] public string Symbol { get; set; } = "";

@@ -45,21 +45,26 @@ public class ShaftOutlineTests
     }
 
     [Fact]
-    public void One_size_is_enough_to_draw()
+    public void Any_shaft_can_be_drawn()
     {
-        Assert.False(ShaftOutline.CanDraw(Shaft((0, 0), (0, 0))));
-        Assert.True(ShaftOutline.CanDraw(Shaft((0, 0), (50, 0))));
-        Assert.True(ShaftOutline.CanDraw(Shaft((0, 30), (0, 0))));
-        Assert.False(ShaftOutline.CanDraw(Shaft((50, 30), (-1, 30))));
-        Assert.False(ShaftOutline.CanDraw(Shaft((50, 30), (double.NaN, 30))));
+        foreach (var shaft in new[] { Shaft((0, 0)), Shaft((0, 0), (50, 0)), Shaft((0, 30), (0, 0)), Shaft((0, 0), (0, 0)) })
+            Assert.All(new ShaftOutline(shaft).Parts, p => Assert.True(p.Open && p.Length > 0 && p.Diameter > 0));
 
-        // Something on a segment is reason enough to draw it, before any size.
-        Assert.True(ShaftOutline.CanDraw(Shaft((0, 0), (0, 0)), occupied: true));
-        Assert.False(ShaftOutline.CanDraw(Shaft((0, 0), (-1, 0)), occupied: true));
-
-        foreach (var shaft in new[] { Shaft((0, 0), (50, 0)), Shaft((0, 30), (0, 0)), Shaft((0, 0), (0, 0)) })
-            Assert.All(new ShaftOutline(shaft).Parts, p => Assert.True(p.Length > 0 && p.Diameter > 0));
+        // A size nobody can draw counts as missing.
+        foreach (double wrong in new[] { -1, double.NaN, double.PositiveInfinity, 1e300 })
+        {
+            var outline = new ShaftOutline(Shaft((50, 30), (wrong, 40), (70, wrong)));
+            Assert.Equal(new[] { 50.0, 60, 70 }, outline.Parts.Select(p => p.Length));
+            Assert.Equal(new[] { 30.0, 40, 40 }, outline.Parts.Select(p => p.Diameter));
+            Assert.Equal("Dashed: length still missing for segment 2, diameter for segment 3.", outline.Missing);
+            Assert.Equal(120, outline.Along(60), 9);
+        }
     }
+
+    /// <summary>A damaged link must not leave a form without a segment: there would be nothing to add one after.</summary>
+    [Fact]
+    public void A_link_without_segments_leaves_one()
+        => Assert.Single(ShaftShare.Read(new CalculationState("shaft")).Segments);
 
     [Fact]
     public void The_sentence_names_what_is_missing()

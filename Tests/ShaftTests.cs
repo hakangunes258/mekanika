@@ -1181,6 +1181,29 @@ public class ShaftTests
         Assert.DoesNotContain(Calculated(e => e.BoreThrough(10)).Remarks(), n => n.Contains("The bore changes"));
     }
 
+    /// <summary>A bore needs a way in from one end. Bores of the example's five segments, and which of them cannot be made or are recesses.</summary>
+    [Theory]
+    [InlineData("0 0 0 0 0", "", "")]
+    [InlineData("0 10 0 0 0", "2", "")]
+    [InlineData("0 10 12 0 8", "2 3", "")]
+    [InlineData("8 10 12 0 0", "", "2, 3")]     // from the left, through 8 mm
+    [InlineData("12 10 8 0 0", "", "")]
+    [InlineData("0 0 8 10 12", "", "")]
+    [InlineData("8 12 10 10 10", "", "2")]
+    [InlineData("8 12 12 12 12", "", "")]       // from the right
+    public void A_bore_needs_a_way_in(string bores, string closed, string recesses)
+    {
+        var e = ExampleAsForces();
+        e.Material = Steel(650, 430);
+        foreach (var (s, b) in e.Segments.Zip(bores.Split(' ').Select(double.Parse))) s.Bore = b;
+        Assert.Equal(closed, string.Join(' ', Enumerable.Range(0, 5).Where(i => e.BoreProblem(i) != null).Select(i => i + 1)));
+        Assert.Equal(closed == "" ? [] : closed.Split(' '), e.Validate().Where(m => m.Contains("bore cannot be made")).Select(m => m["Segment ".Length..m.IndexOf(':')]));
+        if (closed != "") return;
+        e.Calculate();
+        var remark = e.Remarks().SingleOrDefault(n => n.Contains("wider than the way in"));
+        Assert.Equal(recesses == "" ? null : $"The bore of segment {recesses} is wider", remark?[..remark.IndexOf(" than the way")]);
+    }
+
     // ============ HOLE ACROSS THE SHAFT ============
 
     /// <summary>

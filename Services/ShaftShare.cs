@@ -123,6 +123,7 @@ public static class ShaftShare
         // Clamped: the counts come off a URL.
         for (int i = 0; i < Math.Clamp(s.GetInt("n"), 0, ShaftEngine.MaxSegments); i++)
             e.Segments.Add(new() { Length = s.GetDouble($"s{i}.l"), Diameter = s.GetDouble($"s{i}.d"), Bore = s.GetDouble($"s{i}.b", through), FilletRadius = s.GetDouble($"s{i}.r") });
+        if (e.Segments.Count == 0) e.Segments.Add(new());   // a damaged link: the form needs one to go on from
         for (int i = 0; i < Math.Clamp(s.GetInt("nl"), 0, ShaftEngine.MaxLoads); i++)
         {
             string k = $"l{i}.";
