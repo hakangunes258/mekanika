@@ -337,6 +337,7 @@ else
                 <span>Save as PDF</span>
             }
         </button>
+        <Viewer3D Module="o-ring" Parameters="@Build3dParameters()" />
         <ShareCalculation Module="o-ring" State="@BuildShareState()" />
         <SaveCalculation Module="o-ring" State="@BuildShareState()" />
     </div>
@@ -961,4 +962,14 @@ else
             isSavingPdf = false;
         }
     }
+
+    /// <summary>What the 3D view draws: the sizes of this calculation, read by the builder in viewer3d.js.</summary>
+    private object Build3dParameters() => ORing3d(engine.States[0]);
+
+    private object ORing3d(ORingState s) => new
+    {
+        kind = engine.Arrangement.ToString(), section = (s.SectionMin + s.SectionMax) / 2, depth = (s.DepthMin + s.DepthMax) / 2, w = engine.IsFace ? (engine.FaceOuter.Nominal - engine.FaceInner.Nominal) / 2 : engine.Width.Nominal,
+        bore = engine.Bore.Nominal, shaft = engine.Shaft.Nominal, groove = engine.Groove.Nominal, faceInner = engine.FaceInner.Nominal, faceOuter = engine.FaceOuter.Nominal,
+        gap = engine.JointGap, inside = engine.RingInside, backup = engine.BackupRing
+    };
 }

@@ -233,6 +233,10 @@ else
                 <span>Save as PDF</span>
             }
         </button>
+        @if (bearingBore > 0)
+        {
+            <Viewer3D Module="roller-bearing" Parameters="@Build3dParameters()" />
+        }
         <ShareCalculation Module="roller-bearing" State="@BuildShareState()" />
         <SaveCalculation Module="roller-bearing" State="@BuildShareState()" />
     </div>
@@ -930,4 +934,10 @@ else
             isSavingPdf = false;
         }
     }
+
+    /// <summary>What the 3D view draws: the sizes of this calculation, read by the builder in viewer3d.js.</summary>
+    private object Build3dParameters() => new
+    {
+        name = selectedBearingName, d = bearingBore, outside = bearingOuter, B = bearingWidth, tapered = selectedBearingType != "Cylindrical", e = eFactor
+    };
 }

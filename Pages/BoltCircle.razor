@@ -232,6 +232,7 @@ else
                 <span>Save as PDF</span>
             }
         </button>
+        <Viewer3D Module="bolt-circle" Parameters="@Build3dParameters()" />
         <ShareCalculation Module="bolt-circle" State="@BuildShareState()" />
         <SaveCalculation Module="bolt-circle" State="@BuildShareState()" />
     </div>
@@ -795,4 +796,14 @@ else
             isSavingPdf = false;
         }
     }
+
+    /// <summary>What the 3D view draws: the sizes of this calculation, read by the builder in viewer3d.js.</summary>
+    private object Build3dParameters() => new
+    {
+        n = engine.BoltCount, Dt = engine.PitchCircle, Do = engine.InterfaceOuter, Di = engine.InterfaceInner, h1 = engine.Thickness1, h2 = engine.Thickness2,
+        hole = engine.HoleDiameter, first = engine.FirstBoltAngle, d = engine.Bolt.d, P = engine.Bolt.P_coarse, k = engine.Bolt.k, s = engine.Bolt.s, dw = engine.Bolt.dw,
+        socket = engine.BoltStandard == "socket", tapped = engine.Tapped, engagement = engine.Engagement, mNut = engine.Bolt.m_nut,
+        sNut = BoltService.GetBolt("ISO4014", engine.BoltSize)?.s ?? 0, shank = engine.ShankLength,
+        worst = engine.Bolts.Any(b => b.Axial < engine.MaxAxial - 1e-6 * Math.Abs(engine.MaxAxial)) ? engine.AxialBolt : 0
+    };
 }

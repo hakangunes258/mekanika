@@ -248,6 +248,7 @@ else
                 <span>Save as PDF</span>
             }
         </button>
+        <Viewer3D Module="spline" Parameters="@Build3dParameters()" />
         <ShareCalculation Module="spline" State="@BuildShareState()" />
         <SaveCalculation Module="spline" State="@BuildShareState()" />
     </div>
@@ -759,4 +760,12 @@ else
             isSavingPdf = false;
         }
     }
+
+    /// <summary>What the 3D view draws: the sizes of this calculation, read by the builder in viewer3d.js.</summary>
+    private object Build3dParameters() => new
+    {
+        z = engine.Teeth, L = engine.Length, bore = engine.Bore, Do = engine.HubOutside,
+        da1 = engine.ShaftTip, df1 = engine.ShaftRoot, da2 = engine.HubTip, df2 = engine.HubRoot,
+        key = engine.IsInvolute ? 0 : engine.KeyWidth, tooth = engine.ShaftTooth, pitch = engine.PitchDiameter, @base = engine.BaseDiameter
+    };
 }

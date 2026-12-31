@@ -875,6 +875,7 @@ else
                 <span>Save as PDF</span>
             }
         </button>
+        <Viewer3D Module="single-bolt" Parameters="@Build3dParameters()" />
         <ShareCalculation Module="single-bolt" State="@BuildShareState()" />
         <SaveCalculation Module="single-bolt" State="@BuildShareState()" />
     </div>
@@ -3313,4 +3314,15 @@ else
 
     }
 
+
+    /// <summary>What the 3D view draws: the sizes of this calculation, read by the builder in viewer3d.js.</summary>
+    private object Build3dParameters() => new
+    {
+        d = result?.d ?? 0, P = result?.P ?? 0, k = selectedBolt?.k ?? 0, s = selectedBolt?.s ?? 0, dw = selectedBolt?.dw ?? 0, l = boltLength,
+        socket = boltStandard == "DIN912", tapped = input.JointType == JointType.TappedHole, shank = input.ShankLength,
+        mNut = selectedBolt?.m_nut ?? 0, sNut = BoltService.GetBolt("ISO4014", input.BoltSize)?.s ?? 0,
+        hole = holeDiameter, parts = clampedParts.Select(c => c.Thickness).ToArray(), Da = clampedPartsOuterDiameter,
+        w1 = input.UseWasherUnderHead ? selectedWasher?.h ?? 0 : 0, w2 = input.UseWasherUnderNut && input.JointType == JointType.ThroughHole ? selectedWasher?.h ?? 0 : 0,
+        wd1 = selectedWasher?.d1 ?? 0, wd2 = selectedWasher?.d2 ?? 0
+    };
 }

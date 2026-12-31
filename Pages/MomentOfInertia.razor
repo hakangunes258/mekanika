@@ -181,6 +181,7 @@ else
                 <span>Save as PDF</span>
             }
         </button>
+        <Viewer3D Module="moment-of-inertia" Parameters="@Build3dParameters()" />
         <ShareCalculation Module="moment-of-inertia" State="@BuildShareState()" />
         <SaveCalculation Module="moment-of-inertia" State="@BuildShareState()" />
     </div>
@@ -1496,4 +1497,23 @@ else
             _ => "<p>Select a shape to see formulas</p>"
         };
     }
+
+    /// <summary>What the 3D view draws: the sizes of this calculation, read by the builder in viewer3d.js.</summary>
+    private object Build3dParameters() => Section3d(engine.SelectedShape switch
+    {
+        ShapeType.Rectangle => (engine.Width, engine.Height, 0, 0),
+        ShapeType.HollowRectangle => (engine.Width, engine.Height, 0, 0),
+        ShapeType.Circle or ShapeType.HollowCircle => (engine.Diameter, engine.Diameter, 0, 0),
+        ShapeType.IBeam => (engine.FlangeWidth, engine.TotalHeight, engine.FlangeThickness, engine.WebThickness),
+        ShapeType.CChannel => (engine.ChannelWidth, engine.ChannelHeight, engine.ChannelFlangeThickness, engine.ChannelWebThickness),
+        ShapeType.TSection => (engine.TFlangeWidth, engine.THeight, engine.TFlangeThickness, engine.TStemThickness),
+        _ => (engine.LegWidth, engine.LegHeight, engine.LegThickness, engine.LegThickness)
+    });
+
+    private object Section3d((double B, double H, double Flange, double Web) s) => new
+    {
+        shape = engine.SelectedShape.ToString(), b = s.B, h = s.H, tf = s.Flange, tw = s.Web,
+        bi = engine.SelectedShape == ShapeType.HollowCircle ? engine.InnerDiameter : engine.InnerWidth, hi = engine.InnerHeight, length = engine.Length,
+        cx = engine.DistanceToLeftFiber, cy = engine.DistanceToBottomFiber, angle = engine.PrincipalAngle
+    };
 }

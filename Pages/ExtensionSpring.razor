@@ -322,6 +322,7 @@ else
                 <span>Save as PDF</span>
             }
         </button>
+        <Viewer3D Module="extension-spring" Parameters="@Build3dParameters()" />
         <ShareCalculation Module="extension-spring" State="@BuildShareState()" />
         <SaveCalculation Module="extension-spring" State="@BuildShareState()" />
     </div>
@@ -957,6 +958,13 @@ else
     }
 
     // SEO Helper Methods
+
+    /// <summary>What the 3D view draws: the sizes of this calculation, read by the builder in viewer3d.js.</summary>
+    private object Build3dParameters() => new
+    {
+        d = engine.WireDiameter, Dm = engine.MeanCoilDiameter, n = engine.ActiveCoils, Lk = engine.BodyLength, LH1 = engine.HookLength1, LH2 = engine.HookLength2,
+        hook = engine.HookType, s1 = engine.Deflection1, s2 = engine.Deflection2
+    };
 }
 
 <style>

@@ -264,6 +264,7 @@ else
                 <span>Save as PDF</span>
             }
         </button>
+        <Viewer3D Module="clamp-connection" Parameters="@Build3dParameters()" />
         <ShareCalculation Module="clamp-connection" State="@BuildShareState()" />
         <SaveCalculation Module="clamp-connection" State="@BuildShareState()" />
     </div>
@@ -870,4 +871,13 @@ else
             isSavingPdf = false;
         }
     }
+
+    /// <summary>What the 3D view draws: the sizes of this calculation, read by the builder in viewer3d.js.</summary>
+    private object Build3dParameters() => Clamp3d(BoltService.MetricBolts.FirstOrDefault(b => b.d == engine.BoltDiameter));
+
+    private object Clamp3d(BoltDimension? bolt) => new
+    {
+        d = engine.ShaftDiameter, Da = engine.ClampOuterDiameter, L = engine.ClampLength, b = engine.SlitWidth, n = engine.NumberOfBolts,
+        M = engine.BoltDiameter, P = engine.ThreadPitch, s = bolt?.s ?? 0, k = bolt?.k ?? 0, mNut = bolt?.m_nut ?? 0
+    };
 }

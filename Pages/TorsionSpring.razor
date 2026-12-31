@@ -264,6 +264,7 @@ else
                 <span>Save as PDF</span>
             }
         </button>
+        <Viewer3D Module="torsion-spring" Parameters="@Build3dParameters()" />
         <ShareCalculation Module="torsion-spring" State="@BuildShareState()" />
         <SaveCalculation Module="torsion-spring" State="@BuildShareState()" />
     </div>
@@ -926,4 +927,12 @@ else
             isSavingPdf = false;
         }
     }
+
+    /// <summary>What the 3D view draws: the sizes of this calculation, read by the builder in viewer3d.js.</summary>
+    private object Build3dParameters() => new
+    {
+        d = engine.WireDiameter, Dm = engine.MeanCoilDiameter, n = engine.ActiveCoils, Lk = engine.BodyLength, l1 = engine.Leg1Length, l2 = engine.Leg2Length,
+        legs = engine.LegType, left = engine.WindingDirection == "Left", opening = engine.LoadDirection != "Closing", mandrel = engine.MandrelDiameter,
+        a1 = engine.Angle1, a2 = engine.Angle2
+    };
 }

@@ -335,6 +335,7 @@ else
                 <span>Save as PDF</span>
             }
         </button>
+        <Viewer3D Module="shaft" Parameters="@Build3dParameters()" />
         <ShareCalculation Module="shaft" State="@BuildShareState()" />
         <SaveCalculation Module="shaft" State="@BuildShareState()" />
     </div>
@@ -1920,4 +1921,21 @@ else
             isSavingPdf = false;
         }
     }
+
+    /// <summary>What the 3D view draws: the sizes of this calculation, read by the builder in viewer3d.js.</summary>
+    private object Build3dParameters() => new
+    {
+        segments = engine.Segments.Select(s => new { l = s.Length, d = s.Diameter, bore = s.Bore, fillet = s.FilletRadius }).ToArray(),
+        bearings = engine.Supports.Select(s => new { x = s.Position, type = s.Type.ToString() }).ToArray(),
+        loads = engine.Loads.Select(l => new
+        {
+            kind = l.Kind.ToString(), pull = l.PullType.ToString(), x = l.Position, d = l.Diameter, cone = l.ConeAngle, tipRight = l.TipRight,
+            fx = l.ForceX, fy = l.ForceY, fz = l.ForceZ
+        }).ToArray(),
+        notches = engine.Notches.Select(n =>
+        {
+            var key = engine.Spot(n).StandsOn is var on and >= 0 ? KeyConnectionEngine.GetStandardKey(engine.Segments[on].Diameter) : null;
+            return new { type = n.Type.ToString(), x = n.Position, root = n.RootDiameter, hole = n.HoleDiameter, width = key?.Width ?? 0, depth = key?.DepthShaft ?? 0 };
+        }).ToArray()
+    };
 }

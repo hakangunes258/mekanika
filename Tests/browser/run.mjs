@@ -229,9 +229,11 @@ for (const [name, spec] of Object.entries(CALCULATORS)) TESTS[name] = async (vis
     const beside = [...new Set(report.top)].filter(t => t !== 'Calculation Report');
     check(!beside.length, `the PDF prints over its page header: ${beside.join(', ')}`);
 
-    if (spec.view3d) {
+    if (!spec.flat) {
         await tab.run(() => document.querySelector('main .btn-3d').click());
         await tab.until('the 3D view', () => document.querySelector('.mek3d-canvas canvas') && document.querySelector('.mek3d-overlay').innerText.includes('Components'));
+        const caption = await tab.run(() => document.querySelector('.mek3d-overlay').innerText);
+        check(!/NaN|undefined|Infinity/.test(caption), `the 3D view got a size that is not a number: ${caption}`);
     }
 
     // The shared link, opened by somebody else: a tab that shares nothing with this one

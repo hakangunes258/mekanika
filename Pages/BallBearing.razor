@@ -258,6 +258,10 @@ else
                 <span>Save as PDF</span>
             }
         </button>
+        @if (bearingBore > 0)
+        {
+            <Viewer3D Module="ball-bearing" Parameters="@Build3dParameters()" />
+        }
         <ShareCalculation Module="ball-bearing" State="@BuildShareState()" />
         <SaveCalculation Module="ball-bearing" State="@BuildShareState()" />
     </div>
@@ -1104,4 +1108,10 @@ else
             isSavingPdf = false;
         }
     }
+
+    /// <summary>What the 3D view draws: the sizes of this calculation, read by the builder in viewer3d.js.</summary>
+    private object Build3dParameters() => new
+    {
+        name = selectedBearingName, d = bearingBore, outside = bearingOuter, B = bearingWidth, angle = selectedAngularBearing?.ContactAngle ?? 0
+    };
 }
