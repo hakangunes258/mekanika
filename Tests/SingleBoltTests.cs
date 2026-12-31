@@ -459,6 +459,27 @@ public class SingleBoltTests
         Assert.DoesNotContain(r.Errors, e => e.Contains("fatigue life"));
     }
 
+    /// <summary>VDI 2230 Eq. (5.5/19), worked by hand. The class from 8.8 up must not enter it.</summary>
+    [Theory]
+    [InlineData("M8", 54.1875)]
+    [InlineData("M12", 48.875)]
+    [InlineData("M16", 46.21875)]
+    [InlineData("M30", 42.5)]
+    public void TheFatigueLimitIsThatOfVdi2230ForEveryHighStrengthClass(string size, double limit)
+    {
+        SingleBoltResult Of(string cls, double rz = 16)
+        {
+            var i = Default();
+            (i.BoltSize, i.StrengthClass, i.ThreadRoughness) = (size, cls, rz);
+            return Run(i);
+        }
+        foreach (var cls in new[] { "8.8", "9.8", "10.9", "12.9" }) Assert.Equal(limit, Of(cls).SigmaASV, 9);
+
+        // Our own reductions, for what VDI 2230 has no value for: both only ever lower it.
+        Assert.True(Of("4.6").SigmaASV < Of("5.6").SigmaASV && Of("5.6").SigmaASV < limit);
+        Assert.Equal(limit / 2, Of("8.8", 25).SigmaASV, 9);
+    }
+
     /// <summary>Above sigma_ASV: N = 2e6 (sigma_ASV/sigma_a)^5 and D = n/N, uncapped.</summary>
     [Fact]
     public void AboveTheEnduranceLimitTheLifeFollowsTheSlope()

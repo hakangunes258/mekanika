@@ -295,7 +295,7 @@
                     <input id="surface-roughness-rz" type="number" step="0.5" min="1" max="40" @bind="roughnessThread" />
                     <span class="unit">μm</span>
                 </div>
-                <small class="field-note">Thread roughness (typical: 6.3 μm for rolled threads)</small>
+                <small class="field-note">Thread roughness (typical: 6.3 μm for rolled threads). Above 16 μm it counts as a cut thread, with half the fatigue limit.</small>
             </div>
 
             <div class="form-group">
@@ -1400,13 +1400,14 @@ else
                      </tbody>
                 </table>
                 <p class="card-note">
-                    <strong>How σ<sub>ASV</sub> is obtained here.</strong> It is a step in the nominal diameter
-                    (55 MPa up to 8 mm, then 50, 45, 40, 35), scaled by a strength-class factor (0,85 to 1,20)
-                    and halved when the thread roughness exceeds Rz 16 µm, which stands in for a cut thread.
-                    That is a simplification, not VDI 2230's own expression, and the thread-making route
-                    (rolled before or after heat treatment) is not asked for. Below σ<sub>ASV</sub> the bolt is
-                    taken as endurance-proof; above it the life follows N = 2·10⁶·(σ<sub>ASV</sub>/σ<sub>a</sub>)⁵.
-                    Treat the fatigue result as indicative and confirm it against the standard.
+                    <strong>How σ<sub>ASV</sub> is obtained here.</strong> VDI 2230 Eq. (5.5/19):
+                    σ<sub>ASV</sub> = 0,85·(150/d + 45), for standard threads M4 to M39 rolled before heat
+                    treatment. It does not depend on the property class from 8.8 to 12.9. Two reductions are
+                    this calculator's own: 0,85 to 0,90 for classes below 8.8, and one half when the thread
+                    roughness exceeds Rz 16 µm, which stands in for a cut thread. Hot-dip galvanized bolts reach
+                    about 20 % less. Below σ<sub>ASV</sub> the bolt is taken as endurance-proof; above it the life
+                    follows N = 2·10⁶·(σ<sub>ASV</sub>/σ<sub>a</sub>)⁵, which is more cautious than the exponent 3
+                    of VDI 2230.
                 </p>
             </div>
         }

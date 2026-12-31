@@ -114,11 +114,11 @@ Pressure on the part (over the washer)  115,0 MPa  of 490 allowed
 Yielding (assembly)                 1,18    OK, the tightest
 Clamp force margin                  1,28    OK
 Surface pressure on the part        4,26    OK
-Fatigue                             8,40    OK, below the endurance limit</pre>
+Fatigue                             8,21    OK, below the endurance limit</pre>
             <p>The striking number is 1,25 kN. Ten kilonewtons are applied to the joint and barely
             a tenth of it reaches the bolt &mdash; the other 8,75 kN simply relieves the compressed
             plates. <strong>That is the entire reason preloaded joints survive fatigue</strong>,
-            and it is why the fatigue safety factor comes out at 8,4 rather than near 1.</p>
+            and it is why the fatigue safety factor comes out at 8,2 rather than near 1.</p>
             <p>The tight numbers are assembly yielding at 1,18 and the clamp force margin at 1,28.
             The gap between 22,22 kN needed and 35,56 kN worst case is nothing but torque-wrench
             scatter: &alpha;<sub>A</sub> = 1,6. Switch the tightening method to angle or yield
@@ -185,11 +185,12 @@ Fatigue                             8,40    OK, below the endurance limit</pre>
             support area is reduced to 30 % before its compliance is taken, and every interface in
             the stack adds 4 % of the plate compliance. Both were fitted to a commercial package's
             output and both raise &delta;<sub>P</sub>, so &Phi; comes out higher and the settling
-            loss lower than a hand calculation from the standard alone would give. The allowable
-            stress amplitude &sigma;<sub>ASV</sub> is likewise a step in the diameter scaled by
-            property class, not VDI's own expression; at or below it the bolt is taken as
-            endurance-proof, above it the life follows a slope of 5 from 2&middot;10<sup>6</sup>
-            cycles.</p>
+            loss lower than a hand calculation from the standard alone would give.</p>
+            <p><strong>The fatigue limit is VDI 2230's own</strong>, &sigma;<sub>ASV</sub> =
+            0,85&middot;(150/d + 45) for threads rolled before heat treatment. A higher property class
+            does not raise it. At or below it the bolt is taken as endurance-proof; above it the life
+            follows a slope of 5 from 2&middot;10<sup>6</sup> cycles, where VDI uses 3, so it is on the
+            safe side.</p>
             <p><strong>In a tapped hole the last part is the tapped body.</strong> It carries the
             internal thread, so it is not part of the clamped length l<sub>K</sub> or of the plate
             compliance (VDI 2230's ESV). The thread engagement is the bolt length beyond

@@ -158,8 +158,8 @@ public class ModuleMetadataService
                 // Not verified (Dec 2026 report): two stiffness terms are NOT VDI 2230 -
                 // the washer support area cut to 30 % and a 4 % per-interface addition to
                 // the plate compliance, both fitted to a commercial package with no
-                // reference report kept. sigma_ASV is a diameter step scaled by strength
-                // class and halved above Rz 16, not VDI's expression; thread stripping is
+                // reference report kept. The finite life above sigma_ASV has a slope of 5 where
+                // VDI has 3 (the safe side); thread stripping is
                 // a practice minimum engagement, not R9; the eccentric branch R3-R5 is not
                 // implemented. All of it is stated on the results page.
                 IsVerified = false,
@@ -502,7 +502,8 @@ public class ModuleMetadataService
                 //    radius ρ_fPv, is not implemented: it needs the pinion cutter. It only ever adds to
                 //    ρ_fP, so leaving it out rates the annulus root on the safe side.
                 //  - K_V: zn2 taken as infinite in Eq. (82), as ISO 6336-1 9.3.1.5 b) says. The annulus as
-                //    infinite mass in Eq. (30) is an assumption; the clause covers external gears only.
+                //    infinite mass in Eq. (30) is what 6.4.7.4 a) says for a ring fixed to the housing; for a ring
+                //    that turns it is an assumption.
                 //  - Z_D held at 1; the internal X_G of ISO/TR 13989-1 derived from Eq. (A.6)
                 //    with u negative and cross-checked against the general Eq. (5).
                 //  - Tip interference by the Colbourne condition, checked against a brute-force

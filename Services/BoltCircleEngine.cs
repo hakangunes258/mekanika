@@ -32,8 +32,8 @@ public record BoltCircleCheck(string Name, string Symbol, double Value, double R
 ///
 /// This is deliberately not a wrapper around <see cref="BoltCalculationEngine"/>. That engine departs
 /// from VDI 2230 in several places that wait for a decision (permissible preload with elastic torsion,
-/// fatigue limit by strength class, life exponent), and this one is checked against Example B2 of the
-/// guideline. Only the bolt data and the engagement rule are shared.
+/// life exponent), and this one is checked against Example B2 of the
+/// guideline. Shared are the bolt data, the engagement rule and the fatigue limit.
 /// </summary>
 public class BoltCircleEngine
 {
@@ -358,7 +358,7 @@ public class BoltCircleEngine
             BoltCircleLoadCase.Rotating => LoadFactor * MomentShare / StressArea,
             _ => 0
         };
-        FatigueLimit = 0.85 * (150 / Bolt.d + 45);
+        FatigueLimit = BoltCalculationEngine.EnduranceLimit(Bolt.d);
         if (Cycles < 2e6) FatigueLimit *= Math.Cbrt(2e6 / Cycles);
 
         double inner = Math.Max(HoleDiameter, HoleChamfer);

@@ -1736,32 +1736,26 @@ namespace MechanicalCalculatorWeb.Services
                 }
 
                 /// <summary>
-                /// Allowable stress amplitude σASV for rolled/cut threads,
-                /// approximated from VDI 2230 Table 5.6/1.
+                /// VDI 2230 Part 1 (2003) Eq. (5.5/19): endurance limit of a thread rolled before heat treatment,
+                /// in MPa on A_s, for M4 to M39 and 8.8 to 12.9. The strength class is not in it: a stronger bolt
+                /// carries more preload, not more amplitude. A step table with 1.10 and 1.20 for 10.9 and 12.9
+                /// stood here and was up to 30 % too high. Below M4 the value of M4 is kept.
+                /// </summary>
+                public static double EnduranceLimit(double d) => 0.85 * (150 / Math.Max(d, 4) + 45);
+
+                /// <summary>
+                /// σ_ASV of this bolt. The two reductions are not from VDI 2230, which has no value for either:
+                /// classes below 8.8, and a thread rougher than Rz 16, which stands for a cut one.
                 /// </summary>
                 private double CalculateAllowableStressAmplitude()
                 {
-                    // Base fatigue strength based on diameter (for 8.8), MPa
-                    double d = _result.d;
-                    double sigmaA_base;
-                    if (d <= 8) sigmaA_base = 55;
-                    else if (d <= 16) sigmaA_base = 50;
-                    else if (d <= 30) sigmaA_base = 45;
-                    else if (d <= 48) sigmaA_base = 40;
-                    else sigmaA_base = 35;
-
-                    // Strength class factor (normalized to 8.8)
-                    double strengthFactor = 1.0;
-                    if (_input.StrengthClass == "10.9") strengthFactor = 1.10;
-                    else if (_input.StrengthClass == "12.9") strengthFactor = 1.20;
-                    else if (_input.StrengthClass == "4.6" || _input.StrengthClass == "4.8") strengthFactor = 0.85;
-                    else if (_input.StrengthClass == "5.6" || _input.StrengthClass == "5.8") strengthFactor = 0.90;
-
-                    // Thread manufacturing factor
-                    // kτ = 1.0 for rolled threads (SV), 0.5 for cut threads (SG)
-                    double kt = (_input.ThreadRoughness <= 16) ? 1.0 : 0.5;
-
-                    return sigmaA_base * strengthFactor * kt;
+                    double lowClass = _input.StrengthClass switch
+                    {
+                        "4.6" or "4.8" => 0.85,
+                        "5.6" or "5.8" or "6.8" => 0.90,
+                        _ => 1.0
+                    };
+                    return EnduranceLimit(_result.d) * lowClass * (_input.ThreadRoughness <= 16 ? 1.0 : 0.5);
                 }
 
                 /// <summary>
@@ -1791,7 +1785,7 @@ namespace MechanicalCalculatorWeb.Services
                         ? (_result.FM_max + (_result.FSA + _result.FSA_min) / 2.0) / _result.As
                         : 0;
 
-                    // Allowable stress amplitude (VDI 2230 Table 5.6/1). This is a
+                    // Allowable stress amplitude (VDI 2230 Eq. 5.5/19). This is a
                     // property of the bolt, so it is reported even for a static joint.
                     _result.SigmaASV = CalculateAllowableStressAmplitude();
 
@@ -1850,7 +1844,7 @@ namespace MechanicalCalculatorWeb.Services
                         _result.Errors.Add($"Design load cycles exceed the estimated fatigue life (damage D = {_result.FatigueDamage:F2})");
 
                     if (_result.NumberOfLoadCycles < 1e4)
-                        _result.Warnings.Add("Design load cycles below 10⁴ - the endurance limit approach used here (VDI 2230 Table 5.6/1) is meant for high-cycle fatigue");
+                        _result.Warnings.Add("Design load cycles below 10⁴ - the endurance limit used here (VDI 2230) is meant for high-cycle fatigue");
 
                     // Update minimum safety factor if fatigue is critical
                     if (_result.SF_fatigue < _result.SF_min)
