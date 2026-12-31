@@ -23,8 +23,8 @@ namespace MechanicalCalculatorWeb.Services;
 /// the signed Eq. (17), which needs no internal variant.
 ///
 /// What is NOT reproduced: Eq. (11), the internal gear's substitute root fillet radius
-/// ρ_fPv. It is taken as ρ_fP of the reference profile, i.e. the root is treated as cut by
-/// the basic rack entered. For a ring cut by a pinion-type cutter, enter the cutter's tip
+/// ρ_fPv. It is ρ_fP plus a term from the shift and the teeth of the pinion cutter, so taking
+/// ρ_fP alone, i.e. the root as cut by the basic rack entered, is the safe side. For a ring cut by a pinion-type cutter, enter the cutter's tip
 /// radius and addendum as the reference profile. ISO 6336-3:2019 added a dedicated shaper
 /// cutter clause (6.2.5) which this does not implement.
 /// </summary>

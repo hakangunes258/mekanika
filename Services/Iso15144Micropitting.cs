@@ -25,9 +25,13 @@ namespace MechanicalCalculatorWeb.Services;
 /// writes Formulae (37), (41)-(45) with d_a2, d_b2 and a negative. Evaluated that way, the
 /// annulus's radius of curvature GROWS from A to E (ρ_2 = ρ_2A + g instead of ρ_2A − g), the
 /// path is g_α = ½(√(d_a1²−d_b1²) − √(d_a2²−d_b2²)) + |a| sin α_wt, the relative radius is
-/// ρ_1ρ_2/(ρ_2 − ρ_1) for the concave flank, and the loss factor H_V carries 1/z1 − 1/|z2|. The profile-modified branches (11.2, 11.5, 11.7) and the
-/// buttressing factor (11.3) are not implemented; a stated tip relief still reaches the bulk
-/// temperature through X_Ca. Clause 8.2 also notes that ε_α &gt; 2 can only be done by Method A.
+/// ρ_1ρ_2/(ρ_2 − ρ_1) for the concave flank, and the loss factor H_V carries 1/z1 − 1/|z2|.
+///
+/// The profile-modified branches (11.2, 11.5, 11.7) are not implemented, so a tip relief is not
+/// credited; the standard does the same for one that is not known to be adequate. Clause 8.2 also
+/// notes that ε_α &gt; 2 can only be done by Method A.
+///
+/// Checked against the four worked examples of ISO/TR 15144-2:2014 (Tests/MicropittingTests.cs).
 /// </summary>
 public static class Iso15144Micropitting
 {
@@ -51,6 +55,7 @@ public static class Iso15144Micropitting
         public double db2 { get; set; }
         public double b { get; set; }
         public double epsilonAlpha { get; set; }
+        public double epsilonBeta { get; set; }
         public double epsilonGamma { get; set; }
 
         /// <summary>True when gear 2 is an internal gear. All geometry stays positive.</summary>
@@ -92,10 +97,17 @@ public static class Iso15144Micropitting
         public LubricantType Lubricant { get; set; } = LubricantType.Mineral;
         public LubricationMethod Method { get; set; } = LubricationMethod.Dip;
 
-        /// <summary>FVA-FZG C-GF/8,3/90 micropitting failure load stage (SKS), Annex A.</summary>
-        public double MicropittingLoadStage { get; set; } = 8;
-        /// <summary>Permissible λ_GFP entered directly. 0 = read Figure A.1 from the load stage.</summary>
+        /// <summary>FVA-FZG C-GF/8,3/90 micropitting failure load stage (SKS), Annex A. 5 is what
+        /// the annex prescribes for an oil without a test result.</summary>
+        public double MicropittingLoadStage { get; set; } = 5;
+        /// <summary>Oil temperature of that test. 90 °C is the usual one.</summary>
+        public double TestOilTemperature { get; set; } = 90;
+        /// <summary>Material factor W_W, Table A.1.</summary>
+        public double MaterialFactor { get; set; } = 1.0;
+        /// <summary>Permissible λ_GFP entered directly. 0 = calculate it from the load stage.</summary>
         public double LambdaGfpOverride { get; set; }
+        /// <summary>Stress at point A by Method A, which the test gears have. 0 = Method B.</summary>
+        internal double StressAtA { get; set; }
     }
 
     public record PointResult(string Name, double gY, double RhoN, double XY,
@@ -123,6 +135,8 @@ public static class Iso15144Micropitting
         public double LambdaMin { get; set; }
         public string LambdaMinAt { get; set; } = "";
         public double LambdaGfp { get; set; }
+        /// <summary>Material factor W_W used in λ_GFP.</summary>
+        public double WW { get; set; }
         public double SafetyFactor { get; set; }
 
         public List<PointResult> Points { get; } = new();
@@ -145,45 +159,58 @@ public static class Iso15144Micropitting
         Iso13989IntegralTemperature.HelicalLoadFactor(epsGamma);
 
     /// <summary>
-    /// Permissible specific film thickness λ_GFP from Annex A Figure A.1, for mineral oils
-    /// tested to FVA-FZG C-GF/8,3/90.
-    ///
-    /// These points are DIGITISED FROM A FIGURE in an informative annex, not from a table, and
-    /// the annex itself says it is "provided as reference only". They are the weakest numbers
-    /// in this module, which is why the caller can enter λ_GFP directly and the result names
-    /// where the value came from. The figure is drawn for Ra = 0,50 µm.
+    /// Material factor W_W, Table A.1. The table has steels only; anything else is taken as the
+    /// case carburised test gear, 1,0. It knows one nitrided steel, which stands here for the
+    /// nitrocarburised ones too, because it is the highest value.
     /// </summary>
-    public static double PermissibleLambdaFromFigureA1(double vg, double loadStage)
+    public static double MaterialFactor(GearMaterialType type) => type switch
     {
-        // curve endpoints at SKS 5 and SKS 10, read off Figure A.1
-        (double vg, double at5, double at10)[] curves =
+        GearMaterialType.NitridedNitridingSteel => 1.5,
+        GearMaterialType.NitridedThroughHardeningSteel => 1.5,
+        GearMaterialType.Nitrocarburized => 1.5,
+        GearMaterialType.FlameOrInductionHardened => 0.65,
+        GearMaterialType.ThroughHardenedCarbonSteel => 0.5,
+        GearMaterialType.ThroughHardenedAlloySteel => 0.5,
+        GearMaterialType.ThroughHardenedCastCarbonSteel => 0.5,
+        GearMaterialType.ThroughHardenedCastAlloySteel => 0.5,
+        _ => 1.0
+    };
+
+    /// <summary>
+    /// λ_GFT: the specific film thickness at point A of the test gears type C-GF, run on this oil
+    /// at the load stage where they failed. ISO/TR 15144-2:2014, 4.1.4 works it through.
+    ///
+    /// Until Dec 2026 λ_GFP was read off Figure A.1, by eye and for mineral oils only. The figure
+    /// is this calculation drawn for four oils.
+    /// </summary>
+    private static double TestGearFilmThickness(Input i, double nu100, double rho15)
+    {
+        // Load stage: pinion torque in Nm, and the Hertzian stress at A in N/mm² by Method A.
+        (double torque, double stress)[] stages =
         {
-            (32,  0.130, 0.055),
-            (100, 0.250, 0.090),
-            (220, 0.400, 0.145),
-            (460, 0.570, 0.200)
+            (70.0, 764), (98.9, 906), (132.5, 1048), (171.6, 1191), (215.6, 1333), (265.1, 1476)
         };
+        double s = Math.Clamp(i.MicropittingLoadStage, 5, 10) - 5;
+        int k = Math.Min((int)s, stages.Length - 2);
+        double torque = stages[k].torque + (s - k) * (stages[k + 1].torque - stages[k].torque);
+        double stress = stages[k].stress + (s - k) * (stages[k + 1].stress - stages[k].stress);
 
-        double s = Math.Clamp(loadStage, 5, 10);
+        const double mt = 4.5, a = 91.5;
+        double at = 20 * Math.PI / 180;
+        double db1 = 16 * mt * Math.Cos(at), db2 = 24 * mt * Math.Cos(at);
+        double awt = Math.Acos((16 + 24) * mt * Math.Cos(at) / (2 * a));
 
-        // The curves fall roughly exponentially with the load stage; interpolate each
-        // logarithmically in the stage, then interpolate logarithmically in viscosity.
-        double Curve((double vg, double at5, double at10) c)
-            => c.at5 * Math.Pow(c.at10 / c.at5, (s - 5) / 5.0);
-
-        double lv = Math.Log(Math.Clamp(vg, 32, 460));
-        for (int k = 0; k < curves.Length - 1; k++)
+        var test = Calculate(new Input
         {
-            if (lv <= Math.Log(curves[k + 1].vg) || k == curves.Length - 2)
-            {
-                double l0 = Math.Log(curves[k].vg), l1 = Math.Log(curves[k + 1].vg);
-                double f = l1 > l0 ? (lv - l0) / (l1 - l0) : 0;
-                f = Math.Clamp(f, 0, 1);
-                double a0 = Curve(curves[k]), a1 = Curve(curves[k + 1]);
-                return a0 + (a1 - a0) * f;
-            }
-        }
-        return Curve(curves[^1]);
+            alphaT = 20, alphaWt = awt * 180 / Math.PI, a = a, u = 1.5, z1 = 16, z2 = 24,
+            dw1 = 73.2, dw2 = 109.8, da1 = 82.45, da2 = 118.35, db1 = db1, db2 = db2, b = 14,
+            Ft = 2000 * torque / (16 * mt), n1 = 2250, T1 = torque, KV = 1.05, KHbeta = 1.10,
+            Ra1 = 0.5, Ra2 = 0.5,
+            OilTemperature = i.TestOilTemperature, Nu40 = i.Nu40, Nu100 = nu100, Rho15 = rho15,
+            Family = i.Family, Lubricant = i.Lubricant, Method = LubricationMethod.Spray,
+            LambdaGfpOverride = 1, StressAtA = stress
+        });
+        return test.Valid ? test.Points[0].Lambda : 0;
     }
 
     /// <summary>Kinematic viscosity at a temperature, Formulae (17)-(19). Same Walther relation
@@ -315,7 +342,7 @@ public static class Iso15144Micropitting
             double rhoN = NormalRelativeRadius(g, gAlpha, i, bb);
             if (rhoN <= 0) continue;
 
-            double xY = LoadSharingFactor(g, gAlpha, pet, i);
+            double xY = LoadSharingFactor(g, gAlpha, pet, epsA, i);
             if (xY <= 0) continue;
 
             double vr1 = TangentialVelocity(g, gAlpha, i, awt, pinion: true);
@@ -327,6 +354,7 @@ public static class Iso15144Micropitting
 
             double pH = zE * Math.Sqrt(i.Ft * xY / (i.b * rhoN * Math.Cos(at) * Math.Cos(bb))); // (25)
             double pDyn = pH * Math.Sqrt(i.KA * i.KV * i.KHalpha * i.KHbeta);         // (24)
+            if (name == "A" && i.StressAtA > 0) pDyn = i.StressAtA * Math.Sqrt(i.KA * i.KV); // (23)
             double wY = 2 * Math.PI * pDyn * pDyn / (r.Er * r.Er);                    // (22)
 
             // flash temperature, Formula (80)
@@ -368,11 +396,8 @@ public static class Iso15144Micropitting
         }
         else
         {
-            r.LambdaGfp = PermissibleLambdaFromFigureA1(i.Nu40, i.MicropittingLoadStage);
-            r.Notes.Add($"λ_GFP = {r.LambdaGfp:F3} read from Annex A Figure A.1 for ISO VG {i.Nu40:F0} "
-                      + $"at micropitting load stage {i.MicropittingLoadStage:F0}. That annex is "
-                      + "informative and the figure is drawn for Ra = 0,50 µm — enter λ_GFP directly "
-                      + "if the oil has a test result of its own.");
+            r.WW = i.MaterialFactor;
+            r.LambdaGfp = 1.4 * r.WW * TestGearFilmThickness(i, nu100, rho15);        // (A.1)
         }
 
         r.SafetyFactor = r.LambdaGfp > 1e-9 ? r.LambdaMin / r.LambdaGfp : 0;
@@ -446,11 +471,15 @@ public static class Iso15144Micropitting
         => TangentialVelocity(g, gAlpha, i, awt, true) + TangentialVelocity(g, gAlpha, i, awt, false);
 
     /// <summary>
-    /// Load sharing factor for unmodified profiles, Formulae (46)-(48). Q is 7 for grade 7 or
-    /// finer, otherwise the grade itself.
+    /// Load sharing factor for unmodified profiles, Clauses 11.1, 11.4 and 11.6. A helical pair
+    /// with ε_β of 1 or more shares the load evenly, 1/ε_α, Formula (69); any other pair has the
+    /// trapezium of Formulae (46)-(48). Q is 7 for grade 7 or finer, otherwise the grade itself.
     /// </summary>
-    private static double LoadSharingFactor(double g, double gAlpha, double pet, Input i)
+    private static double LoadSharingFactor(double g, double gAlpha, double pet, double epsAlpha, Input i)
     {
+        double buttressing = ButtressingFactor(g, gAlpha, i);
+        if (i.epsilonBeta >= 1 && epsAlpha >= 1) return buttressing / epsAlpha;        // (69)
+
         double gB = gAlpha - pet, gD = pet;
         double q = i.QualityGrade <= 7 ? 7.0 : i.QualityGrade;
         double baseValue = (q - 2.0) / 15.0;
@@ -461,7 +490,22 @@ public static class Iso15144Micropitting
         else if (gAlpha > gD) x = baseValue + (1.0 / 3.0) * ((gAlpha - g) / (gAlpha - gD)); // (48)
         else x = 1.0;
 
-        return Math.Clamp(x, 0, 1);
+        return Math.Clamp(x, 0, 1) * buttressing;
+    }
+
+    /// <summary>
+    /// Buttressing factor of helical teeth, Formulae (62)-(68): the ends of the oblique contact
+    /// lines are stiffer, so the load is higher at A and E. The reach is 0,2 mm · sin β_b, a
+    /// length in this standard, which of the seven points only A and E fall into.
+    /// </summary>
+    private static double ButtressingFactor(double g, double gAlpha, Input i)
+    {
+        double reach = 0.2 * Math.Sin(i.betaB * Math.PI / 180.0);                      // (62)
+        if (i.epsilonBeta <= 0 || reach <= 1e-9) return 1.0;
+
+        double peak = 1.0 + 0.3 * Math.Min(i.epsilonBeta, 1.0);                        // (63), (64)
+        double fromEnd = Math.Min(g, gAlpha - g);
+        return fromEnd >= reach ? 1.0 : peak - Math.Max(fromEnd, 0) / reach * (peak - 1.0); // (66), (68)
     }
 
     /// <summary>Tip relief factor, Method B, Formulae (100)-(101).</summary>

@@ -414,6 +414,10 @@ public static class Iso13989IntegralTemperature
         double caNominal = useCa1 ? i.Ca1 : i.Ca2;
         double ca = Math.Min(caNominal, cEff);
 
+        // Eq. (32) fits the curves of Figure 4 and is above 1 even at C_a = 0. A flank without
+        // relief has no credit to take: the examples of Annex A have X_Ca = 1 there.
+        if (ca <= 0) return 1.0;
+
         double epsMax = Math.Max(r.Eps1, r.Eps2);
         double q = ca / cEff;
 

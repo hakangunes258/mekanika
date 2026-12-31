@@ -272,9 +272,13 @@ public static class Iso13989FlashTemperature
     {
         if (nu40 <= 0) return 0;
         // Fitted to the VI ~ 95 mineral series: VG 32 -> 5.4, 46 -> 6.8, 68 -> 8.7,
-        // 100 -> 11.4, 150 -> 15, 220 -> 19, 320 -> 24, 460 -> 31.
-        return 0.264 * Math.Pow(nu40, 0.7644);
+        // 100 -> 11.4, 150 -> 15, 220 -> 19, 320 -> 24, 460 -> 31. The mineral oils of
+        // LubricantLibrary agree (ScuffingTests).
+        return 0.5566 * Math.Pow(nu40, 0.6557);
     }
+
+    /// <summary>Share of the new roughness left after running in, Eq. (28).</summary>
+    private const double RunInRoughness = 0.6;
 
     public static Result Calculate(Input i)
     {
@@ -357,11 +361,11 @@ public static class Iso13989FlashTemperature
         double rhoRelC = RelativeRadius(0, aS, uS, alphaWtr);                                      // (6) at Gamma = 0
 
         r.XL = LubricantFactor(i.Lubricant, i.EtaOil);
-        // Eq. (28). The exponent on Ra is 0,5 here - Part 2's own roughness factor is the
-        // different expression 2,2 (Ra/rho_redC)^0,25, and carrying that quarter-power over
-        // into Part 1 made mu_m about 14 % high. Solved back out of two reference reports
-        // that share Ra = 0,60 um but nothing else: both need X_R = 0,7746 = sqrt(0,60).
-        r.XR = Math.Sqrt((i.Ra1 + i.Ra2) / 2.0);                                                   // (28)
+        // Eq. (28) with the roughness of run-in flanks, which the standard puts at about 60 %
+        // of the new one. Both reference reports have Ra = 0,60 um and print X_R = 0,7746:
+        // (0,6 x 0,60)^0,25. That is also sqrt(0,60), and the square root stood here until the
+        // standard itself was read. The two agree at 0,60 only; a finer flank came out too low.
+        r.XR = Math.Pow(RunInRoughness * (i.Ra1 + i.Ra2) / 2.0, 0.25);                             // (28)
 
         if (vSigmaC <= 0 || rhoRelC <= 0 || r.XL <= 0)
         {
@@ -561,6 +565,21 @@ public static class Iso13989FlashTemperature
     }
 
     /// <summary>
+    /// Load share of one tooth pair of a spur or narrow helical gear with unmodified profiles, Eqs. (57) to
+    /// (60). It jumps to 1 at B and D (Figure 5): on the way there it rises by a third, not all the way to 1.
+    /// </summary>
+    public static double TrapeziumLoadShare(double gamma, double gammaA, double gammaB, double gammaD,
+                                            double gammaE, int qualityGrade)
+    {
+        double atEnds = (Math.Max(qualityGrade, 7) - 2.0) / 15.0;                                   // (60)
+        if (gamma < gammaB && gammaB > gammaA)
+            return atEnds + (gamma - gammaA) / (gammaB - gammaA) / 3.0;                             // (57)
+        if (gamma > gammaD && gammaE > gammaD)
+            return atEnds + (gammaE - gamma) / (gammaE - gammaD) / 3.0;                             // (59)
+        return 1.0;                                                                                 // (58)
+    }
+
+    /// <summary>
     /// Load sharing factor, Clause 9.
     ///
     /// Implemented branches: 9.2 spur with unmodified profiles, 9.4 narrow helical (the same
@@ -579,27 +598,7 @@ public static class Iso13989FlashTemperature
             return i.epsilonAlpha > 1e-9 ? xBut / i.epsilonAlpha : 0;                               // (76)
         }
 
-        // Q is 7 for grade 7 or finer, otherwise the grade itself, Eq. (60).
-        double q = i.QualityGrade <= 7 ? 7.0 : i.QualityGrade;
-        double baseValue = (q - 2.0) / 15.0;
-
-        double x;
-        if (gamma < gammaB && gammaB > gammaA)
-        {
-            x = baseValue + (1.0 - baseValue) * (gamma - gammaA) / (gammaB - gammaA);               // (57)
-        }
-        else if (gamma <= gammaD)
-        {
-            x = 1.0;                                                                                // (58)
-        }
-        else if (gammaE > gammaD)
-        {
-            x = baseValue + (1.0 - baseValue) * (gammaE - gamma) / (gammaE - gammaD);               // (59)
-        }
-        else
-        {
-            x = 1.0;
-        }
+        double x = TrapeziumLoadShare(gamma, gammaA, gammaB, gammaD, gammaE, i.QualityGrade);
 
         return Math.Max(0, Math.Min(1.0, x)) * xBut;
     }

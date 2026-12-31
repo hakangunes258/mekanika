@@ -7,8 +7,9 @@ namespace MechanicalCalculatorWeb.Services;
 /// Equation numbers in the comments refer to ISO 6336-1:2006. Only the equations and
 /// tabulated coefficients are implemented; no text of the standard is reproduced.
 ///
-/// Scope: external and internal spur and helical gear pairs (single mesh). Planetary/idler
-/// arrangements (6.4.7) are not covered here.
+/// Scope: external and internal spur and helical gear pairs (single mesh). A mesh of an idler gear
+/// (6.4.7.5) is covered through <see cref="Input.TrainResonanceSpeeds"/>, which GearTrainEngine works
+/// out. Planetary arrangements are not.
 ///
 /// An internal pair (<see cref="Input.InternalGear"/>) takes all inputs as magnitudes and
 /// differs in two places only:
@@ -91,6 +92,12 @@ public static class Iso6336DynamicFactor
         public double sigmaHlim2 { get; set; }
         /// <summary>Per footnote 4 of 6.4.3: for accuracy grades 6 to 12, Bk = 1,0.</summary>
         public bool ForceBkUnity { get; set; }
+
+        /// <summary>
+        /// Resonance speeds of a train this mesh is part of, as speeds of its gear 1. They replace Eq. (6),
+        /// and the one that gives the highest K_V counts (6.4.7.5).
+        /// </summary>
+        public IReadOnlyList<double>? TrainResonanceSpeeds { get; set; }
     }
 
     public class Result
@@ -120,6 +127,11 @@ public static class Iso6336DynamicFactor
                          C7 = -0.241_88, C8 = 0.005_29, C9 = 0.001_82;
 
     public static Result Calculate(Input i)
+        => i.TrainResonanceSpeeds is { Count: > 0 } speeds
+            ? speeds.Select(s => Calculate(i, s)).MaxBy(r => r.KV)!
+            : Calculate(i, null);
+
+    private static Result Calculate(Input i, double? resonanceSpeed)
     {
         var r = new Result();
 
@@ -237,7 +249,7 @@ public static class Iso6336DynamicFactor
         r.mred = mred;
 
         // === Resonance speed and ratio (6.4.2) ===
-        double nE1 = (30000.0 / (Math.PI * i.z1)) * Math.Sqrt(cGammaAlpha / mred); // Eq. (6)
+        double nE1 = resonanceSpeed ?? (30000.0 / (Math.PI * i.z1)) * Math.Sqrt(cGammaAlpha / mred); // Eq. (6)
         r.nE1 = nE1;
         double N = i.n1 / nE1;                                        // Eq. (9)
         r.N = N;

@@ -270,6 +270,10 @@ public class GearPairEngine
     public double DirectKV { get; set; } = 1.10;
     public double DirectKHbeta { get; set; } = 1.15;
 
+    /// <summary>Set by GearTrainEngine when gear 1 or 2 is an idler: see
+    /// <see cref="Iso6336DynamicFactor.Input.TrainResonanceSpeeds"/>.</summary>
+    public IReadOnlyList<double>? TrainResonanceSpeeds { get; set; }
+
     // === Lubrication and surface finish (ISO 6336-2 Clause 12, ISO 6336-3 Clause 7) ===
     public double LubricantViscosity40 { get; set; } = 220;  // ν40 (mm²/s), ISO VG 220
     public double FlankRoughnessRz1 { get; set; } = 3.0;     // flank Rz after running-in (µm)
@@ -353,13 +357,13 @@ public class GearPairEngine
     /// <summary>Oils with anti-scuff additives gain from a short contact exposure, Clause 10.3.</summary>
     public bool AntiScuffAdditives { get; set; }
 
-    /// <summary>FVA-FZG C-GF/8,3/90 micropitting failure load stage (SKS), ISO/TR 15144-1 Annex A.</summary>
-    public double MicropittingLoadStage { get; set; } = 8;
+    /// <summary>FVA-FZG C-GF/8,3/90 micropitting failure load stage (SKS). 5 is what ISO/TR 15144-1
+    /// Annex A prescribes for an oil whose stage is not known.</summary>
+    public double MicropittingLoadStage { get; set; } = 5;
 
     /// <summary>
-    /// Permissible specific film thickness λ_GFP entered directly. 0 reads Figure A.1 from the
-    /// load stage instead — that figure is informative and digitised, so a real test result
-    /// for the oil in hand should always win.
+    /// Permissible specific film thickness λ_GFP entered directly. 0 works it out from the load
+    /// stage, as ISO/TR 15144-2 does.
     /// </summary>
     public double PermissibleFilmThickness { get; set; }
 
@@ -1476,7 +1480,8 @@ public class GearPairEngine
             yf = RunningInAllowanceF,
             UseCayForCa = true,
             // Footnote 4 of 6.4.3: for accuracy grades 6 to 12, Bk = 1,0
-            ForceBkUnity = avgQuality >= 6
+            ForceBkUnity = avgQuality >= 6,
+            TrainResonanceSpeeds = TrainResonanceSpeeds
         };
 
         DynamicResult = Iso6336DynamicFactor.Calculate(kvInput);
@@ -2249,6 +2254,7 @@ public class GearPairEngine
             db2 = BaseDiameter2,
             b = Math.Min(FaceWidth1, FaceWidth2),
             epsilonAlpha = TransverseContactRatio,
+            epsilonBeta = OverlapRatio,
             epsilonGamma = TotalContactRatio,
             InternalGear = InternalGear,
 
@@ -2289,6 +2295,9 @@ public class GearPairEngine
             },
             Method = LubricationMethod,
             MicropittingLoadStage = MicropittingLoadStage,
+            // Both flanks see the same film, so the material that needs the thicker one decides.
+            MaterialFactor = Math.Max(Iso15144Micropitting.MaterialFactor(Material1.Iso6336Type),
+                                      Iso15144Micropitting.MaterialFactor(Material2.Iso6336Type)),
             LambdaGfpOverride = PermissibleFilmThickness
         });
     }

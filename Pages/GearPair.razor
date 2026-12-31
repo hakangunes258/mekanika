@@ -1971,6 +1971,10 @@ else
                         <tr><td>Material Parameter</td><td>G<sub>M</sub></td><td>@mp.GM.ToString("F0")</td><td>-</td></tr>
                         <tr><td>Effective Roughness</td><td>Ra</td><td>@mp.Ra.ToString("F3")</td><td>&#956;m</td></tr>
                         <tr class="highlight"><td>Minimum Specific Film Thickness (at @mp.LambdaMinAt)</td><td>&#955;<sub>GF,min</sub></td><td>@mp.LambdaMin.ToString("F4")</td><td>-</td></tr>
+                        @if (mp.WW > 0)
+                        {
+                            <tr><td>Material Factor</td><td>W<sub>W</sub></td><td>@mp.WW.ToString("F2")</td><td>-</td></tr>
+                        }
                         <tr><td>Permissible Specific Film Thickness</td><td>&#955;<sub>GFP</sub></td><td>@mp.LambdaGfp.ToString("F3")</td><td>-</td></tr>
                         <tr class="@(mp.SafetyFactor < 1 ? "danger" : mp.SafetyFactor < 2 ? "warning" : "success")">
                             <td>Micropitting Safety</td><td>S<sub>&#955;</sub></td>
@@ -2234,7 +2238,7 @@ else
                 Within scuffing,
                 bevel and hypoid geometry and the profile-modified load sharing branches of Part 1
                 are not implemented; within micropitting, the profile-modified load sharing
-                branches and the buttressing factor are not implemented, and ISO/TR 15144-1 itself
+                branches are not implemented, so a tip relief is not credited there, and ISO/TR 15144-1 itself
                 restricts &#949;<sub>&#945;</sub> &gt; 2 to Method A.
             </div>
 
@@ -3222,10 +3226,9 @@ else
                             </div>
                         </div>
                         <small class="field-note">
-                            Leave &#955;<sub>GFP</sub> at 0 to read it off ISO/TR 15144-1 Annex A
-                            Figure A.1 for this oil's grade and stage. That annex is informative
-                            and the figure has to be digitised, so a test result for the oil in
-                            hand always wins.
+                            Leave &#955;<sub>GFP</sub> at 0 to have it calculated from the load stage
+                            of the test at 90 &#176;C (ISO/TR 15144-2). If the data sheet gives no
+                            stage, enter 5: that is what ISO/TR 15144-1 prescribes then.
                         </small>
                     </div>
 
@@ -3248,6 +3251,10 @@ else
                             @if (lp.FzgStageA8390 == null)
                             {
                                 <text> The scuffing stage is not published for this product, so it stays yours to enter.</text>
+                            }
+                            @if (lp.MicropittingStage == null)
+                            {
+                                <text> No micropitting stage is published for it; the lowest one, 5, is taken unless you enter another.</text>
                             }
                         </div>
                     }
@@ -4113,9 +4120,9 @@ else
     /// Applies a chosen product's data sheet figures. Custom changes nothing — the user keeps
     /// whatever is already in the fields and edits it in the dialog.
     ///
-    /// F_ZG and the micropitting stage are only overwritten when the product actually publishes
-    /// them. Most sheets do not, and a stale value from a previously selected product would be
-    /// worse than the user's own: the scuffing temperature is derived from that number.
+    /// The scuffing stage is only overwritten when the product publishes one; otherwise the field
+    /// stays open for the user. The micropitting stage goes to 5, the lowest, which the standard
+    /// prescribes for an oil without a test result.
     /// </summary>
     private void OnLubricantChanged()
     {
@@ -4128,7 +4135,7 @@ else
         engine.OilType = lp.Type;
 
         if (lp.FzgStageA8390 is { } fzg) engine.FzgLoadStage = fzg;
-        if (lp.MicropittingStage is { } gf) engine.MicropittingLoadStage = gf;
+        engine.MicropittingLoadStage = lp.MicropittingStage ?? 5;    // no test result: ISO/TR 15144-1 Annex A
 
         // Defensive only: the select is filtered by method, so a mismatch cannot be produced
         // by clicking. A shared link carrying an older or hand-edited pair still can.
