@@ -825,6 +825,8 @@ Standard emoji icons for consistency:
 | **Spline** | Spline.razor | ✅ | ✅ | ✅ | by level | ✅ **Full Standard** (see below) |
 | **Three-Gear Train** | GearTrain.razor | ✅ | ✅ | ✅ | by level | ✅ **Full Standard** (required 1,4 root, 1,0 flank; see below) |
 | **Bolt Circle** | BoltCircle.razor | ✅ | ✅ | ✅ | by level | ✅ **Full Standard** (each check has its own requirement; see below) |
+| **Planetary Gear** | PlanetaryGear.razor | ✅ | ✅ | ✅ | by level | ✅ **Full Standard** (required 1,4 root, 1,0 flank; see below) |
+| **Column Buckling** | Buckling.razor | ✅ | ✅ | ✅ | by level | ✅ **Full Standard** (required safety is the user's, default 3; see below) |
 
 ### Info / Database Pages (Standard format not required)
 
@@ -839,7 +841,7 @@ Standard emoji icons for consistency:
 
 ### Summary
 
-- ✅ **Full Standard (16/20 calc modules):** Shaft, Spline, KeyConnection, InterferenceFit, TaperFit, SingleBolt, ClampConnection, ExtensionSpring, TorsionSpring, DiscSpring, GearPair, GearTrain, BoltCircle, LimitsFits, ToleranceStackUp, ORing
+- ✅ **Full Standard (18/22 calc modules):** Shaft, Spline, KeyConnection, InterferenceFit, TaperFit, SingleBolt, ClampConnection, ExtensionSpring, TorsionSpring, DiscSpring, GearPair, GearTrain, PlanetaryGear, BoltCircle, Buckling, LimitsFits, ToleranceStackUp, ORing
 - **The other four (Dec 2026, re-read rather than carried forward):** BallBearing, RollerBearing and CompressionSpring colour their safety rows inline, each with thresholds chosen for that check (a roller bearing's S₀ wants 2,0, a spring's static check 1,2) — so a shared 1,0/1,5 helper would be a regression, not a tidy-up; if one is ever extracted it must take the thresholds explicitly, like DiscSpring's `GetBandClass`. MomentOfInertia computes section properties and has no safety factor at all, like LimitsFits. This list called all four "missing GetSafetyRowClass" for over a year.
 
 **DiscSpring names its helpers `GetBandClass` / `GetBandStatus`, and that is deliberate.** They
@@ -895,7 +897,7 @@ When updating other modules to match the keyway format:
 - Always provide units in the UI
 - Material properties are injected via `MaterialService`
 - PDF generation uses JavaScript interop with jsPDF library (`Pages/pdfGenerator.js`)
-- **Every calculator shows why Calculate refused.** All twenty (twenty-one routes — internal-gear
+- **Every calculator shows why Calculate refused.** All twenty-two (twenty-three routes — internal-gear
   shares gear-pair's component) fill a `List<string>` and
   render `Shared/ValidationAlert.razor` above the button (moment-of-inertia uses its own
   `validationError` string). A bare `return` in a Calculate guard is a bug: the button
@@ -912,7 +914,7 @@ When updating other modules to match the keyway format:
   *inside* the results branch on every page, so resetting `showResults` takes it off screen
   too and no separate flag is needed; adding a new calculator means adding the line.
 
-### **Result-table column rules are duplicated in nineteen pages — keep them identical**
+### **Result-table column rules are duplicated in twenty-one pages — keep them identical**
 
 Every single-shape calculator declares the same `.results-table` column widths and
 alignments in its own Razor `<style>` block. `tools/check-table-css.mjs` (run by the deploy
@@ -1346,7 +1348,7 @@ Set `IsVerified = false` for any module whose engine uses a simplified or
 uncalibrated model, and record why in a comment next to the flag. Currently
 `false` for: **clamp-connection** (split-hub model; single-slit lever effect not
 modelled) and, since the Nov–Dec 2026 rounds, the three helical springs, both bearings,
-internal-gear, disc-spring, single-bolt, key-connection, spline, gear-train and bolt-circle — each with its reason in the
+internal-gear, disc-spring, single-bolt, key-connection, spline, gear-train, bolt-circle, planetary-gear and buckling — each with its reason in the
 comment beside the flag.
 
 The **bolt** module (`/bolt`, "General Bolt Calculator") was **deleted in Aug 2026**. It was a
@@ -1393,8 +1395,20 @@ without deciding first what it is *for* that `single-bolt` is not.
 ### **3D Geometry Viewer**
 
 A full-screen viewer that shows the geometry of a completed calculation, driven
-by the user's own inputs. Live on: **interference-fit**, **taper-fit**,
-**key-connection**, **compression-spring**, **gear-pair**, **disc-spring**.
+by the user's own inputs. Live on every calculator except limits-fits and
+tolerance-stack-up, where there is no part to show. The browser tests fail on a calculator
+without one, unless its entry in `calculators.mjs` says `flat: true`.
+
+**Added in Jan 2027, with the thirteen models that were missing:**
+
+- **Sizes that are not an input are representative and the legend says so** (carrier, housings, nuts, legs).
+- `H.gear`, `H.toothed`, `H.involute` and `H.twist` draw teeth, `H.arrow(to, dir, length, material)` a force,
+  `sectionOutline(H, p)` a cross-section (moment of inertia and buckling share it).
+- `camera.turn` turns the first view about the vertical; the exploded view steps back by itself.
+- **`H.helix` is right-handed.** The compression spring was drawn left-handed before.
+- **Measure gears for overlap, do not judge them by eye**: take the outlines from the shapes, count points of
+  one inside the other. Every pair, train, ring and planet was checked that way, at several tooth numbers.
+- `Parameters` with nested objects need lowercase names: only the top level is read case-insensitively.
 
 **`mekanika3d.inspect(moduleKey, params)`** builds a module's geometry without opening the
 overlay and returns each layer's bounding box in millimetres. This is how a new builder gets
@@ -1526,7 +1540,7 @@ draw outlines nor act as snap targets.
   it.** A returning visitor otherwise keeps the cached file, and a cached viewer that lacks
   the new builder answers the button with "No 3D view is defined for this module yet" — the
   work looks like it never shipped. Bumped to `v=4` for the disc spring, `v=5` for the gear
-  pair's helix hand.
+  pair's helix hand, `v=7` for the models of Jan 2027.
 - **The gear pair's meshing phase is a tooth centre against a space centre** on the line of
   centres. A tooth is symmetric about its own centre, so the neighbouring space centre sits
   exactly half a pitch away *at every radius* — which is what makes one construction correct
@@ -1622,7 +1636,7 @@ the original path and fragment.
 ### **Module Reference Content (the SEO sections)**
 
 The section under a calculator — what it computes, where the inputs come from, a worked
-example, an FAQ. Live on **all twenty calculators** (Aug 2026; disc-spring and limits-fits Nov 2026, tolerance-stack-up, shaft, o-ring, spline, gear-train and bolt-circle Dec 2026); the mechanism is per-module and
+example, an FAQ. Live on **all calculators** (twenty-two since Jan 2027); the mechanism is per-module and
 optional, so a module with no content file simply gets no section.
 
 **Every number in every worked example was read off the running page, not out of a textbook.**
@@ -2219,8 +2233,8 @@ against commercial software otherwise reads them as errors:
 - **σ_Flim comes from ISO 6336-5:2016**, i.e. 425 MPa for case-hardened MQ. The 2006 edition
   gives 430, worth ~1,2 % on S_F. Both are defensible; the newer table is the one implemented.
 
-**Out of scope, stated in the results card:** tooth flank fracture and planetary
-arrangements. Internal pairs are the `internal-gear` module — see the next section. Within micropitting: the profile-modified load sharing branches, and ε_α > 2 which the standard restricts to Method A. Within scuffing: bevel/hypoid geometry and the profile-modified load sharing
+**Out of scope, stated in the results card:** tooth flank fracture. Planetary gears are the
+`planetary-gear` module. Internal pairs are the `internal-gear` module — see the next section. Within micropitting: the profile-modified load sharing branches, and ε_α > 2 which the standard restricts to Method A. Within scuffing: bevel/hypoid geometry and the profile-modified load sharing
 branches (Clauses 9.3, 9.5, 9.7) are not implemented — a stated tip relief still reaches the
 approach factor.
 
@@ -2340,8 +2354,7 @@ the second.
 **Validation:** the page refuses a centre distance below a_d·cos α_t (no α_wt exists; the
 engine would clamp it to 0° and return an infinite Z_H). That applies to the external page too.
 
-**Not on the internal page, deliberately:** the 3D viewer (its builder draws an external
-pair — "never draw something the calculation does not know"), W_k and the chordal caliper on
+**The 3D viewer has its own builder here (`internal-gear`, Jan 2027).** Not on the internal page, deliberately: W_k and the chordal caliper on
 the annulus (no instrument reaches its flank; the cells show "—" and the W_k tolerance route
 is not offered), and the undercut limit of the annulus. Not checked: cutter interference when
 shaping the annulus, and radial assembly of the pinion — the cutter is not an input.
@@ -2817,6 +2830,44 @@ through the engine that was compared with reports, what a train adds was not com
   the train's K_V, so its S_F for the idler is higher. The K_A list has to stay the same on both pages.
 - K_Hβ uses the representative shaft of the gear pair, for each mesh. An idler on an overhung pin is worse; own value.
 - Not modelled: power taken off at the idler, internal gears, reversing drives, tip shortening, webs and bores.
+
+### **Planetary Gear — `/planetary-gear` (Jan 2027)**
+
+Sun, 1 to 12 planets, ring; any of sun, carrier, ring fixed and any other driving. `Services/PlanetaryGearEngine.cs`,
+`Pages/PlanetaryGear.razor` (`PlanetaryGearDrawing`, `PlanetaryWidthDrawing`), `Tests/PlanetaryGearTests.cs`.
+**`IsVerified = false`**: no reference report. Speeds, torques and load cycles rest on closed forms and a count.
+
+- **`GearStageEngine` is the base of this and of the gear train**: common inputs, building a mesh, Y_M of the middle
+  gear, safety, the search for the largest power. A change there changes both pages.
+- **Seen from the carrier it is a gear train with the planet as idler.** Each mesh runs with the speed relative to the
+  carrier and one planet's load, T_s/N; K_A·K_γ goes in as the application factor.
+- **`ContactsPerTurn1/2` on `GearPairEngine`** (default 1) counts N contacts per turn on sun and ring.
+- **K_γ = 0,9 + 0,1·N** is the upper end of the table in Arnaudov and Karaivanov, *Planetary Gear Trains*, for a floating sun, 3 to 8 planets.
+  Tentative by their own words; the user can enter a value.
+- **K_V: ISO 6336-1, 6.4.7.4 a)**, with c′ and not c_γ. Only an estimate, and for a ring that does not turn; otherwise a remark.
+- **η₀ covers both meshes with the carrier held still.** Losses apply to the rolling power only. Strength uses the torques
+  without losses, which differ from those on the page by less than the losses themselves.
+- **At the reference centre distance the ring's tips run into the planets' roots** in nearly every gear; about half a
+  module more cures it. The example (21/27/75, m 2, a 48,9, x_s 0,3) lies in a narrow window, as on the internal gear page:
+  Σx of the inner mesh has to stay above −0,5.
+- The links per mesh open the pair pages with K_γ in the power. They know neither N contacts per turn nor Y_M.
+- Not modelled: stepped or double planets, several stages, carrier and pins, planets at unequal distances.
+
+### **Column Buckling — `/buckling` (Jan 2027)**
+
+A straight bar under compression: Euler and Johnson about both axes, the secant formula for a load beside the middle,
+buckling of thin walls. `Services/BucklingEngine.cs`, `Services/SectionDimension.cs`, `Pages/Buckling.razor`
+(`BucklingDrawing`, `BucklingCurveDrawing`), `Tests/BucklingTests.cs`. Under General. **`IsVerified = false`**.
+
+- **The method is Shigley's** (Euler, Johnson, secant), checked against his worked problems. It is not Eurocode 3
+  and not AISC; the page says so. Its safety is asked for as a whole, therefore 3 by default.
+- The section comes from `MomentOfInertiaEngine`; an angle buckles about its principal axes u and v.
+- **Yielding with bending is found as a load, by halving**, because the stress does not grow in proportion to the force.
+  The safety is that load divided by the force, never R_e/σ.
+- End conditions carry Shigley's recommended values; the theoretical ones are separate choices ("ideal").
+- Walls: plates with 4, a free edge by G(t/b)², a tube with the factor of NASA SP-8007 (1 − 0,901(1 − e^(−√(r/t)/16)), r/t below 1500).
+- A safety is judged by the two decimals that are shown, so "3.00" is never "Low".
+- Not modelled: torsional buckling of open sections, a load from the side, bars with steps, creep.
 
 ### **Bolt Circle — `/bolt-circle` (Dec 2026)**
 
@@ -4246,8 +4297,8 @@ Aggressive:
 
 ---
 
-**Last Updated:** 2026-12-31
-**Template Version:** 3.35 (spline, three-gear train, bolt circle; scuffing and micropitting against the printed standards)
+**Last Updated:** 2027-01-01
+**Template Version:** 3.36 (planetary gear, column buckling; 3D view on every calculator that has a part)
 **Standard Format:** `Pages/KeyConnection.razor` + `Services/KeyConnectionEngine.cs`
 **Contact:** contact@mekanika.org
 **YouTube:** youtube@mekanika.org

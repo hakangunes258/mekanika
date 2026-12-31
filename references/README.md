@@ -64,6 +64,15 @@ were — F at 0,25/0,50/0,75 h₀ and the four corner stresses are all published
 ### gear-train — a reference report
 - No report for a train with an idler has been compared.
 
+### planetary-gear — a reference report
+
+For a whole planetary gear: load sharing, K_V and the safety of all three gears. The load sharing factor comes from
+Arnaudov and Karaivanov, *Planetary Gear Trains*, which is here. ISO 6336-1:2019 may treat planetary gears more fully.
+
+### buckling — nothing needed
+
+Formulas from Shigley and NASA SP-8007. EN 1993-1-1 only if a check for building structures is ever wanted.
+
 ### bolt-circle — VDI 2230 Part 2
 - Part 1:2003 was used. Part 2 covers joints with many bolts and flanges that bend.
 
