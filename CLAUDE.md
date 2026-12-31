@@ -1,7 +1,7 @@
 ﻿# Mekanika - Mechanical Engineering Calculator Web Application
 
 ## Project Overview
-Mekanika is a web-based mechanical engineering calculator built with Blazor WebAssembly (.NET 10). It provides various calculation modules for mechanical engineers including interference fits, taper fits, key connections, bolt calculations, bearing life calculations, and spring design.
+Mekanika is a web-based mechanical engineering calculator built with Blazor WebAssembly (.NET 10). It provides various calculation modules for mechanical engineers including interference fits, taper fits, key connections, bolt calculations, bearing life calculations, spring design, splines and gears.
 
 **Technology Stack:**
 - Frontend: Blazor WebAssembly (C#)
@@ -822,6 +822,9 @@ Standard emoji icons for consistency:
 | **Tolerance Stack-Up** | ToleranceStackUp.razor | ✅ | ✅ | ✅ | n/a | ✅ **Full Standard** (a verdict on the requirement, not a safety factor; see below) |
 | **O-Ring Groove** | ORing.razor | ✅ | ✅ | ✅ | by level | ✅ **Full Standard** (recommended ranges, not safety factors; see below) |
 | **Stepped Shaft** | Shaft.razor | ✅ | ✅ | ✅ | `SafetyClass` | ✅ **Full Standard** (upper band is the user's target, default 1.5; see below) |
+| **Spline** | Spline.razor | ✅ | ✅ | ✅ | by level | ✅ **Full Standard** (see below) |
+| **Three-Gear Train** | GearTrain.razor | ✅ | ✅ | ✅ | by level | ✅ **Full Standard** (required 1,4 root, 1,0 flank; see below) |
+| **Bolt Circle** | BoltCircle.razor | ✅ | ✅ | ✅ | by level | ✅ **Full Standard** (each check has its own requirement; see below) |
 
 ### Info / Database Pages (Standard format not required)
 
@@ -836,7 +839,7 @@ Standard emoji icons for consistency:
 
 ### Summary
 
-- ✅ **Full Standard (13/17 calc modules):** Shaft, KeyConnection, InterferenceFit, TaperFit, SingleBolt, ClampConnection, ExtensionSpring, TorsionSpring, DiscSpring, GearPair, LimitsFits, ToleranceStackUp, ORing
+- ✅ **Full Standard (16/20 calc modules):** Shaft, Spline, KeyConnection, InterferenceFit, TaperFit, SingleBolt, ClampConnection, ExtensionSpring, TorsionSpring, DiscSpring, GearPair, GearTrain, BoltCircle, LimitsFits, ToleranceStackUp, ORing
 - **The other four (Dec 2026, re-read rather than carried forward):** BallBearing, RollerBearing and CompressionSpring colour their safety rows inline, each with thresholds chosen for that check (a roller bearing's S₀ wants 2,0, a spring's static check 1,2) — so a shared 1,0/1,5 helper would be a regression, not a tidy-up; if one is ever extracted it must take the thresholds explicitly, like DiscSpring's `GetBandClass`. MomentOfInertia computes section properties and has no safety factor at all, like LimitsFits. This list called all four "missing GetSafetyRowClass" for over a year.
 
 **DiscSpring names its helpers `GetBandClass` / `GetBandStatus`, and that is deliberate.** They
@@ -892,7 +895,7 @@ When updating other modules to match the keyway format:
 - Always provide units in the UI
 - Material properties are injected via `MaterialService`
 - PDF generation uses JavaScript interop with jsPDF library (`Pages/pdfGenerator.js`)
-- **Every calculator shows why Calculate refused.** All seventeen (eighteen routes — internal-gear
+- **Every calculator shows why Calculate refused.** All twenty (twenty-one routes — internal-gear
   shares gear-pair's component) fill a `List<string>` and
   render `Shared/ValidationAlert.razor` above the button (moment-of-inertia uses its own
   `validationError` string). A bare `return` in a Calculate guard is a bug: the button
@@ -909,7 +912,7 @@ When updating other modules to match the keyway format:
   *inside* the results branch on every page, so resetting `showResults` takes it off screen
   too and no separate flag is needed; adding a new calculator means adding the line.
 
-### **Result-table column rules are duplicated in sixteen pages — keep them identical**
+### **Result-table column rules are duplicated in nineteen pages — keep them identical**
 
 Every single-shape calculator declares the same `.results-table` column widths and
 alignments in its own Razor `<style>` block. `tools/check-table-css.mjs` (run by the deploy
@@ -1343,7 +1346,7 @@ Set `IsVerified = false` for any module whose engine uses a simplified or
 uncalibrated model, and record why in a comment next to the flag. Currently
 `false` for: **clamp-connection** (split-hub model; single-slit lever effect not
 modelled) and, since the Nov–Dec 2026 rounds, the three helical springs, both bearings,
-internal-gear, disc-spring, single-bolt and key-connection — each with its reason in the
+internal-gear, disc-spring, single-bolt, key-connection, spline, gear-train and bolt-circle — each with its reason in the
 comment beside the flag.
 
 The **bolt** module (`/bolt`, "General Bolt Calculator") was **deleted in Aug 2026**. It was a
@@ -1619,7 +1622,7 @@ the original path and fragment.
 ### **Module Reference Content (the SEO sections)**
 
 The section under a calculator — what it computes, where the inputs come from, a worked
-example, an FAQ. Live on **all seventeen calculators** (Aug 2026; disc-spring and limits-fits Nov 2026, tolerance-stack-up, shaft and o-ring Dec 2026); the mechanism is per-module and
+example, an FAQ. Live on **all twenty calculators** (Aug 2026; disc-spring and limits-fits Nov 2026, tolerance-stack-up, shaft, o-ring, spline, gear-train and bolt-circle Dec 2026); the mechanism is per-module and
 optional, so a module with no content file simply gets no section.
 
 **Every number in every worked example was read off the running page, not out of a textbook.**
@@ -1903,7 +1906,7 @@ file can be read against the clause it implements.
 
 | service | covers |
 |---|---|
-| `Iso6336DynamicFactor.cs` | K_V — ISO 6336-1 Clause 6, Method B (stiffness, resonance, speed ranges) |
+| `Iso6336DynamicFactor.cs` | K_V — ISO 6336-1 Clause 6, Method B (stiffness, resonance, speed ranges; two resonance speeds for a train) |
 | `Iso6336FaceLoadFactor.cs` | K_Hβ, K_Fβ — ISO 6336-1 Clauses 7.5 (Method C) and 7.6, incl. the Eq. (56) floor on F_βx |
 | `Iso6336ShaftDeflection.cs` | f_sh — ISO 6336-1 Eq. (57)/(58) with the Figure 13 constant K′ |
 | `Iso6336TransverseFactor.cs` | K_Hα, K_Fα — ISO 6336-1 Clause 8, with the 8.3.3/8.3.4 limits |
@@ -2079,13 +2082,15 @@ alongside the 2013 classes is the next real accuracy step.
 two unrelated gears. Two causes, both now fixed, and the size of each was recovered by solving
 the reference reports' own printed numbers backwards:
 
-- **ISO/TR 13989-1 Eq. (28): X_R = √Ra, not Ra^0,25.** Part *2* has the different expression
-  2,2·(Ra/ρ_redC)^0,25, and that quarter-power had been carried across into Part 1. Anchor: both
-  reports use Ra = 0,60 µm and nothing else in common, and both require X_R = 0,7746 = √0,60.
+- **ISO/TR 13989-1: X_R is the fourth root of the RUN-IN roughness**, 0,6 × the measured Ra. This said √Ra until
+  Dec 2026, recovered from two reports that both had Ra = 0,60, where √0,60 and 0,36^0,25 are the same number
+  (0,775). The printed standard settled it. √Ra was unsafe below Ra 0,6. **Two cases with the same input cannot
+  tell two formulas apart.** Part 2 has its own expression, 2,2·(Ra/ρ_redC)^0,25.
 - **K_Bγ multiplies w_Bt in the flash *temperature* but not in the *friction*.** Folding it into
   w_Bt wholesale — which is how it was first added — put it into both. The reports print the two
   separately for exactly this reason: "wBt 195,426" with "Kbg = 1,220, wBt*Kbg = 238,368"
-  alongside. Part 2 *does* use K_Bγ in its friction; the two parts genuinely differ, so do not
+  alongside. ISO/TR 13989-1 itself has no K_Bγ in the flash method; it is kept from the reports, on the safe side.
+  Part 2 *does* use K_Bγ in its friction; the two parts genuinely differ, so do not
   "harmonise" them.
 - Related: Part 2 is now fed the entered Ra, not Ra/0,6. The 1/0,6 scale-up assumed Part 2 wants
   the as-manufactured roughness while Part 1 wants the run-in one; the references feed one Ra to
@@ -2106,9 +2111,13 @@ and folds K_Bγ into the printed w_Bt, so our µ_m of 0,074 against its 0,111 is
 difference, not an error. Fixing Part 1 moved us toward the two ISO references and away from the
 DIN one, which is the right direction for an ISO implementation.
 
-Still open on scuffing: the mean flash temperature runs ~21 % high on the first report while µ_m
-and w_Bt together only account for ~8 %, so the load sharing factor X_Γ is the next place to
-look (the report prints X_Gam = 0,907).
+**The Dec 2026 comparison with the printed ISO/TR 13989 and 15144** also found:
+
+- **The load share before B and after D was too high** ((Q − 2)/15 + a third of the way, then a jump to 1). That was the
+  mean flash temperature that ran ~21 % high.
+- **X_Ca is 1 without a tip relief.** Eq. (32) of 13989-2 is a fit and gives 1,05 to 1,07 there, a credit for nothing.
+- **Annex A of 13989 prints friction values that follow an older roughness factor**, not its own Eq. (7). `ScuffingTests`
+  takes those values as given and checks the temperatures.
 
 **The lubricant library** (`Services/LubricantLibrary.cs`). Ten named products, so the card asks
 for a lubricant instead of six numbers. It is small on purpose:
@@ -2176,12 +2185,11 @@ and minimised. Three things worth knowing:
   without sliding there. That falls out of the equations rather than being imposed, so it is
   the cheapest sanity check on the whole sweep — if C is not zero, the tangential velocities
   are wrong.
-- **λ_GFP comes from a digitised figure, and that is the weakest number in the module.**
-  Annex A Figure A.1 is informative, drawn for Ra = 0.50 µm, and has to be read off a chart.
-  The engine therefore accepts λ_GFP directly and the results say where the value came from.
-- **The levers are roughness and viscosity, not material.** Halving Rz roughly doubles λ;
-  a stronger steel does nothing. Do not let anyone "fix" a micropitting result by changing
-  the material.
+- **λ_GFP is calculated from the load stage** (Dec 2026) with the test gear of ISO/TR 15144-2; it used to be read off
+  a digitised figure. `MicropittingTests` holds that report's four worked examples. Without a test result the stage is
+  5, the lowest, as the standard asks; a product that publishes none must not keep the previous product's.
+- **The levers are roughness and viscosity, not strength.** Halving Rz roughly doubles λ. The material enters only
+  through W_W, by its heat treatment: a nitrided gear needs 1,5 times the film.
 
 **Agreed for the next change to this module** (Aug 2026) — **both done Dec 2026**, see "The
 Dec 2026 maintenance round". Kept for the reasoning:
@@ -2212,8 +2220,7 @@ against commercial software otherwise reads them as errors:
   gives 430, worth ~1,2 % on S_F. Both are defensible; the newer table is the one implemented.
 
 **Out of scope, stated in the results card:** tooth flank fracture and planetary
-arrangements. Internal pairs are the `internal-gear` module — see the next section. Within micropitting: the profile-modified load sharing branches and the
-buttressing factor, and ε_α > 2 which the standard restricts to Method A. Within scuffing: bevel/hypoid geometry and the profile-modified load sharing
+arrangements. Internal pairs are the `internal-gear` module — see the next section. Within micropitting: the profile-modified load sharing branches, and ε_α > 2 which the standard restricts to Method A. Within scuffing: bevel/hypoid geometry and the profile-modified load sharing
 branches (Clauses 9.3, 9.5, 9.7) are not implemented — a stated tip relief still reaches the
 approach factor.
 
@@ -2248,10 +2255,12 @@ either changed — keep it that way, and key every difference off `Internal` / `
 one to supply; when it arrives, diff it the way the external reports were and promote the flag
 only then. Until that run, these are assumptions rather than anchors:
 
-- **K_V:** zn2 → ∞ in Eq. (82) and the annulus as infinite mass in Eq. (30) (m_red = m*_1).
-  Both come from memory of ISO 6336-1, not from its text.
-- **ISO 6336-3 Eq. (11), ρ_fPv for internal gears, is not implemented** — ρ_fP is used as
-  entered. Everything else in the internal tooth form *is* anchored (below).
+- **K_V:** the annulus as infinite mass in Eq. (30) (m_red = m*_1). ISO 6336-1 6.4.7.4 a) says this for a ring fixed to
+  the housing; for a ring that turns it is an assumption. zn2 → ∞ in Eq. (82) is no longer one: 9.3.1.5 b) says so.
+- **ISO 6336-3 Eq. (11), ρ_fPv for internal gears, is not implemented** — ρ_fP is used as entered, because the
+  equation needs the pinion cutter. Leaving it out makes the root stress of the annulus 2,5 to 26 % too high in
+  the cases tried, most with a small cutter, so it is safe. Everything else in the internal tooth form *is*
+  anchored (below), and its geometry agrees with the SDP/SI handbook (`GearHandbookTests`).
 - **Z_D = 1** for the annulus.
 
 **Sign convention — the main footgun.** Every input and every reported diameter stays a
@@ -2763,6 +2772,69 @@ nobody chose. The select lists steels only (E 185–220 GPa), since 0,5·S_ut is
 
 **Sentences in a list inside an alert need a trailing space**: the PDF takes `textContent`, which
 runs `<li>` items together ("…178 mm).The safety factor…").
+
+### **Spline — `/spline` (Dec 2026)**
+
+Involute splines (DIN 5480, or own diameters) and straight-sided ones: pressure on the flanks, shear of the teeth,
+torsion of the core, the ring of the hub. `Services/SplineEngine.cs`, `Pages/Spline.razor` (`SplineDrawing`,
+`SplineToothDrawing`), `Tests/SplineTests.cs`. **`IsVerified = false`**: no reference report.
+
+- **Sources are in `references/spline/` (Dec 2026)**: AGMA 945-A18, ISO 4156-1:2021, ANSI B92.1-1996, DIN 5480 Part 16 (tools only) and
+  papers. DIN 5480-1 (only a withdrawn draft was seen), DIN 5466 and ISO 14 are still missing. **No DIN or ISO size table is embedded.**
+- **k = 0,75 gives the pressure of the DIN 5466 / Niemann factors within 1 %** for the one spline a paper quotes them for.
+- **Two sets of checks, never mixed.** `SplineEngine` is static (k, 0,9 R_e, safety 1,5). `SplineFatigue` is Dudley's method for torque
+  cycles from AGMA 945 Clause 10 and Machinery's Handbook (load sharing 2, its own low limits, safety 1), checked in inches against
+  the handbook. The user agreed to embed its tables (Dec 2026). L_w and L_f are swapped in AGMA's Eq. (9)/(10).
+- **0 cycles means not checked, and the verdict says so.** Straight-sided splines have no published method. A material softer than 160 HB
+  is refused when cycles are entered; the hardness is estimated as R_m / 3,4 unless chosen.
+- **The shear of the teeth is taken in the middle of the flanks (d_m)**, not on m z: the profile shift of DIN 5480 can put that circle at
+  the tip of the hub's teeth. Not used: AGMA's wear limits for a hub that rocks, and the bending of the shaft's teeth (no limit given).
+- The useful length is AGMA 945 Eq. (7): the checks for torque cycles count no more than that, the static ones the whole length.
+- **The limit is 0,9·R_e of the weaker part, as on the parallel key**, not a method of a spline standard. A hub that
+  slides under torque needs its own limit; the page refuses to guess one.
+- **The shaft often decides, not the teeth**, so a longer hub is not the advice then.
+- Not modelled, and said on the page: uneven load along the length (DIN 5466), fatigue of the shaft at the end of the
+  spline, bending moment and transverse force, wear, the fit, the dimension over pins.
+
+### **Three-Gear Train — `/gear-train` (Dec 2026)**
+
+Pinion, idler, wheel; any angle between them. `Services/GearTrainEngine.cs`, `Pages/GearTrain.razor`
+(`GearTrainDrawing`, `GearTrainWidthDrawing`), `Tests/GearTrainTests.cs`. **`IsVerified = false`**: the meshes run
+through the engine that was compared with reports, what a train adds was not compared.
+
+- **Each mesh is a `GearPairEngine`; no ISO 6336 equation is repeated.** The smaller gear of a mesh is its gear 1
+  (`Turned(mesh)`), so sides are swapped when a result is read. Use `RootStress(mesh, side)` and its siblings.
+- **Root of the idler: Y_M = the smaller of 0,7 (ISO 6336-5, 5.3.3) and Annex B of ISO 6336-3**, with R = −1,2 × lower /
+  higher load. M was read off the page image of Table B.1. The factor multiplies σ_FP. Each FLANK of the idler is
+  loaded once per turn, so the load cycles are not doubled.
+- **K_V: a train has two resonance speeds** (ISO 6336-1, 6.4.7.5). They go in through `TrainResonanceSpeeds` on
+  `GearPairEngine` and the higher K_V counts. Without that property both services give what they gave before.
+- **x2 and x3 follow from the two centre distances**; only x1 is free. The idler has one tooth thickness, therefore
+  the allowances come from DIN 3967 and not from the backlash of a pair.
+- **δ is the angle by which gear 3 leaves the row, up is positive.** It changes only the force on the idler's shaft
+  and the room between gears 1 and 3. Turning the rotation round has the same effect as −δ.
+- **Scuffing and micropitting are left to the gear pair page**, linked per mesh. That page knows neither Y_M nor
+  the train's K_V, so its S_F for the idler is higher. The K_A list has to stay the same on both pages.
+- K_Hβ uses the representative shaft of the gear pair, for each mesh. An idler on an overhung pin is worse; own value.
+- Not modelled: power taken off at the idler, internal gears, reversing drives, tip shortening, webs and bores.
+
+### **Bolt Circle — `/bolt-circle` (Dec 2026)**
+
+Equal bolts on one circle through two rigid flanges, under torque, transverse force, axial force and bending moment.
+`Services/BoltCircleEngine.cs`, `Pages/BoltCircle.razor` (`BoltCircleDrawing`, `BoltCircleSectionDrawing`),
+`Tests/BoltCircleTests.cs`. **`IsVerified = false`**: Example B2 of VDI 2230 Part 1 is reproduced, no report for a
+whole flange.
+
+- **It has its own VDI 2230 chain and does not call `BoltCalculationEngine`**, because that one has open deviations
+  from the guideline (`references/kisssoft-karsilastirma.md`). Shared are the bolt data, `MinEngagementFactor` and `EnduranceLimit`.
+  The same bolt can therefore get other numbers on the single bolt page. When that engine is corrected, merge the two.
+- **Torque and transverse force are carried by friction alone.** The shear in the thread is shown for information.
+- **The bolt that slips first need not be the one that is pulled most.** Each check takes its own worst bolt.
+  With a rotating flange every bolt passes through the worst place, and the slipping load alternates (1,8 instead of 1,2).
+- **Fatigue: σ_A = 0,85·(150/d + 45)**, for threads rolled before heat treatment, independent of the class.
+- Not modelled: flanges that bend (VDI 2230 Part 2), prying, fitted bolts, gaskets, washers, temperature.
+
+`Shared/NumberField.razor` is a labelled number field for new pages. `DrawingTests` counts its `Id` as a field.
 
 ### **Parallel Key — the Nov 2026 review**
 
@@ -3419,12 +3491,12 @@ the engine never read**, the pattern the Nov 2026 review already named:
   report; found fixing its Clear finding. `NewPart()` is the one factory now, and Clear resets
   the standard, length, hole, chamfer and custom washer it used to keep.
 - **SB-15** — q_F is an input ("Slip Interfaces"); the engine already read it.
-- **SB-06 / SB-10 — disclosed, not changed.** The 0,30 washer support-area factor and the 4 %
-  per-interface compliance are stated under the compliance table; σ_ASV's diameter step ×
-  strength-class factor × "Rz > 16 means cut thread" is stated under the fatigue table. **Not
-  changed without VDI 2230 to hand:** VDI's own σ_ASV for threads rolled before heat treatment
-  is believed to be 0,85·(150/d + 45), independent of property class — if so the 1,10/1,20
-  class factors are non-conservative and the step is up to ~8 % high at M16.
+- **SB-06 — disclosed, not changed.** The 0,30 washer support-area factor and the 4 % per-interface
+  compliance are stated under the compliance table.
+- **SB-10 — σ_ASV is VDI 2230 Eq. (5.5/19) since 31 Dec 2026**, `BoltCalculationEngine.EnduranceLimit`, shared with the
+  bolt circle: 0,85·(150/d + 45), the same for 8.8 to 12.9. The old step table with class factors was up to 19 % (10.9)
+  and 30 % (12.9) too high. Not from VDI and only ever lower: classes below 8.8, and one half above Rz 16 for a cut thread.
+  The life above the limit keeps the exponent 5; VDI has 3.
   `IsVerified = false`, description "based on VDI 2230".
 - **SB-07 — the PDF walked `.card` only**, and single bolt puts every engine error above the
   first card. `pdfGenerator.js` now walks cards and top-level alerts in document order — all
@@ -3500,7 +3572,7 @@ without a standard or a catalogue. Each was verified in a browser, not only by t
 
 **Not done, because each needs a source or a decision:** the bearing catalogue rows (6305, 6807,
 NU314 — the NACHI catalogue the comments name is not in the repo or `references/`), DIN 912's
-M12 d_w = 18 (ISO 4762), σ_ASV (VDI 2230), js rounding (ISO 286-2), DIN 6885 above 130 mm and
+M12 d_w = 18 (ISO 4762), js rounding (ISO 286-2), DIN 6885 above 130 mm and
 its length series, and the spring/bearing/disc standards listed under "Still waiting on
 sources". Features still open: 3D quality, a compiled input summary in the
 PDF.
@@ -3890,7 +3962,7 @@ About / Contact / Privacy below. Tolerances came later, with limits-fits.
   without the visibility rule a keyboard user tabs through a dozen invisible links.
   `visibility` is transitioned alongside the rows: `visible` applies immediately,
   `hidden` waits out the animation.
-- **Planned-but-unwritten modules are not listed.** Woodruff, Spline, bevel/rack/worm
+- **Planned-but-unwritten modules are not listed.** Woodruff, bevel/rack/worm
   gears, power transmission and tolerance analysis were considered as greyed
   "coming soon" rows and rejected: a nav row that cannot be clicked is a dead
   end. The roadmap belongs on the About page. Disc springs were on that list until
@@ -4161,8 +4233,8 @@ Aggressive:
 
 ---
 
-**Last Updated:** 2026-12-28
-**Template Version:** 3.34 (the shaft form starts with one empty segment)
+**Last Updated:** 2026-12-31
+**Template Version:** 3.35 (spline, three-gear train, bolt circle; scuffing and micropitting against the printed standards)
 **Standard Format:** `Pages/KeyConnection.razor` + `Services/KeyConnectionEngine.cs`
 **Contact:** contact@mekanika.org
 **YouTube:** youtube@mekanika.org

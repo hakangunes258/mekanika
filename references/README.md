@@ -57,6 +57,16 @@ Also worth a reference run when one is available: a manufacturer catalogue row
 (Schnorr, Mubea, Christian Bauer) diffed the way the three KISSsoft gear reports
 were — F at 0,25/0,50/0,75 h₀ and the four corner stresses are all published.
 
+### spline — DIN 5480-1, DIN 5466-1, ISO 14
+- To hand: AGMA 945-A18, ISO 4156-1:2021, ANSI B92.1-1996, DIN 5480-16:1986, a handbook chapter, papers.
+- Missing: DIN 5480-1 in force, DIN 5466-1 (load along the teeth), ISO 14.
+
+### gear-train — a reference report
+- No report for a train with an idler has been compared.
+
+### bolt-circle — VDI 2230 Part 2
+- Part 1:2003 was used. Part 2 covers joints with many bolts and flanges that bend.
+
 ### ball-bearing — ISO 281, catalogues
 - ISO 281 Table 3 for the 15° angular contact series: e and Y as functions of
   i·Fa/C0. The single catalogue pair is used over the whole range today and

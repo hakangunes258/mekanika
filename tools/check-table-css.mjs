@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
-    The eleven single-shape calculators each declare the same .results-table
+    The nineteen single-shape calculators each declare the same .results-table
     column rules in their own <style> block. They are duplicates, and they had
     quietly drifted: eight used 40/15/25/20, three used 45/15/25/15, and one had
     a different monospace fallback. Nothing surfaces that - the pages look fine
