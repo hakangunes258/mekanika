@@ -8,8 +8,8 @@ namespace MechanicalCalculatorWeb.Services;
 /// tabulated coefficients are implemented; no text of the standard is reproduced.
 ///
 /// Scope: external and internal spur and helical gear pairs (single mesh). A mesh of an idler gear
-/// (6.4.7.5) is covered through <see cref="Input.TrainResonanceSpeeds"/>, which GearTrainEngine works
-/// out. Planetary arrangements are not.
+/// (6.4.7.5) and those of a simple planetary gear (6.4.7.4) are covered through
+/// <see cref="Input.TrainResonanceSpeeds"/>, which GearTrainEngine and PlanetaryGearEngine work out.
 ///
 /// An internal pair (<see cref="Input.InternalGear"/>) takes all inputs as magnitudes and
 /// differs in two places only:

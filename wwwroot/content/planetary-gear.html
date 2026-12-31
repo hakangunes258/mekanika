@@ -1,0 +1,177 @@
+<!--
+    The reference section shown under the planetary gear calculator.
+
+    ONE COPY, TWO READERS. tools/generate-static-pages.mjs inlines this file into
+    the pre-boot HTML, which is what a crawler that does not run JavaScript sees;
+    Shared/ModuleContent.razor fetches the same file and renders it once Blazor
+    has taken over #app. Editing the text here changes both.
+
+    Every number was read off the running page. The worked example is the page's own
+    "Load example" (PlanetaryGearEngine.Example): z 21/27/75, 3 planets, m 2, a 48.9,
+    x_s 0.3, b 32/30/32, ring outside 175, ring fixed, sun drives, 10 kW at 1500 rpm,
+    K_A 1.25, 20 000 h, class 7, VG 220, 18CrNiMo7-6 case-hardened, ring 42CrMo4
+    quenched and tempered. The variants change one thing each and are named where they
+    are quoted. Re-run them if Services/PlanetaryGearEngine.cs, GearStageEngine.cs or any
+    of the ISO 6336 services changes.
+
+    SUBSCRIPTS: <pre> blocks use plain ASCII (z_s, K_V). Prose uses <sub>.
+-->
+<section class="module-content">
+
+    <h2>How a planetary gear works</h2>
+
+    <p>A planetary gear has a <strong>sun</strong> in the middle, a <strong>ring gear</strong> with its
+    teeth inside, and <strong>planets</strong> between the two. The planets turn on pins, and the
+    <strong>carrier</strong> holds the pins. Of sun, carrier and ring, one stands still, one drives and
+    one is driven.</p>
+
+    <p>The load is split between several planets, so the gear is small for its torque, and the input and
+    output shafts lie on one line. In return more has to fit together: the numbers of teeth, the distance
+    between the planets, and how evenly they share the load. This calculator looks at all of that and at
+    the strength of the teeth.</p>
+
+    <details>
+        <summary>The equations</summary>
+        <div class="mc-body">
+<pre>Speeds (Willis)       n_s - (1 + k) n_c + k n_r = 0        k = z_r / z_s
+Torques, no losses    T_s : T_c : T_r = 1 : -(1 + k) : k
+With losses           k is replaced by k eta_0, or by k / eta_0 when the power
+                      rolls from the ring to the sun
+
+Planets at equal distances   (z_s + z_r) / N is a whole number
+Planets pass each other      2 a sin(180 / N) &gt; d_a,planet
+
+One mesh              load   T_s / N, with the factor K_A K_gamma
+                      speed  n_s - n_c, as seen from the carrier
+  root                S_F  = sigma_FP / sigma_F      1.4 needed
+  flank               S_H  = sigma_HP / sigma_H      1.0 needed
+Load cycles           sun and ring: N in every turn against the carrier
+Root of the planets   sigma_FP is multiplied by Y_M, 0.7 or less
+
+Force on one pin      F_pin = K_gamma T_c / (N a)</pre>
+            <table class="mc-sym">
+                <thead><tr><th>Symbol</th><th>Meaning</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr><td>z<sub>s</sub>, z<sub>p</sub>, z<sub>r</sub></td><td>Teeth of sun, planet and ring</td><td>-</td></tr>
+                    <tr><td>n<sub>s</sub>, n<sub>c</sub>, n<sub>r</sub></td><td>Speeds of sun, carrier and ring</td><td>rpm</td></tr>
+                    <tr><td>N</td><td>Number of planets</td><td>-</td></tr>
+                    <tr><td>a</td><td>Distance from the middle of the sun to the middle of a planet</td><td>mm</td></tr>
+                    <tr><td>x<sub>s</sub></td><td>Profile shift of the sun. The other two follow from the centre distance</td><td>-</td></tr>
+                    <tr><td>η<sub>0</sub></td><td>Efficiency of both meshes together with the carrier held still</td><td>-</td></tr>
+                    <tr><td>K<sub>γ</sub></td><td>How much more than its share the most loaded planet carries</td><td>-</td></tr>
+                    <tr><td>Y<sub>M</sub></td><td>Factor for teeth that are bent to both sides</td><td>-</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </details>
+
+    <details>
+        <summary>Worked example</summary>
+        <div class="mc-body">
+            <p>Press <em>Load example</em> to follow it. A sun with 21 teeth drives at 1500 rpm with 10 kW.
+            Three planets with 27 teeth run between it and a fixed ring with 75 teeth, module 2.</p>
+            <ul>
+                <li>The ratio is 1 + 75/21 = <strong>4.57</strong>, so the carrier turns at 328 rpm.</li>
+                <li>The sun takes in 63.7 Nm and the carrier gives out 286.5 Nm. The housing has to hold the
+                ring with 222.8 Nm.</li>
+                <li>Only 7.81 of the 10 kW roll through the teeth, because the carrier turns along. With 2 %
+                loss in the teeth the whole gear therefore loses less, 1.56 %.</li>
+                <li>21 + 75 = 96 can be divided by 3, so the planets can stand at equal distances. Their tips
+                are 26 mm apart.</li>
+                <li>The flank of the sun has the lowest safety compared with what is needed, 1.19. The gear
+                would last with up to 17.5 kW.</li>
+                <li>The teeth push on each planet pin with 2381 N.</li>
+            </ul>
+            <p>With <strong>four planets</strong>, which fit too, the largest power rises to 21.0 kW. That
+            is 1.2 times as much and not 4/3, because four planets share the load less evenly than three.
+            <strong>Five</strong> are refused: 96 cannot be divided by 5, and they would run into each
+            other.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Choosing the numbers of teeth</summary>
+        <div class="mc-body">
+            <p>Start with the ratio. With the ring fixed and the sun driving it is
+            1 + z<sub>r</sub>/z<sub>s</sub>. The ring then usually has as many teeth as the sun and two
+            planets together, because both meshes need the same centre distance.</p>
+            <p>Then check that the teeth of sun and ring together can be divided by the number of planets.
+            If not, change the sun or the ring by a tooth. Profile shift makes up for one tooth less or for
+            one or two more on the ring.</p>
+            <p><strong>Choose the centre distance a little larger than without profile shift.</strong> In
+            the example that would be 48 mm. The tips of the ring would then run into the roots of the
+            planets, and the page says so. With 48.9 mm, about half a module more, the teeth run free.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Which member stands still</summary>
+        <div class="mc-body">
+            <p>The same gear with 21, 27 and 75 teeth gives six ratios:</p>
+            <table class="mc-sym">
+                <thead><tr><th>Stands still</th><th>Drives</th><th>Ratio, in / out</th></tr></thead>
+                <tbody>
+                    <tr><td>Ring</td><td>Sun</td><td>4.571</td></tr>
+                    <tr><td>Ring</td><td>Carrier</td><td>0.219, faster</td></tr>
+                    <tr><td>Sun</td><td>Ring</td><td>1.280</td></tr>
+                    <tr><td>Sun</td><td>Carrier</td><td>0.781, faster</td></tr>
+                    <tr><td>Carrier</td><td>Sun</td><td>−3.571, turns the other way</td></tr>
+                    <tr><td>Carrier</td><td>Ring</td><td>−0.280, faster, turns the other way</td></tr>
+                </tbody>
+            </table>
+            <p>With the sun fixed and the ring driving only 2.19 of the 10 kW roll through the teeth, and
+            the efficiency is 99.56 %. With the carrier fixed all of it does, and the efficiency is the
+            98 % of the teeth.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>What the result does not tell you</summary>
+        <div class="mc-body">
+            <p><strong>How evenly your planets share the load.</strong> K<sub>γ</sub> comes from the
+            literature: 1.2 for three planets and 1.3 for four, when the sun can move a little and settle
+            between them. If sun, ring and carrier all run in bearings, the value is higher. At worst one of
+            three planets carries everything. With K<sub>γ</sub> = 3 the example lasts only with 7.0 kW
+            instead of 17.5.</p>
+            <p><strong>How your carrier bends.</strong> The load across the width (K<sub>Hβ</sub>) is
+            calculated for an assumed shaft, because the carrier and the pins are not known. In the example
+            that gives 2.7 for sun and planets. If you know that the load is spread well, enter your own
+            value: with 1.3 the example would last with 31.7 kW.</p>
+            <p><strong>Vibration</strong> is estimated by ISO 6336-1 for a ring that is fixed to the housing.
+            If the ring turns, the standard asks for an analysis of the whole gear, and the page says so.</p>
+            <p>The result was not yet compared with that of another program for a whole planetary gear.
+            Speeds, load cycles and the conditions for assembly follow directly from the teeth. Treat the strength as an
+            engineering estimate.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Frequently asked questions</summary>
+        <div class="mc-body">
+            <p class="mc-q">Why are the teeth of the planets weaker than those of the sun?</p>
+            <p>The sun pushes them to one side and the ring to the other, in every turn. ISO 6336-5 leaves
+            0.7 of the strength of the root for that. In the example the planets have a limit of 527 MPa and
+            the sun, of the same steel, has 734 MPa.</p>
+
+            <p class="mc-q">Why is the ring made of a softer steel here?</p>
+            <p>A large, thin ring warps when it is case-hardened, so it is often only quenched and tempered,
+            or nitrided. Planet and ring touch along a longer curve than planet and sun, so the pressure
+            there is much lower: 551 against 1067 MPa in the example.</p>
+
+            <p class="mc-q">What force do the bearings of the planets have to carry?</p>
+            <p>The force on one pin, 2381 N in the example, at 912 rpm. The pushing apart of the two meshes
+            nearly cancels. Both values can go straight into the
+            <a href="/roller-bearing">roller bearing calculator</a>. Helical planets are also tilted on
+            their pins; the page gives that moment.</p>
+
+            <p class="mc-q">Can I check scuffing?</p>
+            <p>Not here. The page has a link for each mesh that opens it in the
+            <a href="/gear-pair">gear pair</a> or the <a href="/internal-gear">internal gear</a> calculator,
+            which do that.</p>
+
+            <p class="mc-q">Can I calculate two stages?</p>
+            <p>One after the other: the output torque and speed of the first are the input of the second.
+            Stepped planets and gears with two planets in a row are not covered.</p>
+        </div>
+    </details>
+</section>

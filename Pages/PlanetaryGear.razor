@@ -1,0 +1,848 @@
+@page "/planetary-gear"
+@inject AnalyticsService Analytics
+@inject ModuleMetadataService Metadata
+@inject CalculationShareService Share
+@inject IJSRuntime JSRuntime
+@using System.Globalization
+@using MechanicalCalculatorWeb.Models
+
+<div class="page-header">
+    <h1>
+        <ModuleIcon Type="planetary-gear" Size="large" Style="transparent" CustomStyle="margin-right: 12px;" />
+        Planetary Gear Calculator
+    </h1>
+    <p>Sun, planets and ring: ratio, torques and efficiency, whether the planets fit, and the strength of the teeth by ISO 6336</p>
+</div>
+
+<SharedCalculationLoader Module="planetary-gear" OnRestore="ApplyShareState" />
+
+@if (!showResults)
+{
+    <!-- INPUT FORM -->
+    <div class="form-grid">
+        <!-- Teeth -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="gear" Size="medium" Style="solid" />
+                <h2>Teeth</h2>
+            </div>
+            <div class="form-group">
+                <label for="teeth-of-sun">Teeth of the sun (z<sub>s</sub>)</label>
+                <input id="teeth-of-sun" type="number" step="1" min="5" @bind="G(0).Teeth" />
+            </div>
+            <div class="form-group">
+                <label for="teeth-of-planet">Teeth of a planet (z<sub>p</sub>)</label>
+                <input id="teeth-of-planet" type="number" step="1" min="5" @bind="G(1).Teeth" />
+            </div>
+            <div class="form-group">
+                <label for="teeth-of-ring">Teeth of the ring (z<sub>r</sub>)</label>
+                <input id="teeth-of-ring" type="number" step="1" min="5" @bind="G(2).Teeth" />
+                <small class="field-note">@RingNote</small>
+            </div>
+            <div class="form-group">
+                <label for="number-of-planets">Number of planets (N)</label>
+                <input id="number-of-planets" type="number" step="1" min="1" max="12" @bind="engine.Planets" />
+                <small class="field-note">@PlanetsNote</small>
+            </div>
+            <NumberField Id="normal-module" @bind-Value="engine.NormalModule" Unit="mm" Step="0.25" Placeholder="e.g. 3">Normal module (m<sub>n</sub>)</NumberField>
+            <NumberField Id="pressure-angle" @bind-Value="engine.PressureAngle" Unit="°" Step="0.5">Pressure angle (α<sub>n</sub>)</NumberField>
+            <NumberField Id="helix-angle" @bind-Value="engine.HelixAngle" Unit="°" Step="0.5" Note="0 for spur gears.">Helix angle (β)</NumberField>
+            @if (engine.HelixAngle > 0)
+            {
+                <div class="form-group">
+                    <label for="hand-of-sun">Hand of the sun</label>
+                    <select id="hand-of-sun" @bind="engine.HelixHand1">
+                        <option value="@HelixHand.Right">Right hand</option>
+                        <option value="@HelixHand.Left">Left hand</option>
+                    </select>
+                    <small class="field-note">Planets and ring have the other hand.</small>
+                </div>
+            }
+            <div class="form-group">
+                <label for="basic-rack">Tooth profile (ISO 53)</label>
+                <select id="basic-rack" @bind="rack" @bind:after="UseRack">
+                    @foreach (var r in Racks)
+                    {
+                        <option value="@r.Name">@r.Name: root @r.Depth.ToString("0.00") m, fillet @r.Radius.ToString("0.00") m</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        <!-- Drawing -->
+        <div class="card card-drawing">
+            <div class="card-header">
+                <ModuleIcon Type="design" Size="medium" Style="solid" />
+                <h2>Dimensions</h2>
+            </div>
+            @FrontDrawing
+            @WidthDrawing
+        </div>
+
+        <!-- Arrangement -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Arrangement</h2>
+            </div>
+            <NumberField Id="centre-distance" @bind-Value="engine.CentreDistance" Unit="mm" Placeholder="e.g. 48.9" Note="@DistanceNote">Centre distance, sun and planet (a)</NumberField>
+            <NumberField Id="profile-shift-of-sun" @bind-Value="engine.SunProfileShift" Min="@null" Step="0.05" Note="@ShiftNote">Profile shift of the sun (x<sub>s</sub>)</NumberField>
+            <NumberField Id="face-width-of-sun" @bind-Value="G(0).FaceWidth" Unit="mm" Step="1" Placeholder="e.g. 32">Face width of the sun (b<sub>s</sub>)</NumberField>
+            <NumberField Id="face-width-of-planet" @bind-Value="G(1).FaceWidth" Unit="mm" Step="1" Placeholder="e.g. 30">Face width of the planets (b<sub>p</sub>)</NumberField>
+            <NumberField Id="face-width-of-ring" @bind-Value="G(2).FaceWidth" Unit="mm" Step="1" Placeholder="e.g. 32">Face width of the ring (b<sub>r</sub>)</NumberField>
+            <NumberField Id="ring-outside-diameter" @bind-Value="engine.RingOutsideDiameter" Unit="mm" Step="1" Note="A thin rim weakens the teeth of the ring. 0: thick enough.">Outside diameter of the ring (D<sub>o</sub>)</NumberField>
+        </div>
+
+        <!-- Loading -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="force" Size="medium" Style="solid" />
+                <h2>Loading</h2>
+            </div>
+            <div class="form-group">
+                <label for="fixed-member">Stands still</label>
+                <select id="fixed-member" @bind="engine.Fixed" @bind:after="KeepApart">
+                    @foreach (var m in Members)
+                    {
+                        <option value="@m">@MemberName(m)</option>
+                    }
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="driving-member">Drives</label>
+                <select id="driving-member" @bind="engine.Driving">
+                    @foreach (var m in Members.Where(m => m != engine.Fixed))
+                    {
+                        <option value="@m">@MemberName(m)</option>
+                    }
+                </select>
+                <small class="field-note">@RatioNote</small>
+            </div>
+            <NumberField Id="power" @bind-Value="engine.Power" Unit="kW" Placeholder="e.g. 10">Power (P)</NumberField>
+            <NumberField Id="speed" @bind-Value="engine.InputSpeed" Unit="rpm" Step="1" Placeholder="e.g. 1500">Speed of the driving member (n)</NumberField>
+            <div class="form-group">
+                <label for="application-factor">Application factor (K<sub>A</sub>)</label>
+                <select id="application-factor" @bind="factor" @bind:after="@(() => engine.ApplicationFactor = double.Parse(factor, CultureInfo.InvariantCulture))">
+                    @foreach (var (value, label) in Factors)
+                    {
+                        <option value="@value">@label</option>
+                    }
+                </select>
+                <small class="field-note">The named cases are for a motor that runs evenly.</small>
+            </div>
+            <NumberField Id="load-sharing" @bind-Value="engine.OwnLoadSharing" Step="0.05" Note="@SharingNote">Factor for uneven planets (K<sub>γ</sub>)</NumberField>
+            <NumberField Id="service-life" @bind-Value="engine.ServiceLife" Unit="h" Step="1000" Placeholder="e.g. 20000">Service life (H)</NumberField>
+            <NumberField Id="basic-efficiency" @bind-Value="engine.BasicEfficiency" Step="0.005" Note="Of both meshes together with the carrier held still. 0.97 to 0.99 is usual, more for ground teeth.">Efficiency of the teeth (η<sub>0</sub>)</NumberField>
+        </div>
+
+        <!-- Accuracy and oil -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="surface" Size="medium" Style="solid" />
+                <h2>Accuracy and Oil</h2>
+            </div>
+            <div class="form-group">
+                <label for="accuracy">Accuracy (ISO 1328-1:2013)</label>
+                <select id="accuracy" @bind="engine.QualityGrade">
+                    @for (var i = 1; i <= 11; i++)
+                    {
+                        <option value="@i">Class @i@(i switch { 5 => " - ground, high accuracy", 7 => " - usual for industrial gearboxes", 9 => " - hobbed or cut", _ => "" })</option>
+                    }
+                </select>
+            </div>
+            <NumberField Id="flank-roughness" @bind-Value="engine.FlankRoughness" Unit="µm" Note="After running in.">Roughness of the flanks (R<sub>z</sub>)</NumberField>
+            <NumberField Id="oil-viscosity" @bind-Value="engine.Viscosity" Unit="mm²/s" Step="10" Note="The number in the ISO VG grade.">Viscosity of the oil at 40 °C (ν<sub>40</sub>)</NumberField>
+            <NumberField Id="face-load-factor" @bind-Value="engine.OwnFaceLoadFactor" Step="0.05" Note="Load spread across the width, for both meshes. 0: calculated for assumed shafts, with bearings 3 b apart.">Face load factor (K<sub>Hβ</sub>)</NumberField>
+        </div>
+
+        <!-- Materials -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="material" Size="medium" Style="solid" />
+                <h2>Materials</h2>
+            </div>
+            <div class="form-group">
+                <label for="material-of-sun">Material of the sun</label>
+                <select id="material-of-sun" @bind="chosen[0]">@MaterialOptions</select>
+            </div>
+            <div class="form-group">
+                <label for="material-of-planets">Material of the planets</label>
+                <select id="material-of-planets" @bind="chosen[1]">@MaterialOptions</select>
+            </div>
+            <div class="form-group">
+                <label for="material-of-ring">Material of the ring</label>
+                <select id="material-of-ring" @bind="chosen[2]">@MaterialOptions</select>
+            </div>
+            <NumberField Id="reversal-factor" @bind-Value="engine.OwnReversalFactor" Step="0.05" Note="Their teeth bend to both sides in every turn, which costs strength. 0: from ISO 6336, 0.7 or less.">Factor for the root of the planets (Y<sub>M</sub>)</NumberField>
+        </div>
+    </div>
+
+    <ValidationAlert Messages="validationMessages" />
+
+    <div class="button-group">
+        <button class="btn btn-success btn-lg @(isCalculating ? "btn-calculating" : "")" @onclick="Calculate" disabled="@isCalculating">
+            @if (isCalculating)
+            {
+                <span class="spinner"></span>
+                <span>Calculating...</span>
+            }
+            else
+            {
+                <ModuleIcon Type="calculate" Size="button" Style="default" />
+                <span>Calculate</span>
+            }
+        </button>
+        <button type="button" class="btn btn-secondary" @onclick="LoadExample" disabled="@isCalculating">
+            <ModuleIcon Type="table" Size="button" Style="default" />
+            Load example
+        </button>
+        <button class="btn btn-secondary" @onclick="ClearForm" disabled="@isCalculating">
+            <ModuleIcon Type="clear" Size="button" Style="default" />
+            Clear
+        </button>
+    </div>
+}
+else
+{
+    <!-- RESULTS -->
+    @* Scrolls to the top once, as the results replace the form. *@
+    <ScrollToResults />
+    <div class="button-group" style="margin-bottom: 24px;">
+        <button class="btn btn-secondary" @onclick="BackToInput">
+            <ModuleIcon Type="back" Size="button" Style="default" />
+            Back to Input
+        </button>
+        <button class="btn btn-secondary" @onclick="ClearForm">
+            <ModuleIcon Type="new" Size="button" Style="default" />
+            New Calculation
+        </button>
+        <button class="btn btn-info @(isSavingPdf ? "btn-saving" : "")" @onclick="SaveAsPdf" disabled="@isSavingPdf">
+            @if (isSavingPdf)
+            {
+                <span class="spinner"></span>
+                <span>Generating PDF...</span>
+            }
+            else
+            {
+                <ModuleIcon Type="pdf" Size="button" Style="default" />
+                <span>Save as PDF</span>
+            }
+        </button>
+        <Viewer3D Module="planetary-gear" Parameters="@Build3dParameters()" />
+        <ShareCalculation Module="planetary-gear" State="@BuildShareState()" />
+        <SaveCalculation Module="planetary-gear" State="@BuildShareState()" />
+    </div>
+
+    @if (openedFromSharedLink)
+    {
+        <div class="alert alert-info" style="margin-bottom: 24px;">
+            <ModuleIcon Type="info" Size="small" Style="default" />
+            <div>
+                <strong>Opened from a shared link.</strong>
+                The inputs below came from the link and were recalculated with the current engine.
+            </div>
+        </div>
+    }
+
+    <div id="results-content">
+        <!-- Geometry -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Geometry</h2>
+            </div>
+            <table class="results-table gears-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Sun</th><th>Planet</th><th>Ring</th><th>Unit</th></tr></thead>
+                <tbody>
+                    @ByGear("Number of teeth", "z", g => N(g.Teeth, "0"), "-")
+                    @ByGear("Profile shift", "x", g => N(g.ProfileShift, "0.0000"), "-")
+                    @ByGear("Limit of undercut", "x<sub>min</sub>", g => g == G(2) ? "—" : N(g.MinProfileShift, "0.0000"), "-")
+                    @ByGear("Reference diameter", "d", g => N(g.ReferenceDiameter, "0.000"), "mm")
+                    @ByGear("Tip diameter", "d<sub>a</sub>", g => N(g.TipDiameter, "0.000"), "mm")
+                    @ByGear("Root diameter", "d<sub>f</sub>", g => N(g.RootDiameter, "0.000"), "mm")
+                    @ByGear("Face width", "b", g => N(g.FaceWidth, "0.##"), "mm")
+                </tbody>
+            </table>
+            <h3 class="card-subhead">The Two Meshes</h3>
+            <table class="results-table meshes-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Sun and planet</th><th>Planet and ring</th><th>Unit</th></tr></thead>
+                <tbody>
+                    @ByMesh("Centre distance without profile shift", "a<sub>d</sub>", k => N(engine.ReferenceCentreDistance(k), "0.000"), "mm")
+                    @ByMesh("Working pressure angle", "α<sub>wt</sub>", k => N(engine.Meshes[k].WorkingPressureAngle, "0.00"), "°")
+                    @ByMesh("Transverse contact ratio", "ε<sub>α</sub>", k => N(engine.Meshes[k].TransverseContactRatio, "0.000"), "-", k => engine.Meshes[k].TransverseContactRatio < 1 ? "danger" : "")
+                    @if (engine.HelixAngle > 0)
+                    {
+                        @ByMesh("Overlap ratio", "ε<sub>β</sub>", k => N(engine.Meshes[k].OverlapRatio, "0.000"), "-")
+                    }
+                    @ByMesh("Clearance between tip and root", "c", k => N(engine.Meshes[k].TipClearance, "0.000"), "mm", k => engine.Meshes[k].TipClearance <= 0 ? "danger" : "")
+                </tbody>
+            </table>
+            <h3 class="card-subhead">Do the Planets Fit?</h3>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr><td>Centre distance</td><td>a</td><td>@N(engine.CentreDistance, "0.000")</td><td>mm</td></tr>
+                    <tr class="@(engine.CanBeSpacedEvenly ? "" : "danger")"><td>Teeth of sun and ring / number of planets, must be whole</td><td>-</td><td>@N((double)(G(0).Teeth + G(2).Teeth) / engine.Planets, "0.###")</td><td>-</td></tr>
+                    @if (engine.Planets > 1)
+                    {
+                        <tr class="@(engine.PlanetGap <= 0 ? "danger" : "")"><td>Room between the tips of two planets</td><td>-</td><td>@N(engine.PlanetGap, "0.00")</td><td>mm</td></tr>
+                    }
+                </tbody>
+            </table>
+            <div>
+            @FrontDrawing
+            @WidthDrawing
+            <div class="field-note">The front view is to scale. The arrows show how the members turn while the driving one turns clockwise.</div>
+            </div>
+        </div>
+
+        <!-- Speeds and torques -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="torque" Size="medium" Style="solid" />
+                <h2>Speeds and Torques</h2>
+            </div>
+            <table class="results-table members-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Sun</th><th>Carrier</th><th>Ring</th><th>Unit</th></tr></thead>
+                <tbody>
+                    @ByMember("Task", "-", m => m == engine.Fixed ? "fixed" : m == engine.Driving ? "drives" : "driven", "-")
+                    @ByMember("Speed", "n", m => N(engine.Speed(m), "0.0"), "rpm")
+                    @ByMember("Torque from outside", "T", m => N(engine.Torque(m), "0.0"), "Nm", true)
+                </tbody>
+            </table>
+            <p class="card-note">Positive is the way the driving member turns. The fixed member has to be held with its torque.</p>
+            <table class="results-table" style="margin-top: 16px;">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr class="highlight"><td>Ratio, speed in / speed out</td><td>i</td><td>@N(engine.Ratio, "0.0000")</td><td>-</td></tr>
+                    <tr><td>Efficiency</td><td>η</td><td>@N(engine.Efficiency * 100, "0.00")</td><td>%</td></tr>
+                    <tr><td>Power that rolls through the teeth</td><td>P<sub>w</sub></td><td>@N(engine.RollingPower, "0.00")</td><td>kW</td></tr>
+                    <tr><td>Speed of a planet on its pin</td><td>n<sub>p</sub></td><td>@N(engine.PlanetPinSpeed, "0.0")</td><td>rpm</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Forces -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="force" Size="medium" Style="solid" />
+                <h2>Forces</h2>
+            </div>
+            <table class="results-table meshes-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Sun and planet</th><th>Planet and ring</th><th>Unit</th></tr></thead>
+                <tbody>
+                    @ByMesh("Force around the gears at one planet, on the working circles", "F<sub>t</sub>", k => N(engine.Meshes[k].WorkingTangentialForce, "0"), "N")
+                    @ByMesh("Force that pushes the gears apart", "F<sub>r</sub>", k => N(engine.Meshes[k].WorkingRadialForce, "0"), "N")
+                    @ByMesh("Speed of the teeth, seen from the carrier", "v", k => N(engine.Meshes[k].PitchLineVelocity, "0.00"), "m/s")
+                    @ByMesh("Application factor × factor for uneven planets", "K<sub>A</sub> K<sub>γ</sub>", k => N(engine.ApplicationFactor * engine.LoadSharing, "0.000"), "-")
+                    @ByMesh("Dynamic factor", "K<sub>V</sub>", k => N(engine.Meshes[k].DynamicFactor, "0.000"), "-")
+                    @ByMesh("Face load factor, flank and root", "K<sub>Hβ</sub>, K<sub>Fβ</sub>", k => $"{N(engine.Meshes[k].FaceLoadFactorFlank, "0.000")}, {N(engine.Meshes[k].FaceLoadFactorRoot, "0.000")}", "-")
+                    @ByMesh("Transverse load factor, flank and root", "K<sub>Hα</sub>, K<sub>Fα</sub>", k => $"{N(engine.Meshes[k].TransverseLoadFactorFlank, "0.000")}, {N(engine.Meshes[k].TransverseLoadFactorRoot, "0.000")}", "-")
+                </tbody>
+            </table>
+            <table class="results-table" style="margin-top: 16px;">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr class="highlight"><td>Force of the teeth on one planet pin</td><td>F<sub>pin</sub></td><td>@N(engine.PinForce, "0")</td><td>N</td></tr>
+                    <tr><td>Centrifugal force of a solid planet, outwards</td><td>F<sub>c</sub></td><td>@N(engine.CentrifugalForce, "0")</td><td>N</td></tr>
+                    @if (engine.HelixAngle > 0)
+                    {
+                        <tr><td>Moment that tilts a planet on its pin</td><td>M</td><td>@N(engine.PinTiltingMoment, "0.0")</td><td>Nm</td></tr>
+                        <tr><td>Force along the axis, on sun and ring against each other</td><td>F<sub>a</sub></td><td>@N(engine.AxialForce, "0")</td><td>N</td></tr>
+                    }
+                </tbody>
+            </table>
+            <p class="card-note">The forces are without the application factor. Those on the pin hold K<sub>γ</sub> = @N(engine.LoadSharing, "0.00"), for the planet that carries most.@(engine.ResonanceSpeeds.Length == 2 ? $" Sun and planets swing against each other when the sun turns at about {N(engine.ResonanceSpeeds.Min(), "0")} or {N(engine.ResonanceSpeeds.Max(), "0")} rpm, seen from the carrier." : "")</p>
+        </div>
+
+        <!-- Stresses -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="stress" Size="medium" Style="solid" />
+                <h2>Stresses</h2>
+            </div>
+            <table class="results-table stress-table">
+                <thead><tr><th>Tooth</th><th>Root σ<sub>F</sub></th><th>Limit σ<sub>FP</sub></th><th>Flank σ<sub>H</sub></th><th>Limit σ<sub>HP</sub></th></tr></thead>
+                <tbody>
+                    @foreach (var (k, s, name) in Sides)
+                    {
+                        <tr><td>@name</td><td>@N(engine.RootStress(k, s), "0")</td><td>@N(engine.RootLimit(k, s), "0")</td><td>@N(engine.FlankStress(k, s), "0")</td><td>@N(engine.FlankLimit(k, s), "0")</td></tr>
+                    }
+                </tbody>
+            </table>
+            <p class="card-note">In MPa. The limit for the root of the planet holds the factor Y<sub>M</sub> = @N(engine.ReversalFactor, "0.000"), because its teeth bend to both sides.</p>
+        </div>
+
+        <!-- Safety -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="safety" Size="medium" Style="solid" />
+                <h2>Safety Factors</h2>
+            </div>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var c in engine.Checks)
+                    {
+                        <tr class="@(engine.MeshWorks ? GetSafetyRowClass(c.Level) : "")"><td>@c.Name (@N(c.Required, "0.0#") needed)</td><td>@Symbol(c.Symbol)</td><td>@N(c.Value, "0.00")</td><td>@(engine.MeshWorks ? GetSafetyStatus(c.Level) : "— geometry invalid")</td></tr>
+                    }
+                </tbody>
+            </table>
+            <p class="card-note">For the whole service life. Below 1 a check fails. For the planet, the mesh with the lower safety is shown.</p>
+        </div>
+
+        <!-- Recommendation -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="design" Size="medium" Style="solid" />
+                <h2>Design Recommendation</h2>
+            </div>
+            @if (engine.LargestPower > 0)
+            {
+                <table class="results-table">
+                    <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                    <tbody>
+                        <tr class="highlight"><td>Largest power with every safety as needed</td><td>P<sub>max</sub></td><td>@N(engine.LargestPower, engine.LargestPower < 100 ? "0.0" : "0")</td><td>kW</td></tr>
+                        <tr><td>Chosen power</td><td>P</td><td>@N(engine.Power, "0.##")</td><td>kW</td></tr>
+                    </tbody>
+                </table>
+            }
+            <div class="alert @VerdictClass" style="margin-top: 16px;">
+                <ModuleIcon Type="@VerdictIcon" Size="small" Style="default" />
+                <div>
+                    <strong>@VerdictTitle</strong>@(" ")
+                    @if (Sentences.Any())
+                    {
+                        <ul class="finding-list">
+                            @foreach (var text in Sentences)
+                            {
+                                <li>@(text + " ")</li>
+                            }
+                        </ul>
+                    }
+                    else
+                    {
+                        <text>Roots and flanks of sun, planets and ring last for the service life.</text>
+                    }
+                </div>
+            </div>
+            <div class="train-actions">
+                <span>Scuffing, micropitting and tooth measurement:</span>
+                <a class="btn btn-sm btn-outline" href="@Share.BuildModuleUrl("gear-pair", PairState(0))" target="_blank" rel="noopener">Sun and planet in the gear pair calculator</a>
+                <a class="btn btn-sm btn-outline" href="@Share.BuildModuleUrl("internal-gear", PairState(1))" target="_blank" rel="noopener">Planet and ring in the internal gear calculator</a>
+                <small class="field-note">Opens in a new tab with one planet's share of the power, seen from the carrier. Those pages count one contact in a turn and no bending to both sides, so take the safety of roots and flanks from here.</small>
+            </div>
+        </div>
+
+        <!-- Basis -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="info" Size="medium" Style="solid" />
+                <h2>What This Is Based On</h2>
+            </div>
+            <ul class="finding-list">
+                <li>Speeds and torques by Willis. The losses are the share that you enter of the power that rolls through the teeth.</li>
+                <li>Each mesh is calculated like a gear pair by ISO 6336, Method B, with the speeds seen from the carrier and the load of one planet.</li>
+                @if (engine.OwnLoadSharing == 0)
+                {
+                    <li><strong>K<sub>γ</sub> = @N(engine.LoadSharing, "0.0#") holds when the sun can move a little sideways</strong> and settle between the planets. A ring or a carrier that does so evens the load out less well. With all three held in bearings the factor is higher and depends on how accurately everything is made; at worst one planet carries it all, and then it is the number of planets. Enter your own value in these cases.@(engine.Planets > 8 ? " The values we found end at 8 planets; for more they are continued in a straight line." : "")</li>
+                }
+                <li>K<sub>V</sub> uses the two resonance speeds of ISO 6336-1, 6.4.7.4, for a ring that is fixed to the housing. The standard calls it a first estimate.</li>
+                <li>The root of the planets keeps 0.7 of its strength by ISO 6336-5, or less where Annex B of ISO 6336-3 gives less for their material.</li>
+                @if (engine.OwnFaceLoadFactor == 0)
+                {
+                    <li><strong>Your carrier and pins are not known here.</strong> K<sub>Hβ</sub> assumes for each mesh a stiff shaft with bearings 3 b apart. A carrier that twists or an overhung pin can be worse. Enter your own K<sub>Hβ</sub> then.</li>
+                }
+                @if (engine.RingOutsideDiameter == 0)
+                {
+                    <li>The rim of the ring is taken as thick.</li>
+                }
+                <li>The teeth are thinned for backlash by DIN 3967, zone 26cd. The tips are not shortened.</li>
+                <li>Not calculated: scuffing and micropitting (see the links above), stepped planets, two planets in a row, several stages, a direction of rotation that changes, and carrier, pins and bearings themselves.</li>
+            </ul>
+        </div>
+    </div>
+}
+
+<style>
+    .finding-list { margin: 6px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+    .finding-list li + li { margin-top: 4px; }
+    .train-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; }
+
+    .results-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .results-table th { background: #f8f9fa; padding: 12px 16px; text-align: left; font-weight: 600; color: #2c3e50; border-bottom: 2px solid #dee2e6; }
+    .results-table td { padding: 10px 16px; border-bottom: 1px solid #eee; }
+    .results-table tr:hover { background: #f8f9fa; }
+    .results-table tr.highlight { background: #e3f2fd; font-weight: 500; }
+    .results-table tr.warning { background: #fff8e1; }
+    .results-table tr.danger { background: #ffebee; }
+    .results-table tr.success { background: #e8f5e9; }
+
+    /* Column Alignment Styles */
+    .results-table th:nth-child(1) { width: 40%; }
+    .results-table th:nth-child(2) { width: 15%; text-align: center; }
+    .results-table th:nth-child(3) { width: 25%; text-align: right; }
+    .results-table th:nth-child(4) { width: 20%; text-align: center; }
+
+    .results-table td:nth-child(2) {
+        text-align: center;
+        font-family: 'Times New Roman', serif;
+        font-style: italic;
+        color: #666;
+    }
+
+    .results-table td:nth-child(3) {
+        text-align: right;
+        font-weight: 500;
+        font-family: 'Consolas', 'Courier New', monospace;
+    }
+
+    .results-table td:nth-child(4) {
+        text-align: center;
+        color: #666;
+    }
+    /* Tables with a column per gear, member or mesh */
+    table.members-table td:nth-child(n+3):nth-last-child(n+2),
+    table.gears-table td:nth-child(n+3):nth-last-child(n+2),
+    table.meshes-table td:nth-child(n+3):nth-last-child(n+2),
+    table.stress-table td:nth-child(n+2) { text-align: right; font-weight: 500; font-style: normal; font-family: 'Consolas', 'Courier New', monospace; color: #2c3e50; }
+    table.members-table th:nth-child(n+3):nth-last-child(n+2),
+    table.gears-table th:nth-child(n+3):nth-last-child(n+2),
+    table.meshes-table th:nth-child(n+3):nth-last-child(n+2),
+    table.stress-table th:nth-child(n+2) { text-align: right; }
+    /* Capitals would turn σ into Σ */
+    table.stress-table th { text-transform: none; }
+    @@media (min-width: 761px) {
+        table.gears-table th:nth-child(1), table.members-table th:nth-child(1) { width: 32%; }
+        table.gears-table th:nth-child(n+2), table.members-table th:nth-child(n+2) { width: 13.6%; }
+        table.meshes-table th:nth-child(1) { width: 38%; }
+        table.meshes-table th:nth-child(n+2) { width: 15.5%; }
+        table.stress-table th:nth-child(1) { width: 36%; }
+        table.stress-table th:nth-child(n+2) { width: 16%; }
+    }
+</style>
+
+<ModuleContent Module="planetary-gear" />
+
+@code {
+    // On the form beside the fields, and again with the results, from where they go into the PDF.
+    private RenderFragment FrontDrawing => __builder => { <PlanetaryGearDrawing Engine="engine" /> };
+    private RenderFragment WidthDrawing => __builder => { <PlanetaryWidthDrawing Engine="engine" /> };
+
+    private PlanetaryGearEngine engine = new();
+    private readonly List<GearMaterial> materials = GearMaterial.StandardMaterials;
+    private readonly int[] chosen = new int[3];
+    private string rack = "A", factor = "1.0";
+    /// <summary>Why Calculate refused, shown by <see cref="ValidationAlert"/>.</summary>
+    private List<string> validationMessages = new();
+    private ModuleInfo moduleInfo = new();
+    private bool showResults = false;
+    private bool isCalculating = false;
+    private bool isSavingPdf = false;
+    private bool openedFromSharedLink = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Before the first await: a share link is restored on the render that follows it.
+        ChooseMaterials();
+        moduleInfo = Metadata.GetModule("planetary-gear");
+        await Analytics.TrackPageView("/planetary-gear", moduleInfo.Name);
+    }
+
+    // ============ FORM ============
+
+    private static readonly PlanetaryMember[] Members = { PlanetaryMember.Sun, PlanetaryMember.Carrier, PlanetaryMember.Ring };
+    private static string MemberName(PlanetaryMember m) => m switch { PlanetaryMember.Sun => "Sun", PlanetaryMember.Carrier => "Carrier with the planets", _ => "Ring" };
+
+    private TrainGear G(int i) => engine.Gears[i];
+
+    /// <summary>Sun and planets case-hardened. A ring is too large and too thin for that and is usually only quenched and tempered, or nitrided.</summary>
+    private void ChooseMaterials()
+    {
+        chosen[0] = chosen[1] = IndexOf("18CrNiMo7-6 - Case-hardened", 0);
+        chosen[2] = IndexOf("42CrMo4 - Quenched & Tempered", 0);
+    }
+
+    private int IndexOf(string label, int otherwise)
+    {
+        int k = materials.FindIndex(m => string.Equals(m.Label, label, StringComparison.OrdinalIgnoreCase));
+        return k >= 0 ? k : otherwise;
+    }
+
+    /// <summary>The basic rack profiles of ISO 53, as the gear pair page names them.</summary>
+    private static readonly (string Name, double Depth, double Radius)[] Racks = { ("A", 1.25, 0.38), ("B", 1.25, 0.30) };
+
+    /// <summary>The factors the gear pair page offers, so that a mesh handed over to it keeps its load.</summary>
+    private static readonly (string Value, string Label)[] Factors =
+    {
+        ("1.0", "1.00 - Uniform"), ("1.1", "1.10"), ("1.25", "1.25 - Light shocks"), ("1.35", "1.35"), ("1.5", "1.50 - Moderate shocks"),
+        ("1.6", "1.60"), ("1.75", "1.75 - Heavy shocks"), ("1.85", "1.85"), ("2.0", "2.00"), ("2.25", "2.25")
+    };
+
+    private RenderFragment MaterialOptions => __builder =>
+    {
+        for (var i = 0; i < materials.Count; i++)
+        {
+            <option value="@i">@(materials[i].Label + (materials[i].IsCustom ? " · mine" : ""))</option>
+        }
+    };
+
+    private void UseRack()
+    {
+        var r = Racks.First(r => r.Name == rack);
+        (engine.DedendumCoeff, engine.RootRadiusCoeff) = (r.Depth, r.Radius);
+    }
+
+    private void KeepApart()
+    {
+        if (engine.Driving == engine.Fixed) engine.Driving = Members.First(m => m != engine.Fixed);
+    }
+
+    private string RingNote => G(0).Teeth > 0 && G(1).Teeth > 0
+        ? $"Sun + 2 × planet = {G(0).Teeth + 2 * G(1).Teeth} is usual. With profile shift, one tooth less or one or two more are possible too."
+        : "Usually sun + 2 × planet.";
+
+    private string PlanetsNote => G(0).Teeth > 0 && G(2).Teeth > 0 && engine.Planets > 0 && !engine.CanBeSpacedEvenly
+        ? $"These teeth do not take {engine.Planets} planets at equal distances: {G(0).Teeth} + {G(2).Teeth} is not divisible by {engine.Planets}."
+        : "The teeth of sun and ring together must be divisible by it.";
+
+    private string DistanceNote => engine.NormalModule > 0 && engine.Gears.All(g => g.Teeth > 0) && G(2).Teeth > G(1).Teeth
+        ? $"Without profile shift: {N(engine.ReferenceCentreDistance(0), "0.###")} mm to the sun, {N(engine.ReferenceCentreDistance(1), "0.###")} mm to the ring. About half a module more keeps the ring out of the roots of the planets."
+        : "Without profile shift it is half the module times the teeth of sun and planet.";
+
+    private string ShiftNote => engine.ProfileShifts is { } x
+        ? $"The centre distance then gives {N(x.Planet, "0.000")} for the planets and {N(x.Ring, "0.000")} for the ring."
+        : "The shift of planets and ring follows from the centre distance.";
+
+    private string RatioNote => G(0).Teeth > 0 && G(2).Teeth > 0
+        ? $"The {(engine.Driven == PlanetaryMember.Carrier ? "carrier" : engine.Driven == PlanetaryMember.Ring ? "ring" : "sun")} is driven, at a ratio of {N(1 / engine.RelativeSpeed(engine.Driven), "0.###")}."
+        : "The third member is driven.";
+
+    private string SharingNote => $"The planets never share the load quite evenly. 0: {N(PlanetaryGearEngine.DefaultLoadSharing(Math.Max(engine.Planets, 1)), "0.0")}, for a sun that can move a little and settle between them.";
+
+    private void LoadExample()
+    {
+        engine = PlanetaryGearEngine.Example();
+        (rack, factor) = ("A", "1.25");
+        ChooseMaterials();
+        validationMessages.Clear();
+    }
+
+    private void ClearForm()
+    {
+        engine = new PlanetaryGearEngine();
+        (rack, factor) = ("A", "1.0");
+        ChooseMaterials();
+        validationMessages.Clear();
+        showResults = false;
+        openedFromSharedLink = false;
+    }
+
+    private void BeforeCalculate()
+    {
+        for (var i = 0; i < 3; i++) G(i).Material = materials[chosen[i]];
+    }
+    private void AfterCalculate() { }
+
+    private async Task Calculate()
+    {
+        isCalculating = true;
+        StateHasChanged();
+        await Task.Delay(250);
+        try
+        {
+            BeforeCalculate();
+            validationMessages = engine.Validate();
+            if (validationMessages.Count > 0)
+            {
+                // Back to the form, where the alert is. A shared link opened while results are
+                // on screen would otherwise leave the PREVIOUS results showing under the new
+                // link's banner.
+                showResults = false;
+                await Analytics.TrackCalculationError("planetary-gear", "validation_failed");
+                return;
+            }
+
+            engine.Calculate();
+            AfterCalculate();
+            showResults = true;
+            await Analytics.TrackCalculationCompleted("planetary-gear");
+        }
+        catch (Exception)
+        {
+            await Analytics.TrackCalculationError("planetary-gear", "calculation_failed");
+            throw;
+        }
+        finally
+        {
+            isCalculating = false;
+        }
+    }
+
+    private void BackToInput()
+    {
+        // The next Calculate is the visitor's own, even if these inputs arrived by a link.
+        openedFromSharedLink = false;
+        showResults = false;
+    }
+
+    // ============ RESULTS: formatting ============
+
+    private static readonly (int Mesh, int Side, string Name)[] Sides =
+        { (0, 0, "Sun"), (0, 1, "Planet, at the sun"), (1, 0, "Planet, at the ring"), (1, 1, "Ring") };
+
+    private RenderFragment ByGear(string name, string symbol, Func<TrainGear, string> value, string unit) => __builder =>
+    {
+        <tr><td>@name</td><td>@((MarkupString)symbol)</td><td>@value(G(0))</td><td>@value(G(1))</td><td>@value(G(2))</td><td>@unit</td></tr>
+    };
+
+    private RenderFragment ByMember(string name, string symbol, Func<PlanetaryMember, string> value, string unit, bool strong = false) => __builder =>
+    {
+        <tr class="@(strong ? "highlight" : null)"><td>@name</td><td>@symbol</td><td>@value(PlanetaryMember.Sun)</td><td>@value(PlanetaryMember.Carrier)</td><td>@value(PlanetaryMember.Ring)</td><td>@unit</td></tr>
+    };
+
+    private RenderFragment ByMesh(string name, string symbol, Func<int, string> value, string unit, Func<int, string>? state = null) => __builder =>
+    {
+        <tr class="@(state == null ? null : state(0) + state(1) == "" ? null : "danger")"><td>@name</td><td>@((MarkupString)symbol)</td><td>@value(0)</td><td>@value(1)</td><td>@unit</td></tr>
+    };
+
+    private static string N(double v, string format)
+    {
+        var s = v.ToString(format, CultureInfo.InvariantCulture);
+        return double.TryParse(s, CultureInfo.InvariantCulture, out var d) && d == 0 ? s.TrimStart('-') : s.Replace('-', '−');
+    }
+
+    /// <summary>"S_F1" as S with an index.</summary>
+    private static MarkupString Symbol(string s) => (MarkupString)(s.Contains('_') ? s.Replace("_", "<sub>") + "</sub>" : s);
+
+    private static string GetSafetyRowClass(GearTrainLevel l) => l switch { GearTrainLevel.Fail => "danger", GearTrainLevel.Warn => "warning", _ => "success" };
+    private static string GetSafetyStatus(GearTrainLevel l) => l switch { GearTrainLevel.Fail => "❌ FAIL", GearTrainLevel.Warn => "⚠️ Marginal", _ => "✓ OK" };
+
+    private IEnumerable<string> Sentences => engine.Failures.Concat(engine.Findings.OrderByDescending(c => c.Level).Select(c => c.Text)).Concat(engine.Remarks);
+    private bool Fails => engine.Failures.Count > 0 || engine.Findings.Any(c => c.Level == GearTrainLevel.Fail);
+    private string VerdictClass => Fails ? "alert-danger" : Sentences.Any() ? "alert-warning" : "alert-success";
+    private string VerdictIcon => Fails ? "error" : Sentences.Any() ? "warning" : "check";
+    private string VerdictTitle => engine.Failures.Count > 0 ? "These gears cannot run like this." : Fails ? "The gears do not last." : engine.Findings.Any() ? "It holds, but with less margin than recommended." : Sentences.Any() ? "The safety factors are met, with a reservation." : "OK.";
+
+    /// <summary>One mesh for the page of a single pair. Its gear 1 is the smaller one, and K_γ goes into the power.</summary>
+    private CalculationState PairState(int k)
+    {
+        var e = engine.Meshes[k];
+        return new CalculationState(k == 0 ? "gear-pair" : "internal-gear")
+            .Set("P", e.Power * engine.LoadSharing).Set("n1", e.Speed1).Set("Ka", factor).Set("Lh", e.RequiredServiceLife)
+            .Set("mn", e.NormalModule).Set("alpha", e.PressureAngle).Set("beta", e.HelixAngle).Set("hand", e.HelixHand1.ToString())
+            .Set("a", e.CenterDistance).Set("z1", e.NumberOfTeeth1).Set("z2", e.NumberOfTeeth2).Set("b1", e.FaceWidth1).Set("b2", e.FaceWidth2)
+            .Set("x1", e.ProfileShiftCoeff1).Set("q1", e.QualityGrade1).Set("q2", e.QualityGrade2)
+            .Set("hf", e.DedendumCoeff).Set("rf", e.RootRadiusCoeff).Set("ro", e.RingOuterDiameter)
+            .Set("m1", e.Material1.Label).Set("m2", e.Material2.Label)
+            .Set("am", e.AllowanceMode.ToString())
+            .Set("dk", e.UseDirectFaceLoadFactor).Set("khb", e.DirectKHbeta)
+            .Set("nu", e.LubricantViscosity40).Set("rz1", e.FlankRoughnessRz1).Set("rz2", e.FlankRoughnessRz2)
+            .Set("drv", e.PinionDrives);
+    }
+
+    // ============ SHARE / RESTORE ============
+
+    /// <summary>Inputs only, and the materials by name: see CalculationState.</summary>
+    private CalculationState BuildShareState() => new CalculationState("planetary-gear")
+        .Set("zs", G(0).Teeth).Set("zp", G(1).Teeth).Set("zr", G(2).Teeth)
+        .Set("N", engine.Planets)
+        .Set("mn", engine.NormalModule)
+        .Set("al", engine.PressureAngle)
+        .Set("be", engine.HelixAngle)
+        .Set("ha", engine.HelixHand1.ToString())
+        .Set("rk", rack)
+        .Set("a", engine.CentreDistance)
+        .Set("xs", engine.SunProfileShift)
+        .Set("bs", G(0).FaceWidth).Set("bp", G(1).FaceWidth).Set("br", G(2).FaceWidth)
+        .Set("Do", engine.RingOutsideDiameter)
+        .Set("fix", engine.Fixed.ToString())
+        .Set("drv", engine.Driving.ToString())
+        .Set("P", engine.Power)
+        .Set("n", engine.InputSpeed)
+        .Set("KA", factor)
+        .Set("Kg", engine.OwnLoadSharing)
+        .Set("H", engine.ServiceLife)
+        .Set("et", engine.BasicEfficiency)
+        .Set("q", engine.QualityGrade)
+        .Set("rz", engine.FlankRoughness)
+        .Set("nu", engine.Viscosity)
+        .Set("kh", engine.OwnFaceLoadFactor)
+        .Set("ym", engine.OwnReversalFactor)
+        .Set("m1", materials[chosen[0]].Label).Set("m2", materials[chosen[1]].Label).Set("m3", materials[chosen[2]].Label);
+
+    private async Task ApplyShareState(CalculationState state)
+    {
+        // The new engine has no results yet, and Calculate renders once before it runs. Leave the
+        // results view first, or a link opened over an earlier result renders an empty one.
+        showResults = false;
+        engine = new PlanetaryGearEngine();
+        ChooseMaterials();
+        G(0).Teeth = state.GetInt("zs", 0);
+        G(1).Teeth = state.GetInt("zp", 0);
+        G(2).Teeth = state.GetInt("zr", 0);
+        engine.Planets = state.GetInt("N", engine.Planets);
+        engine.NormalModule = state.GetDouble("mn", engine.NormalModule);
+        engine.PressureAngle = state.GetDouble("al", engine.PressureAngle);
+        engine.HelixAngle = state.GetDouble("be", engine.HelixAngle);
+        if (Enum.TryParse<HelixHand>(state.GetString("ha"), out var hand) && Enum.IsDefined(hand)) engine.HelixHand1 = hand;
+        rack = Racks.Any(r => r.Name == state.GetString("rk")) ? state.GetString("rk") : "A";
+        UseRack();
+        engine.CentreDistance = state.GetDouble("a", engine.CentreDistance);
+        engine.SunProfileShift = state.GetDouble("xs", engine.SunProfileShift);
+        G(0).FaceWidth = state.GetDouble("bs", 0);
+        G(1).FaceWidth = state.GetDouble("bp", 0);
+        G(2).FaceWidth = state.GetDouble("br", 0);
+        engine.RingOutsideDiameter = state.GetDouble("Do", engine.RingOutsideDiameter);
+        if (Enum.TryParse<PlanetaryMember>(state.GetString("fix"), out var standing) && Enum.IsDefined(standing)) engine.Fixed = standing;
+        if (Enum.TryParse<PlanetaryMember>(state.GetString("drv"), out var driving) && Enum.IsDefined(driving)) engine.Driving = driving;
+        KeepApart();
+        engine.Power = state.GetDouble("P", engine.Power);
+        engine.InputSpeed = state.GetDouble("n", engine.InputSpeed);
+        factor = Factors.Any(f => f.Value == state.GetString("KA")) ? state.GetString("KA") : "1.0";
+        engine.ApplicationFactor = double.Parse(factor, CultureInfo.InvariantCulture);
+        engine.OwnLoadSharing = state.GetDouble("Kg", engine.OwnLoadSharing);
+        engine.ServiceLife = state.GetDouble("H", engine.ServiceLife);
+        engine.BasicEfficiency = state.GetDouble("et", engine.BasicEfficiency);
+        engine.QualityGrade = Math.Clamp(state.GetInt("q", engine.QualityGrade), 1, 11);
+        engine.FlankRoughness = state.GetDouble("rz", engine.FlankRoughness);
+        engine.Viscosity = state.GetDouble("nu", engine.Viscosity);
+        engine.OwnFaceLoadFactor = state.GetDouble("kh", engine.OwnFaceLoadFactor);
+        engine.OwnReversalFactor = state.GetDouble("ym", engine.OwnReversalFactor);
+        chosen[0] = IndexOf(state.GetString("m1"), chosen[0]);
+        chosen[1] = IndexOf(state.GetString("m2"), chosen[1]);
+        chosen[2] = IndexOf(state.GetString("m3"), chosen[2]);
+
+        openedFromSharedLink = true;
+        await Calculate();
+    }
+
+    private async Task SaveAsPdf()
+    {
+        isSavingPdf = true;
+        StateHasChanged();
+        try
+        {
+            var fileName = $"PlanetaryGear-Report-{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+            await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", fileName);
+            await Analytics.TrackPdfDownload("planetary-gear");
+        }
+        catch (Exception ex)
+        {
+            await Analytics.TrackCalculationError("planetary-gear", "pdf_generation_failed");
+            await JSRuntime.InvokeVoidAsync("console.error", $"PDF generation error: {ex.Message}");
+        }
+        finally
+        {
+            isSavingPdf = false;
+        }
+    }
+
+    /// <summary>What the 3D view draws: the sizes of this calculation, read by the builder in viewer3d.js.</summary>
+    private object Build3dParameters() => new
+    {
+        mn = engine.NormalModule, alphaN = engine.PressureAngle, beta = engine.HelixAngle, hand1 = engine.HelixHand1 == HelixHand.Right ? 1 : -1,
+        a = engine.CentreDistance, n = engine.Planets, rim = engine.RingOutsideDiameter,
+        gears = engine.Gears.Select(g => new { z = g.Teeth, x = g.ProfileShift, d = g.ReferenceDiameter, da = g.TipDiameter, df = g.RootDiameter, b = g.FaceWidth }).ToArray()
+    };
+}

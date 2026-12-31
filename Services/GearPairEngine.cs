@@ -95,7 +95,7 @@ public enum BacklashSplit
 ///   <see cref="Iso6336Material"/>        sigma_Flim, sigma_Hlim - ISO 6336-5 Table 1
 ///   <see cref="GearToothMeasurement"/>   tooth thickness, W_k, M_d, backlash
 ///
-/// NOT covered: tooth flank fracture and planetary arrangements.
+/// NOT covered: tooth flank fracture. A planetary gear is put together from this engine by PlanetaryGearEngine.
 ///
 /// INTERNAL PAIRS. With <see cref="InternalGear"/> set, gear 2 is an annulus meshing with the
 /// external pinion (gear 1). Every input and every reported diameter stays a POSITIVE
@@ -273,6 +273,11 @@ public class GearPairEngine
     /// <summary>Set by GearTrainEngine when gear 1 or 2 is an idler: see
     /// <see cref="Iso6336DynamicFactor.Input.TrainResonanceSpeeds"/>.</summary>
     public IReadOnlyList<double>? TrainResonanceSpeeds { get; set; }
+
+    /// <summary>How often a flank is loaded in one turn. More than once on the sun and the ring of a planetary
+    /// gear, once per planet.</summary>
+    public int ContactsPerTurn1 { get; set; } = 1;
+    public int ContactsPerTurn2 { get; set; } = 1;
 
     // === Lubrication and surface finish (ISO 6336-2 Clause 12, ISO 6336-3 Clause 7) ===
     public double LubricantViscosity40 { get; set; } = 220;  // ν40 (mm²/s), ISO VG 220
@@ -1948,9 +1953,9 @@ public class GearPairEngine
     /// </summary>
     private void CalculateLifeFactors()
     {
-        // Number of load cycles NL = 60 n H, for one mesh contact per revolution.
-        double cycles1 = 60.0 * Speed1 * RequiredServiceLife;
-        double cycles2 = 60.0 * Speed2 * RequiredServiceLife;
+        // Number of load cycles NL = 60 n H, for each mesh contact per revolution.
+        double cycles1 = 60.0 * Speed1 * RequiredServiceLife * ContactsPerTurn1;
+        double cycles2 = 60.0 * Speed2 * RequiredServiceLife * ContactsPerTurn2;
 
         LoadCycles1 = cycles1 / 1e6;   // reported in millions
         LoadCycles2 = cycles2 / 1e6;

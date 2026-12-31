@@ -1,0 +1,50 @@
+@* The upper half of a cut along the axis: face widths, helix and carrier. *@
+@using MechanicalCalculatorWeb.Services
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="340" Height="262" Label="@Description">
+    <defs><HatchPattern Id="planetary-section" Spacing="6" /><clipPath id="planetary-sun"><rect x="@F(Mid - W(0))" y="172" width="@F(2 * W(0))" height="38" /></clipPath></defs>
+    <path class="part-cut" fill="url(#planetary-section)" d="@P($"M{Mid - W(2)} 40h{2 * W(2)}v30h{-2 * W(2)}Z")" data-field="face-width-of-ring" />
+    <path class="part dark" d="@P($"M{Mid - W(1)} 74h{2 * W(1)}v94h{-2 * W(1)}Z")" data-field="face-width-of-planet" />
+    <path class="part light" d="@P($"M{Mid - 74} 92h12v23h{-12}ZM{Mid + 62} 92h12v118h-12Z")" />
+    <path class="part-line" d="@P($"M{Mid - 62} 115H{Mid - W(1)}M{Mid + W(1)} 115H{Mid + 62}M{Mid - 62} 127H{Mid - W(1)}M{Mid + W(1)} 127H{Mid + 62}M{Mid - 74} 115V134H{Mid - 62}V115")" />
+    <g data-field="face-width-of-sun">
+        <path class="part" d="@P($"M{Mid - W(0)} 172h{2 * W(0)}v38h{-2 * W(0)}Z")" />
+        <g clip-path="url(#planetary-sun)">
+            @for (var n = 0; n < 9; n++)
+            {
+                double y = 160 + 9 * n;
+                <path class="part-thin" d="@P($"M{Mid - W(0)} {y - Lean * W(0)}L{Mid + W(0)} {y + Lean * W(0)}")" />
+            }
+        </g>
+    </g>
+    <path class="drawing-axis" d="@P($"M{Mid - 96} 210H{Mid + 96}")" />
+    <g><text x="@F(Mid - W(2) - 9)" y="60" text-anchor="end" style="font-weight: 700;">R</text></g>
+    <g><text x="@F(Mid)" y="100" text-anchor="middle" style="font-weight: 700;">P</text></g>
+    <g><text x="@F(Mid - W(0) - 9)" y="196" text-anchor="end" style="font-weight: 700;">S</text></g>
+    <g><text x="@F(Mid + 82)" y="150">carrier</text></g>
+
+    <DrawingDimension Symbol="b" Sub="r" Value="Engine.Gears[2].FaceWidth" Field="face-width-of-ring" Note="Face width of the ring." Outside
+                      From="Mid - W(2)" To="Mid + W(2)" At="28" FromEdge="40" ToEdge="40" />
+    <DrawingDimension Symbol="b" Sub="p" Value="Engine.Gears[1].FaceWidth" Field="face-width-of-planet" Note="Face width of the planets."
+                      From="Mid - W(1)" To="Mid + W(1)" At="156" FromEdge="156" ToEdge="156" />
+    <DrawingDimension Symbol="b" Sub="s" Value="Engine.Gears[0].FaceWidth" Field="face-width-of-sun" Note="Face width of the sun. A little wider than the planets keeps them fully in mesh." Outside
+                      From="Mid - W(0)" To="Mid + W(0)" At="232" FromEdge="210" ToEdge="210" />
+    <DrawingMark Symbol="β" Value="Engine.HelixAngle" Suffix="@(Engine.HelixAngle > 0 ? "°" : "")" Field="@(Engine.HelixAngle > 0 ? "helix-angle hand-of-sun" : "helix-angle")" Anchor="end"
+                 Note="Helix angle: how far the teeth lean from the axis. 0 is a spur gear. The sun has one hand, planets and ring the other." Path="" X="Mid - W(0) - 9" Y="176" />
+</InputDrawing>
+
+@code {
+    [Parameter, EditorRequired] public PlanetaryGearEngine Engine { get; set; } = default!;
+
+    private const double Mid = 160;
+    private double W(int k)
+    {
+        double most = Engine.Gears.Max(g => g.FaceWidth);
+        return most is > 0 and < 1e6 && Engine.Gears.All(g => g.FaceWidth > 0) ? Math.Max(46 * Engine.Gears[k].FaceWidth / most, 22) : k == 1 ? 42 : 46;
+    }
+    /// <summary>A right-hand tooth goes down to the right on a lying axis. Drawn with 18°, whatever the angle is.</summary>
+    private double Lean => !(Engine.HelixAngle > 0) ? 0 : Engine.HelixHand1 == HelixHand.Right ? 0.325 : -0.325;
+
+    private string Description => "Cut along the axis, upper half: the ring R on top, a planet P on its pin between the plates of the carrier, the sun S below on the axis. b r, b p and b s are the face widths, beta the helix angle.";
+}

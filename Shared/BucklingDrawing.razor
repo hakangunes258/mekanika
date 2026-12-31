@@ -1,0 +1,97 @@
+@* The bar and the shape it takes when it buckles, with its ends as chosen, and where the load stands on the section. *@
+@using MechanicalCalculatorWeb.Services
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="440" Height="318" Label="@Description">
+    <defs><HatchPattern Id="buckling-ground" Spacing="6" /></defs>
+    @for (var i = 0; i < (Two ? 2 : 1); i++)
+    {
+        double x = Two ? 84 + 116 * i : 120;
+        var ends = Engine.Axes[Engine.SameEnds ? 0 : i].Ends;
+        var field = i == 0 ? "ends" : Engine.SameEnds ? "free-length-y" : "ends-y";
+        @if (Two)
+        {
+            <g><text x="@F(x)" y="314" text-anchor="middle">@(i == 0 ? "about x" : "about y")</text></g>
+        }
+        <g data-field="@field" data-note="@EndsNote(ends)">
+            <path class="part" d="@P($"M{x - 4} {Top}h8V{Bottom}h-8Z")" />
+            @if (IsFixed(ends))
+            {
+                <path class="part-cut" fill="url(#buckling-ground)" d="@P($"M{x - 26} {Bottom}h52v12h-52Z")" />
+            }
+            else
+            {
+                <path class="part light" d="@P($"M{x} {Bottom}l10 14h-20Z")" />
+                <path class="part-line" d="@P($"M{x - 18} {Bottom + 14}h36")" />
+            }
+            @if (ends is ColumnEnds.FixedFixed or ColumnEnds.FixedFixedIdeal)
+            {
+                <path class="part-cut" fill="url(#buckling-ground)" d="@P($"M{x - 26} {Top - 10}h20v20h-20ZM{x + 6} {Top - 10}h20v20h-20Z")" />
+            }
+            else if (ends != ColumnEnds.FixedFree)
+            {
+                <path class="part light" d="@P($"M{x - 5} {Top}l-13 -8v16ZM{x + 5} {Top}l13 -8v16Z")" />
+            }
+        </g>
+        <path fill="none" stroke="#1565c0" stroke-width="2.4" stroke-dasharray="7 4" d="@Shape(ends, x)" />
+        <DrawingMark Load Symbol="F" Value="@(i == 0 ? Engine.Force : 0)" Suffix="@(i == 0 && Engine.Force > 0 ? " kN" : "")" Field="compressive-force" Note="The force that presses on the bar, along its axis."
+                     Path="@P($"M{x} 10V{Top - 16}")" Tips="@P($"{x},{Top - 5},90")" X="x + 8" Y="20" />
+    }
+    <DrawingDimension Symbol="L" Value="Engine.Length" Field="length" Note="Free length of the bar between its two ends." Vertical From="Top" To="Bottom" At="30" FromEdge="@(First - 6)" ToEdge="@(First - 28)" />
+    @if (Engine.LengthY > 0)
+    {
+        <DrawingMark Symbol="L" Sub="y" Value="Engine.LengthY" Field="free-length-y" Note="Between two supports that keep the bar from bending about y." Path="" X="150" Y="296" />
+    }
+
+    <g>
+        <path class="part" d="@P($"M{Cx - 34} {Cy - 44}h68v88h-68Z")" data-field="shape" data-note="The section of the bar. x lies, y stands." />
+        <path class="drawing-axis" d="@P($"M{Cx - 50} {Cy}H{Cx + 60}M{Cx} {Cy - 66}V{Cy + 66}")" />
+        <text x="@F(Cx + 64)" y="@F(Cy - 5)">x</text>
+        <text x="@F(Cx + 5)" y="@F(Cy - 60)">y</text>
+        <DrawingDimension Symbol="e" Sub="x" Value="@Math.Abs(Engine.EccentricityX)" Field="offset-x" Note="How far to the right of the centroid the force acts. Below zero: to the left. It bends the bar about y."
+                          From="Math.Min(Cx, Px)" To="Math.Max(Cx, Px)" At="Cy + 82" FromEdge="@(Engine.EccentricityX < 0 ? Py : Cy)" ToEdge="@(Engine.EccentricityX < 0 ? Cy : Py)" Outside />
+        <DrawingDimension Symbol="e" Sub="y" Value="@Math.Abs(Engine.EccentricityY)" Field="offset-y" Note="How far above the centroid the force acts. Below zero: under it. It bends the bar about x."
+                          Vertical From="Math.Min(Cy, Py)" To="Math.Max(Cy, Py)" At="Cx - 62" FromEdge="@(Engine.EccentricityY < 0 ? Cx : Px)" ToEdge="@(Engine.EccentricityY < 0 ? Px : Cx)" />
+        <circle cx="@F(Px)" cy="@F(Py)" r="4.5" fill="#1565c0" />
+        <text x="@F(Px + (Engine.EccentricityX < 0 ? -6 : 6))" y="@F(Py + (Engine.EccentricityY < 0 ? 15 : -6))" text-anchor="@(Engine.EccentricityX < 0 ? "end" : "start")" style="font-weight: 700;">F</text>
+    </g>
+</InputDrawing>
+
+@code {
+    [Parameter, EditorRequired] public BucklingEngine Engine { get; set; } = default!;
+
+    private const double Top = 56, Bottom = 272, Cx = 356, Cy = 128;
+    /// <summary>The two directions differ, so each has a bar of its own.</summary>
+    private bool Two => !Engine.SameEnds || Engine.LengthY > 0;
+    private double First => Two ? 84 : 120;
+    // Fixed places: the drawing shows the direction, not the size.
+    private double Px => Cx + (Engine.EccentricityX < 0 ? -17 : 17);
+    private double Py => Cy - (Engine.EccentricityY < 0 ? -26 : 26);
+
+    private static bool IsFixed(ColumnEnds e) => e is not (ColumnEnds.Pinned or ColumnEnds.Own);
+
+    /// <summary>The buckled shape, s from the lower end to the upper one: the lowest solution of the bar with these ends.</summary>
+    private static string Shape(ColumnEnds ends, double x)
+    {
+        const double k = 4.49341;                            // tan k = k
+        double W(double s) => ends switch
+        {
+            ColumnEnds.FixedFree => 1 - Math.Cos(Math.PI * s / 2),
+            ColumnEnds.FixedPinned or ColumnEnds.FixedPinnedIdeal => (Math.Sin(k * s) - k * Math.Cos(k * s) - k * s + k) / 6.28,
+            ColumnEnds.FixedFixed or ColumnEnds.FixedFixedIdeal => (1 - Math.Cos(2 * Math.PI * s)) / 2,
+            _ => Math.Sin(Math.PI * s)
+        };
+        return "M" + string.Join("L", Enumerable.Range(0, 41).Select(i => $"{F(x + 34 * W(i / 40.0))} {F(Bottom - (Bottom - Top) * i / 40)}"));
+    }
+
+    private static string EndsNote(ColumnEnds e) => e switch
+    {
+        ColumnEnds.FixedFree => "Held at the bottom, free to move at the top. The worst case: it buckles like a pinned bar twice as long.",
+        ColumnEnds.FixedPinned or ColumnEnds.FixedPinnedIdeal => "The lower end cannot turn, the upper one can.",
+        ColumnEnds.FixedFixed or ColumnEnds.FixedFixedIdeal => "Neither end can turn.",
+        ColumnEnds.Own => "The effective length is your own factor times the length.",
+        _ => "Both ends can turn but not move sideways."
+    };
+
+    private string Description => "The bar with its two ends and, dashed, the shape it takes when it buckles. L is its length, F the force. Beside it the section with the axes x and y and the place where the force acts, e x to the right and e y above the centroid. Not to scale.";
+}

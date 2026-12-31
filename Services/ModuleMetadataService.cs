@@ -537,6 +537,25 @@ public class ModuleMetadataService
                 HasVideo = false
             },
 
+            ["planetary-gear"] = new ModuleInfo
+            {
+                Key = "planetary-gear",
+                Name = "Planetary Gear Calculator",
+                Route = "/planetary-gear",
+                Category = "Gears",
+                Icon = "⚙️",
+                Description = "Free planetary gear calculator (epicyclic gear). Ratio, speeds, torques and efficiency with ring, sun or carrier fixed, whether the planets can be assembled, load sharing, tooth root and flank strength of sun, planets and ring by ISO 6336, and the force on the planet pins.",
+                Keywords = "planetary gear calculator, epicyclic gear, planetary gear ratio, Willis equation, sun gear, ring gear, planet carrier, planetary gearbox design, load sharing factor, ISO 6336, assembly condition, planet bearing force",
+                RelatedModules = new[] { "internal-gear", "gear-pair", "gear-train" },
+                // Each mesh runs through the gear pair engine. The internal one was never compared with a
+                // report, and nothing that a planetary gear adds was: load sharing (a range from the
+                // literature), resonance (ISO 6336-1 6.4.7.4, by its own words a first estimate) and the
+                // forces on the pins. Speeds, torques and load cycles rest on closed forms in PlanetaryGearTests.
+                IsVerified = false,
+                VerificationStandards = new[] { "ISO 6336" },
+                HasVideo = false
+            },
+
             // ========== SECTION PROPERTIES ==========
 
             ["shaft"] = new ModuleInfo
@@ -575,6 +594,24 @@ public class ModuleMetadataService
                 RelatedModules = new[] { "materials", "gear-pair", "compression-spring" },
                 IsVerified = true,
                 VerificationStandards = new[] { "Reference" },
+                HasVideo = false
+            },
+
+            ["buckling"] = new ModuleInfo
+            {
+                Key = "buckling",
+                Name = "Column Buckling Calculator",
+                Route = "/buckling",
+                Category = "General",
+                Icon = "📊",
+                Description = "Free column buckling calculator. Critical load of bars, tubes and profiles by Euler and Johnson, for different ends in the two directions, with the load in the middle or beside it (secant formula). Largest load, largest length and the size of section needed.",
+                Keywords = "buckling calculator, column buckling, Euler buckling, Johnson formula, critical load, slenderness ratio, secant formula, eccentric load, effective length, strut calculator, tube buckling, end conditions",
+                RelatedModules = new[] { "moment-of-inertia", "materials", "shaft" },
+                // Two published worked examples are reproduced and the formulas agree with an integrated
+                // bar (BucklingTests). Not compared with a report: walls that buckle on their own. Twisting
+                // of open sections is not calculated at all.
+                IsVerified = false,
+                VerificationStandards = new[] { "Shigley's Mechanical Engineering Design" },
                 HasVideo = false
             },
 

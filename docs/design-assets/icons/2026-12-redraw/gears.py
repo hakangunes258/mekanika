@@ -78,7 +78,16 @@ def train():
     ends = wheel(x1, y1, z1, up + pi / z1, 1.8) + " " + wheel(x3, y3, z3, down + pi + (0.5 + towards3) * 2 * pi / z3, 1.8)
     return ends, wheel(x2, y2, z2, idler_phase, 1.5)
 
+def planetary():
+    # sun in the second tone, three planets, and a ring with few, large teeth
+    m, zs, zp, zr = 0.95, 6, 6, 18
+    rs, rp, rr = m * zs / 2, m * zp / 2, m * zr / 2
+    ring = disc(12, 12, 11.3) + " " + teeth(12, 12, zr, rr + 0.75, rr - 0.55, -pi / 2 + pi / zr)
+    planets = " ".join(teeth(12 + (rs + rp) * cos(a), 12 + (rs + rp) * sin(a), zp, rp - 0.85, rp + 0.6, a, 0.27, 0.13)
+                       for a in (-pi / 2, pi / 6, 5 * pi / 6))
+    return ring + " " + planets, teeth(12, 12, zs, rs - 0.8, rs + 0.6, -pi / 2 + pi / zs, 0.27, 0.13)
+
 if __name__ == "__main__":
     print("gear\n", single())
-    for name, (a, b) in (("gear-pair", pair()), ("internal-gear", internal()), ("bolt-circle", bolt_circle()), ("spline", spline()), ("gear-train", train())):
+    for name, (a, b) in (("gear-pair", pair()), ("internal-gear", internal()), ("bolt-circle", bolt_circle()), ("spline", spline()), ("gear-train", train()), ("planetary-gear", planetary())):
         print(name, "\n body  ", a, "\n accent", b)

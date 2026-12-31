@@ -1,0 +1,119 @@
+@* Sun, planets and ring from the front, to scale and with their teeth in mesh as soon as the sizes are known; otherwise
+   a stand-in. The arrows turn the way the members do when the driving one turns clockwise. *@
+@using MechanicalCalculatorWeb.Services
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="@Width" Height="@((int)Math.Ceiling(Cy + Outer + 44))" Label="@Description">
+    <g data-field="teeth-of-ring" data-note="@Notes[2]">
+        <path class="part" fill-rule="evenodd" d="@(P($"M{Cx - Outer} {Cy}a{Outer} {Outer} 0 1 0 {2 * Outer} 0a{Outer} {Outer} 0 1 0 {-2 * Outer} 0Z") + Outline(E.Gears[2].Teeth, Cx, Cy, RingAngle, true))" />
+    </g>
+    @for (var j = 0; j < E.Planets; j++)
+    {
+        <path class="part dark" d="@Outline(E.Gears[1].Teeth, PlanetX(j), PlanetY(j), PlanetAngle(j), false)" data-field="teeth-of-planet" data-note="@Notes[1]" />
+    }
+    <path class="part" d="@Outline(E.Gears[0].Teeth, Cx, Cy, Up, false)" data-field="teeth-of-sun" data-note="@Notes[0]" />
+    <path class="part-ghost" d="@Arms" />
+    @for (var j = 0; j < E.Planets; j++)
+    {
+        <circle class="part light" cx="@F(PlanetX(j))" cy="@F(PlanetY(j))" r="@F(Pin)" />
+    }
+
+    <DrawingDimension Symbol="a" Value="@Engine.CentreDistance" Field="centre-distance" Note="Distance from the middle of the sun to the middle of a planet. It is the same to every planet."
+                      Vertical From="Cy - A" To="Cy" At="Cx - Outer - 18" FromEdge="Cx - Pin" ToEdge="Cx - Outer" />
+    <DrawingDimension Symbol="D" Sub="o" Value="@Engine.RingOutsideDiameter" Field="ring-outside-diameter" Note="Outside diameter of the ring. What is left of it behind the teeth is the rim."
+                      From="Cx - Outer" To="Cx + Outer" At="Cy + Outer + 24" FromEdge="Cy" ToEdge="Cy" />
+
+    @foreach (var (path, tip) in new[] { Turning(PlanetaryMember.Sun), Turning(PlanetaryMember.Carrier), Turning(PlanetaryMember.Ring) })
+    {
+        <DrawingMark Load Symbol="" Field="driving-member" Note="Which way the members turn while the driving one turns clockwise. The one without an arrow stands still." Path="@path" Tips="@tip" />
+    }
+    <g><text x="@F(Cx)" y="@F(Cy + 5)" text-anchor="middle" style="font-weight: 700;">S</text></g>
+    <g><text x="@F(Cx + 0.72 * Outer + 12)" y="@F(Cy - 0.72 * Outer - 4)" style="font-weight: 700;">R</text></g>
+    <g><text x="@F(PlanetX(0))" y="@F(PlanetY(0) - Pin - 5)" text-anchor="middle" style="font-weight: 700;">P</text></g>
+</InputDrawing>
+
+@code {
+    [Parameter, EditorRequired] public PlanetaryGearEngine Engine { get; set; } = default!;
+
+    private const int Width = 440;
+    private const double Cx = 232, Outer = 158, Cy = Outer + 22, Up = -Math.PI / 2;
+    private static readonly string[] Notes = { "The sun, in the middle.", "A planet. The planets turn on pins, and the carrier (dashed) holds the pins.", "The ring gear, with its teeth inside." };
+
+    private PlanetaryGearEngine E => CanDraw(Engine) ? Engine : StandIn();
+
+    public static bool CanDraw(PlanetaryGearEngine e)
+        => e.ProfileShifts != null && e.HelixAngle is >= 0 and <= 60 && e.Planets is >= 1 and <= 12 && Math.Abs(e.ShiftSum(0) ?? 99) <= 4 && Math.Abs(e.ShiftSum(1) ?? 99) <= 4
+           && e.Gears.All(g => g.Teeth is >= 5 and <= 1000) && e.Gears[2].Teeth > e.Gears[1].Teeth + 4 && e.Gears[2].Teeth < 30 * Math.Min(e.Gears[0].Teeth, e.Gears[1].Teeth);
+
+    public static PlanetaryGearEngine StandIn()
+    {
+        var e = new PlanetaryGearEngine { NormalModule = 3, CentreDistance = 54 };
+        (e.Gears[0].Teeth, e.Gears[1].Teeth, e.Gears[2].Teeth) = (18, 18, 54);
+        return e;
+    }
+
+    private double Module => E.NormalModule / Math.Cos(E.HelixAngle * Math.PI / 180);
+    private double Rim
+    {
+        get
+        {
+            var root = Module * (E.Gears[2].Teeth / 2.0 + 1.25);
+            return 2 * E.RingOutsideDiameter > 4.1 * root ? E.RingOutsideDiameter / 2 : root + 2.5 * Module;
+        }
+    }
+    private double Scale => Outer / Rim;
+    private double A => Scale * E.CentreDistance;
+    private double Pin => Math.Max(Scale * Module * E.Gears[1].Teeth * 0.11, 3);
+
+    // Angles are clockwise from the right, as the screen has them. Planet 0 stands on top.
+    private double Place(int j) => Up + 2 * Math.PI * j / E.Planets;
+    private double PlanetX(int j) => Cx + A * Math.Cos(Place(j));
+    private double PlanetY(int j) => Cy + A * Math.Sin(Place(j));
+
+    /// <summary>The sun has a tooth on top. Where another planet stands, its next tooth is a little off, and the planet is turned to suit.</summary>
+    private double PlanetAngle(int j)
+    {
+        double sun = E.Gears[0].Teeth, planet = E.Gears[1].Teeth, off = Math.IEEERemainder(Up - Place(j), 2 * Math.PI / sun);
+        return Math.PI + Place(j) - off * sun / planet + Math.PI / planet;
+    }
+
+    /// <summary>A space of the ring where planet 0 has a tooth.</summary>
+    private double RingAngle
+    {
+        get
+        {
+            double planet = E.Gears[1].Teeth, ring = E.Gears[2].Teeth;
+            return Up + Math.IEEERemainder(PlanetAngle(0) - Up, 2 * Math.PI / planet) * planet / ring + Math.PI / ring;
+        }
+    }
+
+    /// <summary>Teeth of the entered number; plain circles when they would be too fine to see.</summary>
+    private string Outline(int teeth, double x, double y, double angle, bool ring)
+    {
+        double m = Module * Scale, r = m * (teeth / 2.0 + (ring ? -1 : 1));
+        return m < 0.7 ? P($"M{x - r} {y}a{r} {r} 0 1 0 {2 * r} 0a{r} {r} 0 1 0 {-2 * r} 0Z") : Gear(x, y, teeth, m, angle, ring);
+    }
+
+    private string Arms => string.Concat(Enumerable.Range(0, E.Planets).Select(j =>
+    {
+        // From pin to pin, and only from the edge of the pins.
+        int next = (j + 1) % E.Planets;
+        double dx = PlanetX(next) - PlanetX(j), dy = PlanetY(next) - PlanetY(j), l = double.Hypot(dx, dy);
+        return E.Planets < 3 || l < 2 * Pin ? "" : P($"M{PlanetX(j) + dx * Pin / l} {PlanetY(j) + dy * Pin / l}L{PlanetX(next) - dx * Pin / l} {PlanetY(next) - dy * Pin / l}");
+    }));
+
+    /// <summary>An arrow on the member, clockwise when it turns like the driving one.</summary>
+    private (string Path, string Tip) Turning(PlanetaryMember member)
+    {
+        var speed = E.RelativeSpeed(member);
+        if (speed == 0) return ("", "");
+        double r = member switch { PlanetaryMember.Sun => Scale * Module * E.Gears[0].Teeth * 0.3, PlanetaryMember.Carrier => A, _ => Outer + 9 };
+        double middle = member == PlanetaryMember.Carrier ? Place(0) + Math.PI / Math.Max(E.Planets, 2) : member == PlanetaryMember.Ring ? Math.PI * 0.22 : Math.PI / 2;
+        double half = (member == PlanetaryMember.Sun ? 0.9 : member == PlanetaryMember.Ring ? 0.22 : Math.Min(0.3, 0.6 / E.Planets)) * Math.Sign(speed);
+        double from = middle - half, to = middle + half;
+        return (P($"M{Cx + r * Math.Cos(from)} {Cy + r * Math.Sin(from)}A{r} {r} 0 0 ") + (speed > 0 ? "1 " : "0 ") + P($"{Cx + r * Math.Cos(to)} {Cy + r * Math.Sin(to)}"),
+            $"{F(Cx + r * Math.Cos(to))},{F(Cy + r * Math.Sin(to))},{F(to * 180 / Math.PI + (speed > 0 ? 86 : -86))}");
+    }
+
+    private string Description => "A planetary gear from the front: S the sun in the middle, P the planets around it, R the ring gear outside. The dashed line is the carrier that holds the planets. a is the centre distance, D o the outside diameter of the ring.";
+}

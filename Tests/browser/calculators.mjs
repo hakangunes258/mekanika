@@ -5,26 +5,27 @@
 //            'filled': the form opens on a complete example.
 //   example  the page has a "Load example" button; it is pressed before anything is typed.
 //   pictures how many the PDF holds besides the logo and the drawings that are <svg> on the page.
+//   flat     no 3D view: there is no part to show. Every other calculator needs one.
 //   shows    text the results and the PDF have to contain. Only the odd figure, to prove that the page fed the
 //            engine what was typed; whether the numbers are right is what the engine tests are for.
 
 export const CALCULATORS = {
     'interference-fit': {
-        starts: 'blank', shows: ['1.28', '318.9'], view3d: true,
+        starts: 'blank', shows: ['1.28', '318.9'],
         type: {
             'nominal-diameter-d': 50, 'fit-length-l': 60, 'hub-outer-diameter-da': 90, 'shaft-fit': 's6',
             'shaft-surface-roughness-rz': 6.3, 'hub-surface-roughness-rz': 6.3, 'applied-torque': 250
         }
     },
     'taper-fit': {
-        starts: 'blank', shows: ['28.37'], view3d: true,
+        starts: 'blank', shows: ['28.37'],
         type: {
             'mean-diameter-dm': 50, 'fit-length-l': 60, 'hub-outer-diameter-da': 90, 'standard-taper': '1:10',
             'axial-displacement-s': 0.3, 'applied-torque': 250
         }
     },
     'key-connection': {
-        starts: 'blank', shows: ['219.3'], view3d: true,
+        starts: 'blank', shows: ['219.3'],
         type: {
             'shaft-diameter-d': 40, 'key-width-b': 12, 'key-height-h': 8, 'key-length-total-l': 50,
             'keyway-depth-in-shaft-t': 5, 'keyway-depth-in-hub-t': 3.3, 'applied-torque-t': 500
@@ -37,7 +38,7 @@ export const CALCULATORS = {
             'number-of-bolts': 2, 'tightening-torque-ma': 25, 'applied-torque-t': 200
         }
     },
-    'gear-pair': { starts: 'filled', view3d: true, type: { 'power-p': 4 } },
+    'gear-pair': { starts: 'filled', type: { 'power-p': 4 } },
     'internal-gear': { starts: 'filled', type: { 'power-p': 3 } },
     'single-bolt': {
         starts: 'blank', shows: ['37.77'],
@@ -55,7 +56,7 @@ export const CALCULATORS = {
         type: { 'select-bearing': 'NU205E', 'radial-load-fr': 4000, 'rotational-speed-n': 1500, 'machine-factor-fw': '1.2' }
     },
     'compression-spring': {
-        starts: 'blank', shows: ['7.46'], view3d: true,
+        starts: 'blank', shows: ['7.46'],
         type: { 'wire-diameter-d': 3, 'mean-coil-diameter-dm': 24, 'free-length-l': 80, 'active-coils-n': 8, 'working-length-l-l-0-free-length-unloaded-l': 55 }
     },
     'extension-spring': {
@@ -74,19 +75,21 @@ export const CALCULATORS = {
         }
     },
     'disc-spring': {
-        starts: 'blank', shows: ['2335.8'], view3d: true,
+        starts: 'blank', shows: ['2335.8'],
         type: {
             'outer-diameter-d-e': 40, 'inner-diameter-d-i': 20.4, 'material-thickness-t': 2.25, 'free-overall-height-l-0': 3.15,
             'discs-in-parallel-n': 2, 'sets-in-series-i': 3, 'position-1-deflection-s': 0.225, 'position-2-deflection-s': 0.675
         }
     },
-    'limits-fits': { starts: 'filled', shows: ['H7/f6'], type: { 'nominal-size-d': 36, 'deviation-2': 'f' } },
-    'tolerance-stack-up': { starts: 'blank', shows: ['0.195', '0.961'], example: true, type: {} },
+    'limits-fits': { starts: 'filled', flat: true, shows: ['H7/f6'], type: { 'nominal-size-d': 36, 'deviation-2': 'f' } },
+    'tolerance-stack-up': { starts: 'blank', flat: true, shows: ['0.195', '0.961'], example: true, type: {} },
     'o-ring': { starts: 'blank', shows: ['80.6', '1.76'], example: true, type: {} },
     'shaft': { starts: 'blank', shows: ['112.7'], example: true, type: {} },
     'bolt-circle': { starts: 'blank', shows: ['23.92', '1.28'], example: true, type: {} },
     'spline': { starts: 'blank', shows: ['5.30', '1109'], example: true, type: {} },
+    'buckling': { starts: 'blank', shows: ['107.15', '4.34'], example: true, type: {} },
     'gear-train': { starts: 'blank', shows: ['32.6', '6071'], example: true, type: {} },
+    'planetary-gear': { starts: 'blank', shows: ['4.5714', '2381'], example: true, type: {} },
     'moment-of-inertia': {
         starts: 'filled', shows: ['117.750'], pictures: 2,          // the section to scale and that picture's transparency
         type: { 'dim-width-b': 100, 'dim-height-h': 150 }

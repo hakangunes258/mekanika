@@ -1,0 +1,639 @@
+@page "/buckling"
+@inject AnalyticsService Analytics
+@inject MaterialService MaterialService
+@inject ModuleMetadataService Metadata
+@inject IJSRuntime JSRuntime
+@using System.Globalization
+@using MechanicalCalculatorWeb.Models
+
+<div class="page-header">
+    <h1>
+        <ModuleIcon Type="buckling" Size="large" Style="transparent" CustomStyle="margin-right: 12px;" />
+        Column Buckling Calculator
+    </h1>
+    <p>Bars and columns under compression by Euler and Johnson, with the load in the middle or beside it</p>
+</div>
+
+<SharedCalculationLoader Module="buckling" OnRestore="ApplyShareState" />
+
+@if (!showResults)
+{
+    <!-- INPUT FORM -->
+    <div class="form-grid">
+        <!-- Section -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="moment-inertia" Size="medium" Style="solid" />
+                <h2>Cross-Section</h2>
+            </div>
+            <div class="form-group">
+                <label for="shape">Shape</label>
+                <select id="shape" @bind="shape" @bind:after="@(() => engine.Section.SelectedShape = shape)">
+                    @foreach (var (value, name) in Shapes)
+                    {
+                        <option value="@value">@name</option>
+                    }
+                </select>
+            </div>
+            @foreach (var d in Dimensions)
+            {
+                <NumberField @key="d.Id" Id="@d.Id" Value="@d.Get()" ValueChanged="@d.Set" Unit="mm">@((MarkupString)d.Label)</NumberField>
+            }
+        </div>
+
+        <!-- Drawing -->
+        <div class="card card-drawing">
+            <div class="card-header">
+                <ModuleIcon Type="design" Size="medium" Style="solid" />
+                <h2>Dimensions</h2>
+            </div>
+            @BarDrawing
+            @ProfileDrawing
+        </div>
+
+        <!-- Bar -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Length and Ends</h2>
+            </div>
+            <NumberField Id="length" @bind-Value="engine.Length" Unit="mm" Step="10" Placeholder="e.g. 2000">Length between the ends (L)</NumberField>
+            <div class="form-group">
+                <label for="ends">Ends@(engine.SameEnds ? "" : ", bending about x")</label>
+                <select id="ends" @bind="engine.Axes[0].Ends">@EndOptions</select>
+                <small class="field-note">Effective length: @N(engine.Axes[0].LengthFactor, "0.###") × L.</small>
+            </div>
+            @if (engine.Axes[0].Ends == ColumnEnds.Own)
+            {
+                <NumberField Id="own-factor" @bind-Value="engine.Axes[0].OwnFactor" Step="0.05">Effective length / length (K)</NumberField>
+            }
+            <div class="form-group">
+                <label class="checkbox-label"><input id="same-ends" type="checkbox" @bind="engine.SameEnds" /> <span>Held the same way in both directions</span></label>
+                <small class="field-note">Untick it for a pin joint, which lets the bar turn in one direction only.</small>
+            </div>
+            @if (!engine.SameEnds)
+            {
+                <div class="form-group">
+                    <label for="ends-y">Ends, bending about y</label>
+                    <select id="ends-y" @bind="engine.Axes[1].Ends">@EndOptions</select>
+                </div>
+                @if (engine.Axes[1].Ends == ColumnEnds.Own)
+                {
+                    <NumberField Id="own-factor-y" @bind-Value="engine.Axes[1].OwnFactor" Step="0.05">Effective length / length, about y (K<sub>y</sub>)</NumberField>
+                }
+            }
+            <NumberField Id="free-length-y" @bind-Value="engine.LengthY" Unit="mm" Step="10" Note="@LengthYNote">Free length against bending about y (L<sub>y</sub>)</NumberField>
+        </div>
+
+        <!-- Loading -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="force" Size="medium" Style="solid" />
+                <h2>Loading</h2>
+            </div>
+            <NumberField Id="compressive-force" @bind-Value="engine.Force" Unit="kN" Placeholder="e.g. 30">Compressive force (F)</NumberField>
+            <NumberField Id="offset-x" @bind-Value="engine.EccentricityX" Min="@null" Unit="mm" Step="0.5" Note="From the centroid to the right. 0 when the force acts in the middle.">Offset of the force along x (e<sub>x</sub>)</NumberField>
+            <NumberField Id="offset-y" @bind-Value="engine.EccentricityY" Min="@null" Unit="mm" Step="0.5" Note="From the centroid upwards.">Offset of the force along y (e<sub>y</sub>)</NumberField>
+            <NumberField Id="safety-needed" @bind-Value="engine.RequiredSafety" Step="0.1" Min="1" Note="Your choice. 3 is a value to start from. Where rules apply to your structure, they decide.">Safety needed (n)</NumberField>
+        </div>
+
+        <!-- Material -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="material" Size="medium" Style="solid" />
+                <h2>Material</h2>
+            </div>
+            <div class="form-group">
+                <label for="material">Material</label>
+                <select id="material" @bind="chosen" @bind:after="@(() => engine.Material = materials[chosen])">
+                    @for (var i = 0; i < materials.Count; i++)
+                    {
+                        <option value="@i">@materials[i].ToString()</option>
+                    }
+                </select>
+                <small class="field-note">Yield strength @N(engine.Material.YieldStrength, "0.#") MPa, elastic modulus @N(engine.Material.ElasticModulus, "0.#") GPa.</small>
+            </div>
+            <p class="field-note">You can add your own on the <a href="materials">materials page</a>.</p>
+        </div>
+    </div>
+
+    <ValidationAlert Messages="validationMessages" />
+
+    <div class="button-group">
+        <button class="btn btn-success btn-lg @(isCalculating ? "btn-calculating" : "")" @onclick="Calculate" disabled="@isCalculating">
+            @if (isCalculating)
+            {
+                <span class="spinner"></span>
+                <span>Calculating...</span>
+            }
+            else
+            {
+                <ModuleIcon Type="calculate" Size="button" Style="default" />
+                <span>Calculate</span>
+            }
+        </button>
+        <button type="button" class="btn btn-secondary" @onclick="LoadExample" disabled="@isCalculating">
+            <ModuleIcon Type="table" Size="button" Style="default" />
+            Load example
+        </button>
+        <button class="btn btn-secondary" @onclick="ClearForm" disabled="@isCalculating">
+            <ModuleIcon Type="clear" Size="button" Style="default" />
+            Clear
+        </button>
+    </div>
+}
+else
+{
+    <!-- RESULTS -->
+    @* Scrolls to the top once, as the results replace the form. *@
+    <ScrollToResults />
+    <div class="button-group" style="margin-bottom: 24px;">
+        <button class="btn btn-secondary" @onclick="BackToInput">
+            <ModuleIcon Type="back" Size="button" Style="default" />
+            Back to Input
+        </button>
+        <button class="btn btn-secondary" @onclick="ClearForm">
+            <ModuleIcon Type="new" Size="button" Style="default" />
+            New Calculation
+        </button>
+        <button class="btn btn-info @(isSavingPdf ? "btn-saving" : "")" @onclick="SaveAsPdf" disabled="@isSavingPdf">
+            @if (isSavingPdf)
+            {
+                <span class="spinner"></span>
+                <span>Generating PDF...</span>
+            }
+            else
+            {
+                <ModuleIcon Type="pdf" Size="button" Style="default" />
+                <span>Save as PDF</span>
+            }
+        </button>
+        <Viewer3D Module="buckling" Parameters="@Build3dParameters()" />
+        <ShareCalculation Module="buckling" State="@BuildShareState()" />
+        <SaveCalculation Module="buckling" State="@BuildShareState()" />
+    </div>
+
+    @if (openedFromSharedLink)
+    {
+        <div class="alert alert-info" style="margin-bottom: 24px;">
+            <ModuleIcon Type="info" Size="small" Style="default" />
+            <div>
+                <strong>Opened from a shared link.</strong>
+                The inputs below came from the link and were recalculated with the current engine.
+            </div>
+        </div>
+    }
+
+    <div id="results-content">
+        <!-- Geometry -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Geometry</h2>
+            </div>
+            <table class="results-table axes-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>About @A.Name</th><th>About @B.Name</th><th>Unit</th></tr></thead>
+                <tbody>
+                    @ByAxis("Second moment of area", "I", a => N(a.Inertia / 1e4, "0.00"), "cm⁴")
+                    @ByAxis("Radius of gyration", "r", a => N(a.Radius, "0.00"), "mm")
+                    @ByAxis("Effective length", "L<sub>e</sub>", a => N(a.EffectiveLength, "0"), "mm")
+                    @ByAxis("Slenderness", "λ", a => N(a.Slenderness, "0.0"), "-", true)
+                </tbody>
+            </table>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr><td>Cross-section, @Shapes.First(s => s.Value == engine.Section.SelectedShape).Name.ToLowerInvariant()</td><td>A</td><td>@N(engine.Area, "0.0")</td><td>mm²</td></tr>
+                    <tr><td>Length</td><td>L</td><td>@N(engine.Length, "0.#")</td><td>mm</td></tr>
+                    <tr><td>Slenderness from which Euler counts</td><td>λ<sub>1</sub></td><td>@N(engine.TransitionSlenderness, "0.0")</td><td>-</td></tr>
+                    @if (engine.IsAngle)
+                    {
+                        <tr><td>Axis u, turned from x</td><td>α</td><td>@N(engine.Section.PrincipalAngle, "0.0")</td><td>°</td></tr>
+                    }
+                </tbody>
+            </table>
+            @if (engine.IsAngle)
+            {
+                <p class="card-note">An angle does not bend about x or y but about its principal axes u and v. The weaker one, v, decides. The longer of the two effective lengths counts for both.</p>
+            }
+            <div>
+            @BarDrawing
+            @ProfileDrawing
+            <div class="field-note">The dashed line shows the shape of the buckled bar. Not to scale.</div>
+            </div>
+        </div>
+
+        <!-- Critical loads -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="force" Size="medium" Style="solid" />
+                <h2>Critical Loads</h2>
+            </div>
+            <table class="results-table axes-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>About @A.Name</th><th>About @B.Name</th><th>Unit</th></tr></thead>
+                <tbody>
+                    @ByAxis("Calculated by", "-", a => a.IsEuler ? "Euler" : "Johnson", "-")
+                    @ByAxis("Critical stress", "σ<sub>cr</sub>", a => N(a.CriticalStress, "0.0"), "MPa")
+                    @ByAxis("Critical load", "F<sub>cr</sub>", a => N(a.CriticalLoad / 1000, "0.00"), "kN", true)
+                </tbody>
+            </table>
+            <div>
+            <BucklingCurveDrawing Engine="engine" />
+            <div class="field-note">Red: this bar. The further right, the more slender it is.</div>
+            </div>
+        </div>
+
+        <!-- Stresses -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="stress" Size="medium" Style="solid" />
+                <h2>Stresses under Your Load</h2>
+            </div>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr><td>Force / area</td><td>σ</td><td>@N(engine.Force * 1000 / engine.Area, "0.0")</td><td>MPa</td></tr>
+                    @if (engine.IsEccentric)
+                    {
+                        <tr class="highlight"><td>Largest stress, with the bending</td><td>σ<sub>max</sub></td><td>@Known(engine.LargestStress, "0.0")</td><td>MPa</td></tr>
+                        @foreach (var a in engine.Axes.Where(a => Math.Abs(a.Offset) > 1e-9))
+                        {
+                            <tr><td>Bending out, about @a.Name</td><td>δ<sub>@a.Name</sub></td><td>@Known(a.Deflection, "0.00")</td><td>mm</td></tr>
+                        }
+                    }
+                    <tr><td>Yield strength</td><td>R<sub>e</sub></td><td>@N(engine.Material.YieldStrength, "0.#")</td><td>MPa</td></tr>
+                    @if (engine.WallStress > 0)
+                    {
+                        <tr><td>Slenderness of the @engine.WallName</td><td>@((MarkupString)(IsTube ? "r/t" : "b/t"))</td><td>@N(engine.WallRatio, "0.0")</td><td>-</td></tr>
+                        <tr><td>Critical stress of the @engine.WallName</td><td>σ<sub>w</sub></td><td>@N(engine.WallLimit, "0.0")</td><td>MPa</td></tr>
+                    }
+                </tbody>
+            </table>
+            @if (engine.IsEccentric)
+            {
+                <p class="card-note">@(double.IsNaN(engine.LargestStress) ? "Above the critical load there is no state of balance, so there is no stress to show." : "Doubling the force more than doubles this stress, because the bar bends out further. The safety below is therefore taken on the force and not on the stress.")</p>
+            }
+        </div>
+
+        <!-- Safety -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="safety" Size="medium" Style="solid" />
+                <h2>Safety Factors</h2>
+            </div>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var l in engine.Limits)
+                    {
+                        <tr class="@GetSafetyRowClass(l.Level)"><td>@l.Name, at @N(l.Load / 1000, "0.00") kN</td><td>@Symbol(l.Symbol)</td><td>@N(l.Safety, "0.00")</td><td>@GetSafetyStatus(l.Level)</td></tr>
+                    }
+                </tbody>
+            </table>
+            <p class="card-note">Load at which it fails / your load. You ask for @N(engine.RequiredSafety, "0.0#"); below 1 the bar fails.</p>
+        </div>
+
+        <!-- Recommendation -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="design" Size="medium" Style="solid" />
+                <h2>Design Recommendation</h2>
+            </div>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr class="highlight"><td>Largest force with the safety needed</td><td>F<sub>max</sub></td><td>@N(engine.LargestForce, "0.00")</td><td>kN</td></tr>
+                    @if (engine.LargestLength > 0)
+                    {
+                        <tr><td>Largest length for your force</td><td>L<sub>max</sub></td><td>@N(Math.Floor(engine.LargestLength), "0")</td><td>mm</td></tr>
+                    }
+                    @if (engine.SizeFactor > 0)
+                    {
+                        <tr><td>Section size for just the safety needed, compared with yours</td><td>-</td><td>@N(engine.SizeFactor * 100, "0.0")</td><td>%</td></tr>
+                    }
+                </tbody>
+            </table>
+            <div class="alert @VerdictClass" style="margin-top: 16px;">
+                <ModuleIcon Type="@VerdictIcon" Size="small" Style="default" />
+                <div>
+                    <strong>@VerdictTitle</strong>@(" ")
+                    @if (Sentences.Any())
+                    {
+                        <ul class="finding-list">
+                            @foreach (var text in Sentences)
+                            {
+                                <li>@(text + " ")</li>
+                            }
+                        </ul>
+                    }
+                    else
+                    {
+                        <text>The bar carries @N(engine.Force, "0.###") kN with a safety of @N(engine.Governing.Safety, "0.00").</text>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Basis -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="info" Size="medium" Style="solid" />
+                <h2>What This Is Based On</h2>
+            </div>
+            <ul class="finding-list">
+                <li>Euler for slender bars and Johnson for shorter ones, as in Shigley's Mechanical Engineering Design. The two meet where the critical stress is half the yield strength.</li>
+                <li>A force beside the middle: the secant formula, for both directions at once, up to the point where the edge of the section yields.</li>
+                @if (engine.WallStress > 0)
+                {
+                    <li>Thin walls: @(IsTube ? "the critical stress of a tube, reduced for real tubes by NASA SP-8007" : "the critical stress of long plates, held at both edges or at one"). Buckling of the wall and of the bar at the same time is not covered.</li>
+                }
+                @if (!engine.IsEccentric)
+                {
+                    <li><strong>The force is taken exactly in the middle of a straight bar.</strong> Real bars are a little crooked. Enter a small offset to see how much yours minds that.</li>
+                }
+                <li>This is not a check by Eurocode 3 or AISC, which building structures need. Not calculated: twisting of open sections, transverse loads, the weight of the bar, vibration and the fastening of its ends.</li>
+            </ul>
+        </div>
+    </div>
+}
+
+<style>
+    .finding-list { margin: 6px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+    .finding-list li + li { margin-top: 4px; }
+
+    .results-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .results-table th { background: #f8f9fa; padding: 12px 16px; text-align: left; font-weight: 600; color: #2c3e50; border-bottom: 2px solid #dee2e6; }
+    .results-table td { padding: 10px 16px; border-bottom: 1px solid #eee; }
+    .results-table tr:hover { background: #f8f9fa; }
+    .results-table tr.highlight { background: #e3f2fd; font-weight: 500; }
+    .results-table tr.warning { background: #fff8e1; }
+    .results-table tr.danger { background: #ffebee; }
+    .results-table tr.success { background: #e8f5e9; }
+
+    /* Column Alignment Styles */
+    .results-table th:nth-child(1) { width: 40%; }
+    .results-table th:nth-child(2) { width: 15%; text-align: center; }
+    .results-table th:nth-child(3) { width: 25%; text-align: right; }
+    .results-table th:nth-child(4) { width: 20%; text-align: center; }
+
+    .results-table td:nth-child(2) {
+        text-align: center;
+        font-family: 'Times New Roman', serif;
+        font-style: italic;
+        color: #666;
+    }
+
+    .results-table td:nth-child(3) {
+        text-align: right;
+        font-weight: 500;
+        font-family: 'Consolas', 'Courier New', monospace;
+    }
+
+    .results-table td:nth-child(4) {
+        text-align: center;
+        color: #666;
+    }
+    /* A column per axis */
+    table.axes-table td:nth-child(n+3):nth-last-child(n+2) { text-align: right; font-weight: 500; font-style: normal; font-family: 'Consolas', 'Courier New', monospace; color: #2c3e50; }
+    table.axes-table th:nth-child(n+3):nth-last-child(n+2) { text-align: right; text-transform: none; }
+    @@media (min-width: 761px) {
+        table.axes-table th:nth-child(1) { width: 38%; }
+        table.axes-table th:nth-child(n+2) { width: 15.5%; }
+    }
+</style>
+
+<ModuleContent Module="buckling" />
+
+@code {
+    // On the form beside the fields, and again with the results, from where they go into the PDF.
+    private RenderFragment BarDrawing => __builder => { <BucklingDrawing Engine="engine" /> };
+    private RenderFragment ProfileDrawing => __builder =>
+    {
+        <SectionDrawing Shape="@engine.Section.SelectedShape" Width="@Size("b")" Height="@Size("h")" InnerWidth="@Size("bi")" InnerHeight="@Size("hi")"
+                        Diameter="@Size("d")" InnerDiameter="@Size("di")" Flange="@Size("tf")" Web="@(Size("tw") + Size("t"))" />
+    };
+
+    private BucklingEngine engine = new();
+    private List<Material> materials = new();
+    private ShapeType shape = ShapeType.HollowCircle;
+    private int chosen;
+    /// <summary>Why Calculate refused, shown by <see cref="ValidationAlert"/>.</summary>
+    private List<string> validationMessages = new();
+    private ModuleInfo moduleInfo = new();
+    private bool showResults = false;
+    private bool isCalculating = false;
+    private bool isSavingPdf = false;
+    private bool openedFromSharedLink = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Before the first await: a share link is restored on the render that follows it.
+        materials = MaterialService.GetMaterials();
+        Start(new BucklingEngine { Section = new MomentOfInertiaEngine { SelectedShape = shape } });
+        moduleInfo = Metadata.GetModule("buckling");
+        await Analytics.TrackPageView("/buckling", moduleInfo.Name);
+    }
+
+    // ============ FORM ============
+
+    private static readonly (ShapeType Value, string Name)[] Shapes =
+    {
+        (ShapeType.HollowCircle, "Round tube"), (ShapeType.Circle, "Round bar"), (ShapeType.Rectangle, "Flat or square bar"), (ShapeType.HollowRectangle, "Rectangular tube"),
+        (ShapeType.IBeam, "I section"), (ShapeType.CChannel, "Channel"), (ShapeType.TSection, "T section"), (ShapeType.LSection, "Angle")
+    };
+
+    private static readonly (ColumnEnds Value, string Name)[] Ends =
+    {
+        (ColumnEnds.Pinned, "Pinned at both ends"), (ColumnEnds.FixedFree, "Fixed at one end, free at the other"),
+        (ColumnEnds.FixedPinned, "Fixed and pinned, as in practice"), (ColumnEnds.FixedFixed, "Fixed at both ends, as in practice"),
+        (ColumnEnds.FixedPinnedIdeal, "Fixed and pinned, ideally stiff"), (ColumnEnds.FixedFixedIdeal, "Fixed at both ends, ideally stiff"),
+        (ColumnEnds.Own, "Own factor")
+    };
+
+    private RenderFragment EndOptions => __builder =>
+    {
+        foreach (var (value, name) in Ends)
+        {
+            <option value="@value">@name</option>
+        }
+    };
+
+    private IReadOnlyList<SectionDimension> Dimensions => SectionDimension.Of(engine.Section);
+    private double Size(string key) => Dimensions.FirstOrDefault(d => d.Key == key)?.Get() ?? 0;
+    private int DefaultMaterial => Math.Max(materials.FindIndex(m => m.Name == "S355JR"), 0);
+    private string LengthYNote => engine.IsAngle ? "An angle bends about neither x nor y, so the longer length counts." : "Shorter where something holds the bar on its way. 0: the same as L.";
+
+    private void Start(BucklingEngine e)
+    {
+        engine = e;
+        shape = e.Section.SelectedShape;
+        chosen = DefaultMaterial;
+        if (materials.Count > 0) engine.Material = materials[chosen];
+    }
+
+    private void LoadExample()
+    {
+        Start(BucklingEngine.Example());
+        validationMessages.Clear();
+    }
+
+    private void ClearForm()
+    {
+        Start(new BucklingEngine { Section = new MomentOfInertiaEngine { SelectedShape = ShapeType.HollowCircle } });
+        validationMessages.Clear();
+        showResults = false;
+        openedFromSharedLink = false;
+    }
+
+    private void BeforeCalculate() { }
+    private void AfterCalculate() { }
+
+    private async Task Calculate()
+    {
+        isCalculating = true;
+        StateHasChanged();
+        await Task.Delay(250);
+        try
+        {
+            BeforeCalculate();
+            validationMessages = engine.Validate();
+            if (validationMessages.Count > 0)
+            {
+                // Back to the form, where the alert is. A shared link opened while results are
+                // on screen would otherwise leave the PREVIOUS results showing under the new
+                // link's banner.
+                showResults = false;
+                await Analytics.TrackCalculationError("buckling", "validation_failed");
+                return;
+            }
+
+            engine.Calculate();
+            AfterCalculate();
+            showResults = true;
+            await Analytics.TrackCalculationCompleted("buckling");
+        }
+        catch (Exception)
+        {
+            await Analytics.TrackCalculationError("buckling", "calculation_failed");
+            throw;
+        }
+        finally
+        {
+            isCalculating = false;
+        }
+    }
+
+    private void BackToInput()
+    {
+        // The next Calculate is the visitor's own, even if these inputs arrived by a link.
+        openedFromSharedLink = false;
+        showResults = false;
+    }
+
+    // ============ RESULTS: formatting ============
+
+    private ColumnAxis A => engine.Axes[0];
+    private ColumnAxis B => engine.Axes[1];
+    private bool IsTube => engine.Section.SelectedShape == ShapeType.HollowCircle;
+
+    private RenderFragment ByAxis(string name, string symbol, Func<ColumnAxis, string> value, string unit, bool strong = false) => __builder =>
+    {
+        <tr class="@(strong ? "highlight" : null)"><td>@name</td><td>@((MarkupString)symbol)</td><td>@value(A)</td><td>@value(B)</td><td>@unit</td></tr>
+    };
+
+    private static string N(double v, string format)
+    {
+        var s = v.ToString(format, CultureInfo.InvariantCulture);
+        return double.TryParse(s, CultureInfo.InvariantCulture, out var d) && d == 0 ? s.TrimStart('-') : s.Replace('-', '−');
+    }
+    private static string Known(double v, string format) => double.IsNaN(v) ? "—" : N(v, format);
+
+    /// <summary>"n_x" as n with an index.</summary>
+    private static MarkupString Symbol(string s) => (MarkupString)(s.Replace("_", "<sub>") + "</sub>");
+
+    private static string GetSafetyRowClass(BucklingLevel l) => l switch { BucklingLevel.Fail => "danger", BucklingLevel.Warn => "warning", _ => "success" };
+    private static string GetSafetyStatus(BucklingLevel l) => l switch { BucklingLevel.Fail => "❌ FAIL", BucklingLevel.Warn => "⚠️ Low", _ => "✓ OK" };
+
+    private IEnumerable<string> Sentences => engine.Limits.Where(l => l.Level != BucklingLevel.Ok).OrderBy(l => l.Load).Select(l => l.Text).Concat(engine.Remarks);
+    private bool Fails => engine.Governing.Level == BucklingLevel.Fail;
+    private string VerdictClass => Fails ? "alert-danger" : Sentences.Any() ? "alert-warning" : "alert-success";
+    private string VerdictIcon => Fails ? "error" : Sentences.Any() ? "warning" : "check";
+    private string VerdictTitle => Fails ? "The bar does not carry this load." : engine.Governing.Level == BucklingLevel.Warn ? "It holds, but with less safety than you ask for." : Sentences.Any() ? "The safety is met, with a reservation." : "OK.";
+
+    // ============ SHARE / RESTORE ============
+
+    /// <summary>Inputs only, and the material by name: see CalculationState.</summary>
+    private CalculationState BuildShareState()
+    {
+        var state = new CalculationState("buckling")
+            .Set("sh", engine.Section.SelectedShape.ToString())
+            .Set("L", engine.Length).Set("Ly", engine.LengthY)
+            .Set("e1", A.Ends.ToString()).Set("k1", A.OwnFactor)
+            .Set("se", engine.SameEnds)
+            .Set("e2", B.Ends.ToString()).Set("k2", B.OwnFactor)
+            .Set("F", engine.Force).Set("ex", engine.EccentricityX).Set("ey", engine.EccentricityY)
+            .Set("n", engine.RequiredSafety)
+            .Set("m", engine.Material.Name);
+        foreach (var d in Dimensions) state.Set("s" + d.Key, d.Get());
+        return state;
+    }
+
+    private async Task ApplyShareState(CalculationState state)
+    {
+        // The new engine has no results yet, and Calculate renders once before it runs. Leave the
+        // results view first, or a link opened over an earlier result renders an empty one.
+        showResults = false;
+        var section = new MomentOfInertiaEngine { SelectedShape = Enum.TryParse<ShapeType>(state.GetString("sh"), out var s) && Enum.IsDefined(s) ? s : ShapeType.HollowCircle };
+        Start(new BucklingEngine { Section = section });
+        foreach (var d in Dimensions) d.Set(state.GetDouble("s" + d.Key, 0));
+        engine.Length = state.GetDouble("L", engine.Length);
+        engine.LengthY = state.GetDouble("Ly", engine.LengthY);
+        if (Enum.TryParse<ColumnEnds>(state.GetString("e1"), out var e1) && Enum.IsDefined(e1)) A.Ends = e1;
+        if (Enum.TryParse<ColumnEnds>(state.GetString("e2"), out var e2) && Enum.IsDefined(e2)) B.Ends = e2;
+        A.OwnFactor = state.GetDouble("k1", A.OwnFactor);
+        B.OwnFactor = state.GetDouble("k2", B.OwnFactor);
+        engine.SameEnds = state.GetBool("se", engine.SameEnds);
+        engine.Force = state.GetDouble("F", engine.Force);
+        engine.EccentricityX = state.GetDouble("ex", engine.EccentricityX);
+        engine.EccentricityY = state.GetDouble("ey", engine.EccentricityY);
+        engine.RequiredSafety = state.GetDouble("n", engine.RequiredSafety);
+        var found = materials.FindIndex(m => string.Equals(m.Name, state.GetString("m"), StringComparison.OrdinalIgnoreCase));
+        if (found >= 0) engine.Material = materials[chosen = found];
+
+        openedFromSharedLink = true;
+        await Calculate();
+    }
+
+    private async Task SaveAsPdf()
+    {
+        isSavingPdf = true;
+        StateHasChanged();
+        try
+        {
+            var fileName = $"Buckling-Report-{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+            await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", fileName);
+            await Analytics.TrackPdfDownload("buckling");
+        }
+        catch (Exception ex)
+        {
+            await Analytics.TrackCalculationError("buckling", "pdf_generation_failed");
+            await JSRuntime.InvokeVoidAsync("console.error", $"PDF generation error: {ex.Message}");
+        }
+        finally
+        {
+            isSavingPdf = false;
+        }
+    }
+
+    /// <summary>What the 3D view draws: the sizes of this calculation, read by the builder in viewer3d.js.</summary>
+    private object Build3dParameters() => new
+    {
+        shape = engine.Section.SelectedShape.ToString(), b = Size("b") + Size("d"), h = Size("h") + Size("d"), bi = Size("bi") + Size("di"), hi = Size("hi") + Size("di"),
+        tf = Size("tf") + Size("t"), tw = Size("tw") + Size("t"),
+        cx = engine.Section.DistanceToLeftFiber, cy = engine.Section.DistanceToBottomFiber,
+        length = engine.Length, ends = engine.Axes[engine.SameEnds || ReferenceEquals(engine.Weak, A) ? 0 : 1].Ends.ToString(),
+        // The way it goes sideways, from the x axis: across the axis it bends about.
+        way = (engine.IsAngle ? engine.Section.PrincipalAngle : 0) + (ReferenceEquals(engine.Weak, A) ? 90 : 0),
+        ex = engine.EccentricityX, ey = engine.EccentricityY, axis = engine.Weak.Name
+    };
+}

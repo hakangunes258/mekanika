@@ -209,6 +209,7 @@ else
                 <span>Save as PDF</span>
             }
         </button>
+        <Viewer3D Module="gear-train" Parameters="@Build3dParameters()" />
         <ShareCalculation Module="gear-train" State="@BuildShareState()" />
         <SaveCalculation Module="gear-train" State="@BuildShareState()" />
     </div>
@@ -414,7 +415,7 @@ else
                     <li><strong>Your shafts are not known here.</strong> K<sub>Hβ</sub> assumes for each mesh a stiff shaft with bearings 3 b apart. An idler on a slender or overhung pin can be worse. Enter your own K<sub>Hβ</sub> then.</li>
                 }
                 <li>The teeth are thinned for backlash by DIN 3967, zone 26cd. The tips are not shortened.</li>
-                <li>Not calculated: scuffing and micropitting (see the links above), power taken off at the idler, internal gears, planetary gears, a direction of rotation that changes, and the shafts and bearings themselves.</li>
+                <li>Not calculated: scuffing and micropitting (see the links above), power taken off at the idler, internal gears, a direction of rotation that changes, and the shafts and bearings themselves.</li>
             </ul>
         </div>
     </div>
@@ -752,4 +753,12 @@ else
             isSavingPdf = false;
         }
     }
+
+    /// <summary>What the 3D view draws: the sizes of this calculation, read by the builder in viewer3d.js.</summary>
+    private object Build3dParameters() => new
+    {
+        mn = engine.NormalModule, alphaN = engine.PressureAngle, beta = engine.HelixAngle, hand1 = engine.HelixHand1 == HelixHand.Right ? 1 : -1,
+        a12 = engine.CentreDistance12, a23 = engine.CentreDistance23, bend = engine.Bend,
+        gears = engine.Gears.Select(g => new { z = g.Teeth, x = g.ProfileShift, d = g.ReferenceDiameter, da = g.TipDiameter, df = g.RootDiameter, b = g.FaceWidth }).ToArray()
+    };
 }

@@ -1070,10 +1070,7 @@ else
         </button>
         @* The 3D builder draws an external pair. Drawing one for an internal pair would show
            a gear the calculation does not describe, so the internal page has no model yet. *@
-        @if (!Internal)
-        {
-            <Viewer3D Module="gear-pair" Parameters="@Build3dParameters()" />
-        }
+        <Viewer3D Module="@ModuleKey" Parameters="@Build3dParameters()" />
         <ShareCalculation Module="@ModuleKey" State="@BuildShareState()" />
         <SaveCalculation Module="@ModuleKey" State="@BuildShareState()" />
     </div>
@@ -2226,7 +2223,7 @@ else
                 (ISO 6336-1/2/3), allowable stress numbers (ISO 6336-5) and scuffing by both the
                 flash temperature (ISO/TR 13989-1) and integral temperature (ISO/TR 13989-2)
                 methods, and micropitting by ISO/TR 15144-1 Method B. It does <em>not</em> cover
-                tooth flank fracture, or planetary arrangements@(Internal ? "" : " — internal gear pairs have their own calculator").
+                tooth flank fracture@(Internal ? "" : "; internal gear pairs have their own calculator"), or a whole planetary gear, which has its own calculator too.
                 @if (Internal)
                 {
                     <text>
@@ -3054,6 +3051,7 @@ else
         rim2 = rimInnerDia2,
         hub1 = hubDia1,
         hub2 = hubDia2,
+        rim = engine.RingOuterDiameter,
         web1 = webThickness1,
         web2 = webThickness2
     };

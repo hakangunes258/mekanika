@@ -1,0 +1,127 @@
+<!--
+    The reference section shown under the buckling calculator.
+
+    ONE COPY, TWO READERS. See the header of interference-fit.html for the rule.
+
+    Every number in the worked example was read off the real page: "Load example", which is a round
+    tube 60 x 50 mm in S355JR, 2500 mm long, pinned at both ends, 20 kN, 5 mm beside the centroid.
+    The other figures change one input of it. Re-run if the engine changes.
+-->
+<section class="module-content">
+
+    <h2>When a bar buckles instead of breaking</h2>
+
+    <p>Press on a short block and it fails when the stress reaches the yield strength. Press on a long, thin bar and it
+    suddenly bends out to the side, often at a small part of that stress. This is buckling. What decides is not how strong
+    the material is but how stiff the bar is, how long it is and how its ends are held.</p>
+
+    <p>The calculator finds the load at which a straight bar buckles about each axis of its section, and the load at which
+    it yields when the force does not act exactly in the middle. The smallest of these loads, divided by yours, is the
+    safety of the bar.</p>
+
+    <details>
+        <summary>The equations</summary>
+        <div class="mc-body">
+<pre>r      = sqrt(I / A)                              radius of gyration
+L_e    = K L                                      effective length
+lambda = L_e / r                                  slenderness
+lambda_1 = sqrt(2 pi^2 E / R_e)                   where the two curves meet
+
+lambda &gt; lambda_1, Euler:
+sigma_cr = pi^2 E / lambda^2
+
+lambda &lt;= lambda_1, Johnson:
+sigma_cr = R_e - (R_e lambda / (2 pi))^2 / E
+
+F_cr   = sigma_cr A
+
+force beside the centroid by e (secant formula):
+sigma_max = F/A + (F e c / I) sec( pi/2 sqrt(F / F_E) )
+delta     = e ( sec( pi/2 sqrt(F / F_E) ) - 1 )</pre>
+            <p>F<sub>E</sub> is the Euler load of that axis, and c the distance from the centroid to the edge. With an offset
+            in both directions, the two bending stresses are added at every corner of the section. The load at which the
+            edge yields is searched for, because the stress grows faster than the force.</p>
+            <table class="mc-sym">
+                <thead><tr><th>Ends</th><th>Ideal K</th><th>K used for practice</th></tr></thead>
+                <tbody>
+                    <tr><td>Fixed at one end, free at the other</td><td>2</td><td>2</td></tr>
+                    <tr><td>Pinned at both ends</td><td>1</td><td>1</td></tr>
+                    <tr><td>Fixed and pinned</td><td>0.707</td><td>0.913</td></tr>
+                    <tr><td>Fixed at both ends</td><td>0.5</td><td>0.913</td></tr>
+                </tbody>
+            </table>
+            <p>A fixed end always turns a little. The values for practice therefore take only a small part of the credit that
+            an ideally stiff end would give.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Where the inputs come from</summary>
+        <div class="mc-body">
+            <p><strong>Ends.</strong> If you are not sure, choose pinned. A single bolt or a joint head is pinned in one
+            direction and nearly fixed in the other: untick "Held the same way in both directions" and choose both. The bar
+            bends <em>about</em> an axis when it moves across it, so bending about x means moving up and down in the drawing
+            of the section.</p>
+            <p><strong>Free length about y.</strong> A wall or a brace often holds a profile in its weak direction. Enter the
+            distance between those supports.</p>
+            <p><strong>Offset of the force.</strong> No force acts exactly in the middle, and no bar is exactly straight. A
+            small offset shows how much your bar minds that. If a bracket or a one-sided joint brings in the force, enter
+            the real distance.</p>
+            <p><strong>Safety needed.</strong> The value is yours to choose. 3 is a value to start from. A higher one is
+            common where the force or the ends are not well known.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Worked example</summary>
+        <div class="mc-body">
+            <p>A round tube, 60 mm outside and 50 mm inside, S355JR, 2.5 m between two pins. It carries 20 kN, 5 mm beside its
+            centre.</p>
+<pre>A                               863.9 mm^2
+I                               32.94 cm^4
+r                               19.53 mm
+lambda                          128.0      above lambda_1 = 107.0, so Euler
+sigma_cr                        124.0 MPa
+F_cr                           107.15 kN   safety 5.36
+
+largest stress at 20 kN          34.9 MPa
+bending out in the middle        1.42 mm
+edge yields at                  86.90 kN   safety 4.34
+
+largest force for a safety of 3 28.97 kN
+largest length for 20 kN         3136 mm</pre>
+            <p>The stress of 34.9 MPa is a tenth of the yield strength, yet the safety is 4.34 and not 10. The stress grows
+            faster than the force, so only the ratio of the forces says how far away failure is.</p>
+            <p>Three changes to the same bar. In 42CrMo4, with more than twice the yield strength, F<sub>cr</sub> stays at
+            107.15 kN. Fixed at the bottom and free at the top, it falls to 26.79 kN, a quarter. Half as long, it rises to
+            251.83 kN and not to four times as much, because Johnson counts there.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Reading the result</summary>
+        <div class="mc-body">
+            <p><strong>Euler or Johnson?</strong> In Euler's range only stiffness helps: a shorter length, better ends, a wider
+            section. In Johnson's range a stronger steel helps as well.</p>
+            <p><strong>Wide and thin, but not too thin.</strong> Material far from the middle gives the most stiffness for
+            its weight, so tubes are good columns. When the wall gets very thin it buckles on its own, in small
+            dents. The row "Buckling of the wall" shows how far away that is.</p>
+            <p><strong>Open sections.</strong> An I section, a channel, a T or an angle can also twist while it buckles.
+            For an angle the check of the longer leg covers pure twisting. For the others it is not calculated, and it can
+            come first in short bars with thin walls.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Questions</summary>
+        <div class="mc-body">
+            <p><strong>Can I use this for a steel building?</strong> Not as proof. Eurocode 3 and AISC have buckling curves of
+            their own that include crooked bars and stresses from rolling and welding, and they give lower loads
+            than Euler and Johnson. This page is for machine parts and for a first size.</p>
+            <p><strong>Why does an angle use u and v?</strong> It is weakest about an axis that lies diagonally. Calculated
+            about x or y it would seem to carry much more than it does.</p>
+            <p><strong>What if there is a transverse load too?</strong> Then the bar is bent from the start and carries less.
+            That is not covered here.</p>
+        </div>
+    </details>
+</section>
