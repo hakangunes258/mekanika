@@ -214,4 +214,21 @@ public class BoltCircleTests
         }
         Assert.NotEmpty(e.Validate());
     }
+
+    /// <summary>The table names the bolt that slips first, and only where one of them does.</summary>
+    [Fact]
+    public void TheBoltThatSlipsFirstIsNamed()
+    {
+        var e = Steel();
+        Assert.Empty(e.Validate());
+        e.Calculate();
+        Assert.Equal(2, e.SlipsFirst);
+        Assert.Contains("bolt 2", e.Checks.Single(c => c.Symbol == "S_G").Name);
+
+        // The torque alone loads all bolts alike.
+        var even = Steel(b => b.TransverseForce = b.AxialForce = b.BendingMoment = 0);
+        even.Calculate();
+        Assert.Null(even.SlipsFirst);
+        Assert.DoesNotContain("bolt", even.Checks.Single(c => c.Symbol == "S_G").Name);
+    }
 }

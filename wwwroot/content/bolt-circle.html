@@ -46,7 +46,8 @@ Preload
   flanges lose          (1 - Phi_n) * F_A,max
 
 Safety
-  slipping              S_G = clamp force left * mu_T / F_Q,max
+  slipping, per bolt    S_G = (F_V,min - (1 - Phi_n) * F_A,k) * mu_T / F_Q,k
+                        the smallest of all bolts counts
   fatigue               S_D = sigma_A / sigma_a
                         sigma_A = 0.85 * (150 / d + 45)      from 2 000 000 cycles on</pre>
             <table class="mc-sym">

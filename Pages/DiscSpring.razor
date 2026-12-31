@@ -58,7 +58,7 @@
                 </small>
             </div>
 
-            @if (PreviewConeHeight > 0 && engine.InnerDiameter > 0)
+            @if (PreviewConeHeight > 0 && engine.InnerDiameter > 0 && engine.OuterDiameter > engine.InnerDiameter)
             {
                 <div class="info-box">
                     <strong>From these four numbers:</strong><br />

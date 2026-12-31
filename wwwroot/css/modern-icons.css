@@ -962,11 +962,17 @@ select:focus {
 /* A results table has a floor width of its own (four to five columns of numbers) and
    sits directly in a .card with no scroll wrapper, so on a narrow window it pushed the
    page sideways. Scroll the table, never the body — the same rule the dialog tables
-   follow. display:block is what gives the table its own scroll box. */
-@media (max-width: 760px) {
+   follow. display:block is what gives the table its own scroll box. It starts well above
+   phone width, because beside the menu a card is narrower on an 800 px window than on many phones. */
+@media (max-width: 960px) {
     .results-table {
         display: block;
         overflow-x: auto;
+    }
+}
+
+@media (max-width: 760px) {
+    .results-table {
         white-space: nowrap;
     }
 

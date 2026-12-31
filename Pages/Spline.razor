@@ -406,7 +406,7 @@ else
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
                     <tr class="highlight"><td>Largest torque with every safety as needed</td><td>T<sub>max</sub></td><td>@N(Math.Floor(engine.LargestTorque * 10) / 10, engine.LargestTorque < 100 ? "0.0" : "0")</td><td>Nm</td></tr>
-                    <tr><td>Length that the teeth need</td><td>l<sub>req</sub></td><td>@(double.IsFinite(engine.RequiredLength) ? N(engine.RequiredLength, "0") : "not reachable")</td><td>mm</td></tr>
+                    <tr><td>Length that the teeth need</td><td>l<sub>req</sub></td><td>@(double.IsFinite(engine.RequiredLength) ? N(engine.RequiredLength, "0") : "not reachable")</td><td>@(double.IsFinite(engine.RequiredLength) ? "mm" : "–")</td></tr>
                     <tr><td>Chosen length</td><td>l</td><td>@N(engine.Length, "0.##")</td><td>mm</td></tr>
                 </tbody>
             </table>

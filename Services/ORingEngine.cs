@@ -591,8 +591,10 @@ public sealed class ORingEngine
             $"The squeeze can fall to {P(least.SqueezeMin)}{At(least)}, below the recommended {P(lo, "0.#")}. Use {shallower} or tighter tolerances.");
 
         var pressed = States.MaxBy(s => s.SqueezeMax)!;
-        Check($"Largest squeeze{centred}{At(pressed)}: at most {P(hi, "0.#")}", "C_max", P(pressed.SqueezeMax), Level(false, Below(hi, pressed.SqueezeMax)),
-            $"The squeeze can reach {P(pressed.SqueezeMax)}{At(pressed)}, above the recommended {P(hi, "0.#")}. The ring is overstressed and hard to fit; use {deeper}.");
+        bool untouched = pressed.SqueezeMax <= 0;
+        Check($"Largest squeeze{centred}{At(pressed)}: at most {P(hi, "0.#")}", "C_max", P(pressed.SqueezeMax), Level(untouched, Below(hi, pressed.SqueezeMax)),
+            untouched ? $"Even the thickest ring is not squeezed in the shallowest gland. The groove is too deep for this ring; use {shallower}."
+            : $"The squeeze can reach {P(pressed.SqueezeMax)}{At(pressed)}, above the recommended {P(hi, "0.#")}. The ring is overstressed and hard to fit; use {deeper}.");
 
         // The standard asks for the off-centre position to be considered but gives no limit for it.
         // What must be left there is contact, and enough of it to outlast the permanent set.

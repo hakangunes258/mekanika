@@ -366,6 +366,10 @@ else
                     @if (engine.Findings.Count == 0)
                     {
                         <text>Every check stays inside its recommended range with the smallest and the largest parts@(engine.States.Count > 1 ? ", cold and hot" : ""). </text>
+                        if (engine.BackupRing && engine.Pressure > 0)
+                        {
+                            <text>Extrusion was not checked: the back-up ring's maker gives its permissible pressure. Check that the groove is wide enough for both rings. </text>
+                        }
                     }
                     else
                     {
@@ -890,7 +894,7 @@ else
 
     private RenderFragment Limits(string name, string symbol, ORingDimension d) => __builder =>
     {
-        <tr><td>@name, @N(d.Nominal, "0.0##") @(d.IsoClass)</td><td>@Symbol(symbol)</td><td>@Range(d.Min, d.Max, "0.000")</td><td>mm</td></tr>
+        <tr><td>@($"{name}, {N(d.Nominal, "0.0##")} {d.IsoClass}".TrimEnd())</td><td>@Symbol(symbol)</td><td>@Range(d.Min, d.Max, "0.000")</td><td>mm</td></tr>
     };
 
     private static string GetSafetyRowClass(ORingLevel l) => l switch { ORingLevel.Fail => "danger", ORingLevel.Warn => "warning", _ => "success" };

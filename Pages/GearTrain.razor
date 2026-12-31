@@ -81,8 +81,8 @@
             </div>
             <NumberField Id="centre-distance-1-2" @bind-Value="engine.CentreDistance12" Unit="mm" Placeholder="e.g. 90" Note="@DistanceNote(0)">Centre distance, gears 1 and 2 (a<sub>12</sub>)</NumberField>
             <NumberField Id="centre-distance-2-3" @bind-Value="engine.CentreDistance23" Unit="mm" Placeholder="e.g. 120" Note="@DistanceNote(1)">Centre distance, gears 2 and 3 (a<sub>23</sub>)</NumberField>
-            <NumberField Id="angle-of-gear-3" @bind-Value="engine.Bend" Unit="°" Step="5" Note="0 when the three shafts stand in a row. Below zero, gear 3 stands lower.">Angle of gear 3 out of the row (δ)</NumberField>
-            <NumberField Id="profile-shift-x-1" @bind-Value="engine.ProfileShift1" Step="0.05" Note="@ShiftNote">Profile shift of gear 1 (x<sub>1</sub>)</NumberField>
+            <NumberField Id="angle-of-gear-3" @bind-Value="engine.Bend" Min="@null" Unit="°" Step="5" Note="0 when the three shafts stand in a row. Below zero, gear 3 stands lower.">Angle of gear 3 out of the row (δ)</NumberField>
+            <NumberField Id="profile-shift-x-1" @bind-Value="engine.ProfileShift1" Min="@null" Step="0.05" Note="@ShiftNote">Profile shift of gear 1 (x<sub>1</sub>)</NumberField>
             <NumberField Id="face-width-of-gear-1" @bind-Value="G(0).FaceWidth" Unit="mm" Step="1" Placeholder="e.g. 32">Face width of gear 1 (b<sub>1</sub>)</NumberField>
             <NumberField Id="face-width-of-gear-2" @bind-Value="G(1).FaceWidth" Unit="mm" Step="1" Placeholder="e.g. 30">Face width of the idler (b<sub>2</sub>)</NumberField>
             <NumberField Id="face-width-of-gear-3" @bind-Value="G(2).FaceWidth" Unit="mm" Step="1" Placeholder="e.g. 32">Face width of gear 3 (b<sub>3</sub>)</NumberField>

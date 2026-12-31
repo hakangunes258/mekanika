@@ -2836,6 +2836,19 @@ whole flange.
 
 `Shared/NumberField.razor` is a labelled number field for new pages. `DrawingTests` counts its `Id` as a field.
 
+### **The QA reports on the eight newest modules (31 Dec 2026)**
+
+Two reports, disc spring to bolt circle. No calculation error found; mostly their formulas are ours, so that is a check
+of the arithmetic, not of the method. What held was fixed. To know before the next one:
+
+- **Result tables scroll in their card from 960 px down, not 760.** Beside the menu a card is narrower on an 800 px
+  window than on many phones; five pages lost their last column there. The browser tests look at 780 and 862 px.
+- **`NumberField` has `min="0"` unless `Min="@null"`.** A signed input (δ, x1) needs that.
+- **Did not reproduce:** the O-ring page refusing a negative number in silence. It has no `<form>`, and its own alert appears.
+- **Not a fault:** the O-ring suggestion for a face seal on Ø64,8 breaks a limit. Every listed ring at every depth does;
+  AS568 has none between 62,87 and 66,04 mm, and the page says what stays open.
+- Left as it is: a disc spring pressed past flat is still calculated, in red and with "Beyond flat".
+
 ### **Parallel Key — the Nov 2026 review**
 
 Driven from the user's own browser test notes (Joplin, `Business / Programlar / Mekanika`),
@@ -3731,8 +3744,8 @@ re-render reports the new value back. `MainLayout` makes that call from
 `OnAfterRenderAsync`, not from `ToggleNav` — a `visibility: hidden` element cannot take
 focus, so calling it before the render would focus nothing.
 
-**Overflowing result tables are reachable from a keyboard.** The `@media (max-width:
-760px)` rule that makes `.results-table` its own scroll box is what keeps the page from
+**Overflowing result tables are reachable from a keyboard.** The `.results-table` rule for windows up to
+960px that makes the table its own scroll box is what keeps the page from
 going sideways on a phone, but a scrollable region with nothing focusable in it cannot be
 scrolled without a pointer. `mekanikaTagScrollableTables` adds `tabindex="0"` and an
 `aria-label` taken from the card header — and **only to tables that actually overflow**,

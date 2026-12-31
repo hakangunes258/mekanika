@@ -192,6 +192,16 @@ for (const [name, spec] of Object.entries(CALCULATORS)) TESTS[name] = async (vis
     await checkPage(tab, 'results');
     await checkPhone(tab, 'results');
 
+    // Beside the menu a card is narrower on a small window than on a phone; a wide table scrolls there.
+    for (const width of [780, 862]) {
+        await tab.width(width);
+        await new Promise(r => setTimeout(r, 150));
+        const out = await tab.run(() => [...document.querySelectorAll('#results-content table')].filter(t => getComputedStyle(t.parentElement).overflowX === 'visible'
+            && t.getBoundingClientRect().right > t.closest('.card').getBoundingClientRect().right).map(t => t.closest('.card').querySelector('h2')?.innerText));
+        await tab.width(null);
+        check(!out.length, `tables wider than their card in a ${width} px window: ${out.join(', ')}`);
+    }
+
     // The report, with the logo and every drawing of the results
     const drawn = await tab.run(() => document.querySelectorAll('#results-content svg[role="img"]').length);
     const title = await tab.run(() => document.querySelector('main h1').innerText.trim());

@@ -900,8 +900,11 @@ else
                     <line x1="@F(X(s.WorstMax))" x2="@F(X(s.WorstMax))" y1="@F(y - 7)" y2="@F(y + 7)" stroke="#2b3550" stroke-width="2" />
                     <rect x="@F(X(s.StatMin))" y="@F(y - 6)" width="@F(Math.Max(X(s.StatMax) - X(s.StatMin), 1))" height="12" rx="2" fill="#0077be" />
                     <line x1="@F(X(s.Mean))" x2="@F(X(s.Mean))" y1="@F(y - 9)" y2="@F(y + 9)" stroke="#fff" stroke-width="2" />
-                    <text x="@F(X(s.WorstMin) - 6)" y="@F(y + 4)" font-size="12" text-anchor="end" fill="#2c3e50" font-family="Consolas, monospace">@Mm(s.WorstMin)</text>
-                    <text x="@F(X(s.WorstMax) + 6)" y="@F(y + 4)" font-size="12" fill="#2c3e50" font-family="Consolas, monospace">@Mm(s.WorstMax)</text>
+                    <text x="@F(X(s.WorstMin) - 6)" y="@F(y + 4)" font-size="12" text-anchor="end" fill="#2c3e50" font-family="Consolas, monospace" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">@Mm(s.WorstMin)</text>
+                    @if (Mm(s.WorstMax) != Mm(s.WorstMin))
+                    {
+                        <g><text x="@F(X(s.WorstMax) + 6)" y="@F(y + 4)" font-size="12" fill="#2c3e50" font-family="Consolas, monospace" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">@Mm(s.WorstMax)</text></g>
+                    }
                 </g>
             }
         </svg>

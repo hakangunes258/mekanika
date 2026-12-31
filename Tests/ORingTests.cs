@@ -479,4 +479,16 @@ public class ORingTests
         Run(e);
         Assert.Empty(e.Findings);
     }
+
+    /// <summary>A groove deeper than the ring is thick: "at most 28 %" used to pass with a negative squeeze.</summary>
+    [Fact]
+    public void ARingThatIsNeverSqueezedDoesNotPassTheLargestSqueeze()
+    {
+        var e = Piston();
+        e.Groove.Nominal = 42;
+        e.Calculate();
+        var c = e.Checks.Single(c => c.Symbol == "C_max");
+        Assert.StartsWith("-", c.Value.Replace('\u2212', '-'));
+        Assert.Equal(ORingLevel.Fail, c.Level);
+    }
 }

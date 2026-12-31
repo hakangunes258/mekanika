@@ -99,6 +99,8 @@ public class BoltCircleEngine
     public double Spacing { get; private set; }             // chord between two bolts
 
     public List<BoltOnCircle> Bolts { get; private set; } = new();
+    /// <summary>The bolt with the smallest safety against slipping, null when they are all alike.</summary>
+    public int? SlipsFirst { get; private set; }
     public double TorqueShare { get; private set; }         // N, tangential on every bolt
     public double TransverseShare { get; private set; }     // N
     public double AxialShare { get; private set; }          // N
@@ -384,14 +386,18 @@ public class BoltCircleEngine
             list.Add(new(name, symbol, Math.Max(shown, 0), enough, level, text));
         }
 
+        SlipsFirst = null;
         if (HasTransverseLoad)
         {
-            double s = LoadCase == BoltCircleLoadCase.Rotating
-                ? (MinimumPreload - (1 - LoadFactor) * MaxAxial) / ClampForSlip
-                : Bolts.Where(b => b.Transverse > 1e-9).Select(b => (MinimumPreload - (1 - LoadFactor) * Pull(b)) * FrictionInterface / b.Transverse)
-                    .DefaultIfEmpty(double.PositiveInfinity).Min();
+            // On a turning flange every bolt comes through the worst place, otherwise one of them slips first.
+            var each = LoadCase == BoltCircleLoadCase.Rotating
+                ? new List<double> { (MinimumPreload - (1 - LoadFactor) * MaxAxial) / ClampForSlip }
+                : Bolts.Where(b => b.Transverse > 1e-9).Select(b => (MinimumPreload - (1 - LoadFactor) * Pull(b)) * FrictionInterface / b.Transverse).ToList();
+            double s = each.DefaultIfEmpty(double.PositiveInfinity).Min();
+            SlipsFirst = each.Count > 1 && each.Max() - s > 1e-6 * Math.Abs(s)
+                ? Bolts.Where(b => b.Transverse > 1e-9).ElementAt(each.IndexOf(s)).Number : null;
             if (double.IsFinite(s))
-                Add("Slipping between the flanges", "S_G", s, 1, RequiredSlipSafety,
+                Add("Slipping between the flanges" + (SlipsFirst is { } first ? $", first at bolt {first}" : ""), "S_G", s, 1, RequiredSlipSafety,
                     "The clamp force does not hold the transverse load by friction with enough margin: use more or larger bolts, a larger pitch circle, or a face with more friction.");
         }
         if (HasAxialLoad)

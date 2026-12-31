@@ -210,11 +210,13 @@
             .MinBy(place => InTheWay(place.Left, place.Y));
         return (P($"M{X(i)} {Y(i)}L{x - 9 * dx} {y - 9 * dy}"), tip, x + (left ? -6 : 7), labelY, left ? "end" : "start");
 
-        // Another gear behind the label is untidy, its arrow through the label is unreadable.
+        // Teeth or another gear behind the label are untidy, an arrow through it is unreadable.
         int InTheWay(bool toLeft, double labelY)
         {
             double from = toLeft ? x - 84 : x + 4, to = toLeft ? x - 4 : x + 84;
-            var n = 0;
+            double nearX = Math.Clamp(X(i), from, to) - X(i), nearY = Math.Clamp(Y(i), labelY - 13, labelY + 7) - Y(i);
+            double farX = Math.Max(Math.Abs(from - X(i)), Math.Abs(to - X(i))), farY = Math.Max(Math.Abs(labelY - 13 - Y(i)), Math.Abs(labelY + 7 - Y(i)));
+            var n = double.Hypot(nearX, nearY) < R(i) && double.Hypot(farX, farY) > R(i) - 2.25 * Module * scale ? 1 : 0;
             for (var j = 0; j < 3; j++)
             {
                 var room = j == i ? 0 : 4;
