@@ -1,0 +1,95 @@
+@* A splined shaft in its hub, seen along the axis and from the side. The teeth are the entered ones, to scale,
+   as soon as those can be drawn; until then the example's. *@
+@using MechanicalCalculatorWeb.Services
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="450" Height="@(270 + 28 * Rows)" Label="@Description">
+    <defs><HatchPattern Id="spline-hub" /></defs>
+    <path class="part" fill-rule="evenodd" d="@($"{Circle(Ro)}{Poly(Teeth(Cx, Cy, E.Teeth, R(E.HubTip), R(E.HubRoot), Half, 0, E.Teeth - 1))}")" data-field="@TeethField" data-note="@($"{E.Teeth} teeth.")" />
+    <path class="part dark" fill-rule="evenodd" d="@($"{Poly(Teeth(Cx, Cy, E.Teeth, R(E.ShaftRoot), R(E.ShaftTip), Half, 0, E.Teeth - 1))}{(HasBore ? Circle(R(Engine.Bore)) : "")}")" />
+    <path class="drawing-axis" d="@P($"M{Cx} {Cy - Ro - 8}V{Cy + Ro + 6}M{Cx - Ro - 6} {Cy}H{Cx + Ro + 6}")" />
+
+    @* From the side: the hub cut open, the shaft whole *@
+    <rect x="@F(Sx)" y="@F(Cy - Ro)" width="@F(W)" height="@F(Ro - Rs)" fill="url(#spline-hub)" />
+    <rect x="@F(Sx)" y="@F(Cy + Rs)" width="@F(W)" height="@F(Ro - Rs)" fill="url(#spline-hub)" />
+    <path class="part-line" d="@P($"M{Sx} {Cy - Ro}h{W}V{Cy - Rs}h{-W}ZM{Sx} {Cy + Ro}h{W}V{Cy + Rs}h{-W}Z")" />
+    <path class="part dark" d="@P($"M{Sx - 16} {Cy - Rs}h{W + 32}V{Cy + Rs}h{-W - 32}Z")" />
+    <path class="part-thin" fill="none" d="@P($"M{Sx - 16} {Cy - Rc}h{W + 32}M{Sx - 16} {Cy + Rc}h{W + 32}")" />
+    <path class="drawing-axis" d="@P($"M{Sx - 24} {Cy}h{W + (HasBore ? 40 : 48)}")" />
+    @if (HasBore)
+    {
+        <path class="part-hidden" d="@P($"M{Sx - 16} {Cy - Rb}h{W + 32}M{Sx - 16} {Cy + Rb}h{W + 32}")" />
+        <DrawingDimension Symbol="d" Sub="i" Value="Engine.Bore" Field="shaft-bore" Note="Bore of the shaft. It takes little torsional strength unless it is large." Vertical Beside
+                          From="Cy - Rb" To="Cy + Rb" At="Sx + W + 30" FromEdge="Sx + W + 16" ToEdge="Sx + W + 16" />
+    }
+    <DrawingDimension Symbol="l" Value="Engine.Length" Field="spline-length" Note="Length on which the teeth of shaft and hub touch. Without the run-out of the cutter."
+                      From="Sx" To="Sx + W" At="@(Cy + Ro + 30)" FromEdge="Cy + Ro" ToEdge="Cy + Ro" Outside="@(W < 60)" Flip="@(W < 60)" />
+
+    @{ var row = 0; }
+    @if (Engine.Profile == SplineProfile.StraightSided)
+    {
+        <DrawingDimension Symbol="d" Value="Engine.MinorDiameter" Field="minor-diameter-d" Note="Minor diameter: the core of the shaft, which carries the torque."
+                          From="Cx - R(E.MinorDiameter)" To="Cx + R(E.MinorDiameter)" At="Level(row++)" FromEdge="Cy" ToEdge="Cy" />
+        <DrawingDimension Symbol="D" Value="Engine.MajorDiameter" Field="major-diameter-d" Note="Major diameter: over the teeth of the shaft."
+                          From="Cx - R(E.MajorDiameter)" To="Cx + R(E.MajorDiameter)" At="Level(row++)" FromEdge="Cy" ToEdge="Cy" />
+    }
+    else if (Engine.Profile == SplineProfile.Din5480)
+    {
+        <DrawingDimension Symbol="d" Sub="B" Value="Engine.ReferenceDiameter" Field="reference-diameter" Note="Reference diameter of DIN 5480: the nominal size. The teeth of the shaft end 0.1 m below it."
+                          From="Cx - R(E.ReferenceDiameter)" To="Cx + R(E.ReferenceDiameter)" At="Level(row++)" FromEdge="Cy" ToEdge="Cy" />
+    }
+    else
+    {
+        <DrawingDimension Symbol="d" Value="@(Real ? E.PitchDiameter : 0)" Field="involute-module" Derived Note="Reference circle: module times number of teeth."
+                          From="Cx - R(E.PitchDiameter)" To="Cx + R(E.PitchDiameter)" At="Level(row++)" FromEdge="Cy" ToEdge="Cy" />
+    }
+    <DrawingDimension Symbol="D" Sub="a" Value="Engine.HubOutside" Field="hub-outside-diameter" Note="Outside diameter of the hub. The ring outside the teeth is pushed apart and twisted."
+                      From="Cx - Ro" To="Cx + Ro" At="Level(row)" FromEdge="Cy" ToEdge="Cy" />
+
+    <DrawingMark Load Symbol="T" Field="torque-t" Note="Torque that goes from the shaft through the teeth into the hub."
+                 Path="@Arc(Ro + 13, 28, 64)" Tips="@Tip(Ro + 13, 66)" X="@At(Ro + 22, 42).X" Y="@At(Ro + 22, 42).Y" />
+</InputDrawing>
+
+@code {
+    [Parameter, EditorRequired] public SplineEngine Engine { get; set; } = default!;
+
+    private const double Cx = 122, Cy = 128, Ro = 100, Sx = 286;
+
+    /// <summary>The entered spline, or one of the same kind to stand in for it.</summary>
+    private SplineEngine E => Real ? Engine : StandIn(Engine.Profile);
+    private bool Real => CanDraw(Engine);
+    private double Outside => Real && Engine.HubOutside > E.HubRoot && Engine.HubOutside < 20 * E.HubRoot ? Engine.HubOutside : 1.55 * E.HubRoot;
+    private bool HasBore => Real && Engine.Bore > 0 && Engine.Bore < E.ShaftRoot;
+    private int Rows => 1 + (Engine.Profile == SplineProfile.StraightSided ? 2 : 1);
+
+    private double R(double diameter) => diameter / Outside * Ro;
+    private double Half(double r) => E.HalfAngle(r * Outside / Ro);
+    private double Rs => R(E.ShaftTip);
+    private double Rc => R(E.ShaftRoot);
+    private double Rb => R(Engine.Bore);
+    private double W => Real && Engine.Length > 0 && Outside == Engine.HubOutside ? Math.Clamp(Engine.Length / Outside * 2 * Ro, 8, 84) : 64;
+    private static double Level(int row) => Cy + Ro + 30 + 28 * row;
+
+    private string TeethField => Engine.Profile switch { SplineProfile.StraightSided => "straight-teeth", SplineProfile.Din5480 => "din-teeth", _ => "involute-teeth" };
+
+    public static bool CanDraw(SplineEngine e)
+        => e.Teeth is >= 2 and <= 200 && e.ShaftRoot > 0 && e.HubTip >= e.ShaftRoot - 1e-9 && e.ShaftTip > e.HubTip && e.HubRoot >= e.ShaftTip - 1e-9
+           && e.HubRoot < 1.8 * e.ShaftRoot && e.ShaftTooth > 0 && e.PitchDiameter > 0 && e.BaseDiameter < e.ShaftTip
+           && e.HalfAngle(e.HubRoot) is >= 0 && e.HalfAngle(e.ShaftTip) > 0 && e.HalfAngle(e.ShaftRoot) < Math.PI / e.Teeth;
+
+    public static SplineEngine StandIn(SplineProfile profile) => profile switch
+    {
+        SplineProfile.StraightSided => new() { Profile = profile, StraightTeeth = 6, MinorDiameter = 28, MajorDiameter = 34, KeyWidth = 7 },
+        SplineProfile.Din5480 => new() { Profile = profile, ReferenceDiameter = 30, DinModule = 2, DinTeeth = 14 },
+        _ => new() { Profile = profile, InvoluteModule = 2, InvoluteTeeth = 14, OwnShaftTip = 30, OwnShaftRoot = 25, OwnHubTip = 26, OwnHubRoot = 31 }
+    };
+
+    private static (double X, double Y) At(double r, double degrees) => (Cx + r * Math.Sin(degrees * Math.PI / 180), Cy - r * Math.Cos(degrees * Math.PI / 180));
+    private static string Point(double r, double degrees) => $"{F(At(r, degrees).X)} {F(At(r, degrees).Y)}";
+    private static string Arc(double r, double from, double to) => $"M{Point(r, from)}A{F(r)} {F(r)} 0 0 1 {Point(r, to)}";
+    private static string Tip(double r, double at) => $"{F(At(r, at).X)},{F(At(r, at).Y)},{F(at)}";
+    private static string Circle(double r) => P($"M{Cx - r} {Cy}a{r} {r} 0 1 0 {2 * r} 0a{r} {r} 0 1 0 {-2 * r} 0Z");
+
+    private string Description => $"Splined shaft with {E.Teeth} teeth in its hub, seen along the axis and from the side. The hub has the outside diameter D a, "
+        + "the teeth touch on the length l, and the torque T turns the shaft.";
+}

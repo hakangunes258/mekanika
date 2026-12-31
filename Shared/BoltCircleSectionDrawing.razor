@@ -1,0 +1,56 @@
+@* The upper bolt of the flange in section. The two flanges share the width as their thicknesses do; the rest is not to scale. *@
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="330" Height="256" Label="@Description">
+    <defs><HatchPattern Id="circle-a" Spacing="7" /><HatchPattern Id="circle-b" Spacing="7" Reverse /></defs>
+    <path class="part-cut" fill="url(#circle-a)" d="@P($"M{X0} {Top}H{Xm}V{Low}H{X0 - 30}V{Low - 34}H{X0}Z")" />
+    <path class="part-cut" fill="url(#circle-b)" d="@P($"M{Xm} {Top}H{X1}V{Low - 34}H{X1 + 30}V{Low}H{Xm}Z")" />
+    <g data-field="hole-diameter-d-h hole-chamfer-d-ha" data-note="The hole: a little larger than the bolt, so that friction between the flanges carries the load and not the shank.">
+        <rect class="part light" x="@F(X0)" y="@(By - 11)" width="@F((Tapped ? Xm : X1) - X0)" height="22" />
+    </g>
+    <rect class="part dark" x="@F(X0 - 13)" y="@(By - 17)" width="13" height="34" rx="2" />
+    <rect class="part" x="@F(X0)" y="@(By - 8)" width="@F(End - X0)" height="16" />
+    <path class="part-thin" d="@P($"M{X0 + Shaft} {By - 5}H{End}M{X0 + Shaft} {By + 5}H{End}M{X0 + Shaft} {By - 8}v16")" />
+    @if (!Tapped)
+    {
+        <rect class="part dark" x="@F(X1)" y="@(By - 17)" width="14" height="34" rx="2" />
+    }
+    <path class="drawing-axis" d="@P($"M{X0 - 24} {By}H{X1 + 32}M{X0 - 40} {Low + 20}H{X1 + 40}")" />
+
+    <DrawingDimension Symbol="h" Sub="1" Value="First" Field="thickness-flange-1" Note="Thickness of flange 1, under the bolt head."
+                      From="X0" To="Xm" At="26" FromEdge="Top" ToEdge="Top" />
+    <DrawingDimension Symbol="h" Sub="2" Value="Second" Field="thickness-flange-2" Note="@(Tapped ? "Thickness of flange 2, which holds the thread." : "Thickness of flange 2, under the nut.")"
+                      From="Xm" To="X1" At="26" FromEdge="Top" ToEdge="Top" />
+    <DrawingDimension Symbol="l" Sub="1" Value="Shank" Field="unthreaded-shank-l1" Note="How much of the bolt between head and nut has no thread. 0 for a screw threaded up to its head."
+                      From="X0" To="X0 + Shaft" At="@(By + 34)" FromEdge="@(By + 9)" ToEdge="@(By + 9)" Outside="@(Shaft < 44)" Flip />
+    @if (Tapped)
+    {
+        <DrawingDimension Symbol="m" Value="Engagement" Field="thread-engagement-m" Note="How deep the thread is engaged in flange 2."
+                          From="Xm" To="End" At="@(By + 34)" FromEdge="@(By + 9)" ToEdge="@(By + 9)" />
+    }
+    <DrawingMark Load Symbol="F" Sub="A" Field="axial-force-f-a" Note="Axial force: pulls the flanges apart. All bolts take the same share."
+                 Path="@P($"M{X0 - 32} {Low + 20}H{X0 - 56}M{X1 + 32} {Low + 20}H{X1 + 56}")" Tips="@P($"{X0 - 64},{Low + 20},180 {X1 + 64},{Low + 20},0")" X="X1 + 40" Y="Low + 12" />
+    <DrawingMark Load Symbol="M" Sub="B" Field="bending-moment-m-b" Note="Bending moment: pulls the flanges apart at the top and presses them together at the bottom."
+                 Path="@P($"M{X1 + 36} {Low - 44}Q{X1 + 34} {Top + 26} {X1 + 58} {Top + 14}")" Tips="@P($"{X1 + 64},{Top + 12},-14")" X="X1 + 46" Y="Top + 56" />
+    <text x="@F(X0 - 8)" y="@F(Low + 38)" style="font-size: 11px">flange axis</text>
+</InputDrawing>
+
+@code {
+    [Parameter] public double First { get; set; }
+    [Parameter] public double Second { get; set; }
+    [Parameter] public double Shank { get; set; }
+    [Parameter] public double Engagement { get; set; }
+    [Parameter] public bool Tapped { get; set; }
+
+    private const double X0 = 84, X1 = 244, Top = 52, Low = 200, By = 96;
+
+    private double Xm => X0 + (X1 - X0) * (First > 0 && Second > 0 ? Math.Clamp(First / (First + Second), 0.3, 0.7) : 0.5);
+    private double Grip => Tapped ? Xm - X0 : X1 - X0;
+    private double GripLength => Tapped ? First : First + Second;
+    /// <summary>Never quite zero, so that the dimension of a fully threaded screw can still be drawn.</summary>
+    private double Shaft => Math.Max(1, Grip * Math.Clamp(GripLength > 0 ? Shank / GripLength : 0.3, 0, 1));
+    private double End => Tapped ? Xm + (X1 - Xm) * (Second > 0 && Engagement > 0 ? Math.Clamp(Engagement / Second, 0.35, 1) : 0.6) : X1 + 24;
+
+    private string Description => "Section through the upper bolt. Flange 1 with the thickness h 1 lies under the head, flange 2 with h 2 "
+        + (Tapped ? "holds the thread over the length m. " : "under the nut. ") + "The axial force F A pulls the flanges apart, the bending moment M B opens them at the top.";
+}

@@ -1,0 +1,39 @@
+@* A labelled number with its unit, as every calculator has them. The label is the child content. *@
+
+<div class="form-group">
+    <label for="@Id">@ChildContent</label>
+    @if (Unit == "")
+    {
+        @Box
+    }
+    else
+    {
+        <div class="input-group">
+            @Box
+            <span class="unit">@Unit</span>
+        </div>
+    }
+    @if (Note != "")
+    {
+        <small class="field-note">@Note</small>
+    }
+</div>
+
+@code {
+    private RenderFragment Box => __builder =>
+    {
+        <input id="@Id" type="number" step="@Step" min="@Min" placeholder="@Placeholder" @bind:get="Value" @bind:set="Change" />
+    };
+
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter] public double Value { get; set; }
+    [Parameter] public EventCallback<double> ValueChanged { get; set; }
+    private Task Change(double value) => ValueChanged.InvokeAsync(value);
+
+    [Parameter] public string Unit { get; set; } = "";
+    [Parameter] public string Step { get; set; } = "0.1";
+    [Parameter] public string? Min { get; set; } = "0";
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public string Note { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

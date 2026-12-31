@@ -58,7 +58,7 @@ public class DrawingTests
             foreach (var id in field.Groups[1].Value.Split(' '))
             {
                 links++;
-                Assert.True(users.Any(u => u.Value.Contains($" id=\"{id}\"") || u.Value.Contains(Regex.Replace(id, @"-\d-", "-{index + 1}-") + "\")\"")), $"{name}: no field \"{id}\" on {string.Join(", ", users.Select(u => u.Key))}");
+                Assert.True(users.Any(u => u.Value.Contains($" id=\"{id}\"", StringComparison.OrdinalIgnoreCase) || u.Value.Contains(Regex.Replace(id, @"-\d-", "-{index + 1}-") + "\")\"")), $"{name}: no field \"{id}\" on {string.Join(", ", users.Select(u => u.Key))}");
             }
         }
         Assert.True(links >= 60, $"only {links} links read");

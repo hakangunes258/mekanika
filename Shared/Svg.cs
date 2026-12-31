@@ -50,4 +50,29 @@ public static class Svg
 
         (double, double) At(double radius, double a) => (cx + radius * Math.Cos(a), cy + radius * Math.Sin(a));
     }
+
+    /// <summary>
+    /// The outline of a shaft with teeth whose half angle at each radius is known; the teeth from
+    /// <paramref name="first"/> to <paramref name="last"/>, tooth 0 pointing straight up. For a hub the same outline
+    /// is its inner edge. The chamfers take the edges off at the outer and at the inner end of the flanks.
+    /// </summary>
+    public static List<(double X, double Y)> Teeth(double cx, double cy, int teeth, double low, double high, Func<double, double> half,
+        int first, int last, double chamferHigh = 0, double chamferLow = 0)
+    {
+        var points = new List<(double, double)>();
+        for (var k = first; k <= last; k++)
+        {
+            double middle = 2 * Math.PI * k / teeth, before = middle - 2 * Math.PI / teeth;
+            double foot = half(low) + chamferLow / low, top = Math.Max(half(high) - chamferHigh / high, 0);
+            Arc(low, k == first ? middle - Math.PI / teeth : before + foot, middle - foot);
+            for (var i = 0; i <= 6; i++) { var r = low + chamferLow + (high - chamferHigh - low - chamferLow) * i / 6; Add(r, middle - half(r)); }
+            Arc(high, middle - top, middle + top);
+            for (var i = 6; i >= 0; i--) { var r = low + chamferLow + (high - chamferHigh - low - chamferLow) * i / 6; Add(r, middle + half(r)); }
+            if (k == last) Arc(low, middle + foot, middle + Math.PI / teeth);
+        }
+        return points;
+
+        void Add(double r, double a) => points.Add((cx + r * Math.Sin(a), cy - r * Math.Cos(a)));
+        void Arc(double r, double from, double to) { for (var i = 0; i <= 8; i++) Add(r, from + (to - from) * i / 8); }
+    }
 }

@@ -445,6 +445,45 @@ public class ModuleMetadataService
                 HasVideo = false
             },
 
+            ["spline"] = new ModuleInfo
+            {
+                Key = "spline",
+                Name = "Spline Calculator",
+                Route = "/spline",
+                Category = "Shaft-Hub Connections",
+                Icon = "⚙️",
+                Description = "Free spline calculator for splined shafts and hubs under torque: involute splines with the geometry of DIN 5480, straight-sided splines, and involute splines from your own diameters. Flank pressure, shear of the teeth, torsion of the shaft, stress in the hub, torque cycles by AGMA 945, largest torque and required length.",
+                Keywords = "spline calculator, splined shaft, involute spline, DIN 5480, straight sided spline, ISO 14, spline strength, spline torque capacity, flank pressure, shaft hub connection, spline length, spline fatigue, torque cycles, AGMA 945, ISO 4156, ANSI B92.1",
+                RelatedModules = new[] { "key-connection", "interference-fit", "shaft" },
+                // Not verified against an outside report. The geometry follows the relations of
+                // DIN 5480-1 as a published draft prints them; the tool addenda of DIN 5480-16 and the
+                // end of the shift range agree. The strength is the mean flank pressure of teaching
+                // texts with a load share k, not DIN 5466, which was not to hand, and the limit of
+                // 0.9 R_e is practice. Torque cycles follow AGMA 945-A18, Clause 10, for a fixed hub;
+                // its other half, wear of a hub that rocks, is not used.
+                IsVerified = false,
+                VerificationStandards = new[] { "DIN 5480", "AGMA 945" },
+                HasVideo = false
+            },
+            ["bolt-circle"] = new ModuleInfo
+            {
+                Key = "bolt-circle",
+                Name = "Bolt Circle Calculator",
+                Route = "/bolt-circle",
+                Category = "Fasteners",
+                Icon = "🔩",
+                Description = "Free bolt circle calculator for a flange under torque, transverse force, axial force and bending moment. Load on every bolt, clamp force against slipping and opening, tightening torque, bolt stress, fatigue and surface pressure, and the smallest bolt size that holds, based on VDI 2230.",
+                Keywords = "bolt circle calculator, bolt group, bolt pattern, flange bolts, flange coupling, bolt load distribution, bolted flange, pitch circle diameter, eccentric load, friction joint, slip, preload, tightening torque, VDI 2230",
+                RelatedModules = new[] { "single-bolt", "boltdatabase", "shaft" },
+                // Not verified against an outside report for a whole flange.
+                // Tests/BoltCircleTests.cs reproduces Example B2 of VDI 2230-1:2003, which is
+                // one bolt of such a flange under torque; the spread of the loads is checked
+                // by equilibrium. The flanges are taken as rigid: prying and bolt bending need
+                // Part 2 of VDI 2230, which was not to hand.
+                IsVerified = false,
+                VerificationStandards = new[] { "VDI 2230" },
+                HasVideo = false
+            },
             ["internal-gear"] = new ModuleInfo
             {
                 Key = "internal-gear",
@@ -459,10 +498,11 @@ public class ModuleMetadataService
                 // internal branches of each standard, but no reference report for an internal
                 // pair has been run yet. What it rests on, until one is:
                 //  - ISO 6336-3 internal tooth form (60° tangent, Eq. 16/19) checked against an
-                //    independent vector derivation, but Eq. (11), the substitute root radius
-                //    ρ_fPv, is not implemented - ρ_fP is used as entered.
-                //  - K_V: zn2 taken as infinite in Eq. (82) and the annulus as infinite mass in
-                //    Eq. (30). Both are assumptions from memory of the standard, not from its text.
+                //    independent vector derivation and against the text, but Eq. (11), the substitute root
+                //    radius ρ_fPv, is not implemented: it needs the pinion cutter. It only ever adds to
+                //    ρ_fP, so leaving it out rates the annulus root on the safe side.
+                //  - K_V: zn2 taken as infinite in Eq. (82), as ISO 6336-1 9.3.1.5 b) says. The annulus as
+                //    infinite mass in Eq. (30) is an assumption; the clause covers external gears only.
                 //  - Z_D held at 1; the internal X_G of ISO/TR 13989-1 derived from Eq. (A.6)
                 //    with u negative and cross-checked against the general Eq. (5).
                 //  - Tip interference by the Colbourne condition, checked against a brute-force
@@ -475,6 +515,24 @@ public class ModuleMetadataService
                 // the way the three external ones were.
                 IsVerified = false,
                 VerificationStandards = new[] { "ISO 6336-1", "ISO 6336-2", "ISO 6336-3", "ISO 6336-5", "ISO 1328-1", "ISO 21771", "ISO/TR 10064-2", "ISO/TR 13989-1", "ISO/TR 13989-2", "ISO/TR 15144-1", "DIN 3967", "ISO 286" },
+                HasVideo = false
+            },
+            ["gear-train"] = new ModuleInfo
+            {
+                Key = "gear-train",
+                Name = "Three-Gear Train Calculator",
+                Route = "/gear-train",
+                Category = "Gears",
+                Icon = "⚙️",
+                Description = "Free calculator for a train of three gears: pinion, idler gear and wheel. Geometry and profile shift from both centre distances, tooth root and flank strength by ISO 6336, reversed bending of the idler, forces on all three shafts for any angle between them, and the room between the outer gears.",
+                Keywords = "idler gear calculator, three gear train, gear train calculator, idler gear, reversed bending, ISO 6336, idler shaft force, gear strength, intermediate gear, gear ratio calculator, spur gear train, helical gear train",
+                RelatedModules = new[] { "gear-pair", "internal-gear", "shaft" },
+                // Each mesh runs through the gear pair engine, which was compared with four reports.
+                // What a train adds was not compared with one: the idler's factor (ISO 6336-5 5.3.3,
+                // ISO 6336-3 Annex B), the resonance of three masses (ISO 6336-1 6.4.7.5) and the
+                // shaft forces rest on closed forms and balances in GearTrainTests.
+                IsVerified = false,
+                VerificationStandards = new[] { "ISO 6336" },
                 HasVideo = false
             },
 

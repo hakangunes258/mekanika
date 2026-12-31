@@ -1,0 +1,143 @@
+<!--
+    The reference section shown under the bolt circle calculator.
+
+    ONE COPY, TWO READERS. tools/generate-static-pages.mjs inlines this file into
+    the pre-boot HTML, which is what a crawler that does not run JavaScript sees;
+    Shared/ModuleContent.razor fetches the same file and renders it once Blazor
+    has taken over #app. Editing the text here changes both.
+
+    Every number was read off the running page. The worked example is the page's own
+    "Load example" (BoltCircleEngine.Example): 8 x M12 8.8 on D_t 160, joint face
+    100 / 200, flanges 20 / 20 of C45, T 1500 Nm, F_Q 2000 N, F_A 10 000 N, M_B 600 Nm,
+    from zero to the value and back. The variants change one thing each and are named
+    where they are quoted. Re-run them if Services/BoltCircleEngine.cs changes.
+
+    SUBSCRIPTS: <pre> blocks use plain ASCII (F_Q, D_t). Prose uses <sub>.
+-->
+<section class="module-content">
+
+    <h2>How the bolts of a flange share the load</h2>
+
+    <p>A flange is loaded as a whole, but it fails at one bolt. Torque and transverse force try to
+    slide the flanges over each other; axial force and bending moment try to pull them apart. This
+    calculator finds what each bolt on the circle has to take, and then checks the bolt that is worst
+    off by the steps of VDI&nbsp;2230.</p>
+
+    <p>The bolts do not carry the transverse load like pins. They press the flanges together, and
+    <strong>friction</strong> carries it. So the first question is not how strong the bolt is but how
+    much clamp force is left after tightening scatter, embedding and the pull of the axial load.</p>
+
+    <details>
+        <summary>The equations</summary>
+        <div class="mc-body">
+<pre>Load on one bolt
+  from the torque       F_T = 2 T / (i * D_t)             along the circle
+  from the force        F_Q / i                           in the direction of the force
+  from the axial force  F_A / i
+  from the moment       F_M = 4 M_B / (i * D_t) * cos(phi)     phi from the top
+
+Clamp force needed at one bolt
+  against slipping      F_KQ = F_Q,max / mu_T
+  against opening       edge of the ring must stay pressed under F_A and M_B
+
+Preload
+  smallest left         F_V,min = F_M / alpha_A - F_Z
+  bolt feels only       F_SA = Phi_n * F_A,max
+  flanges lose          (1 - Phi_n) * F_A,max
+
+Safety
+  slipping              S_G = clamp force left * mu_T / F_Q,max
+  fatigue               S_D = sigma_A / sigma_a
+                        sigma_A = 0.85 * (150 / d + 45)      from 2 000 000 cycles on</pre>
+            <table class="mc-sym">
+                <thead><tr><th>Symbol</th><th>Meaning</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr><td>i, D<sub>t</sub></td><td>Number of bolts, pitch circle diameter</td><td>-, mm</td></tr>
+                    <tr><td>T, F<sub>Q</sub></td><td>Torque and transverse force on the flange</td><td>Nm, N</td></tr>
+                    <tr><td>F<sub>A</sub>, M<sub>B</sub></td><td>Axial force and bending moment on the flange</td><td>N, Nm</td></tr>
+                    <tr><td>&mu;<sub>T</sub></td><td>Friction between the flanges</td><td>-</td></tr>
+                    <tr><td>&alpha;<sub>A</sub></td><td>Tightening factor: largest preload divided by the smallest</td><td>-</td></tr>
+                    <tr><td>F<sub>Z</sub></td><td>Preload lost because rough surfaces flatten</td><td>N</td></tr>
+                    <tr><td>&Phi;<sub>n</sub></td><td>Share of the axial load that reaches the bolt</td><td>-</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </details>
+
+    <details>
+        <summary>Worked example: flange coupling with eight M12 bolts</summary>
+        <div class="mc-body">
+            <p>Eight M12 bolts of class 8.8 on a 160&nbsp;mm circle, two flanges of 20&nbsp;mm, joint face
+            from 100 to 200&nbsp;mm. The flange carries 1500&nbsp;Nm, 2000&nbsp;N across, 10&nbsp;000&nbsp;N
+            axially and a bending moment of 600&nbsp;Nm. The <em>Load example</em> button fills it in.</p>
+<pre>Largest transverse load on a bolt      2594 N       bolt 3
+Largest pull on a bolt                 3125 N       bolt 1, at the top
+Part of the pull that the bolt feels    233 N       7.5 %
+
+Tightening torque                      84.4 Nm
+Preload, largest / smallest left       43.11 kN / 23.92 kN
+Clamp force needed against slipping    17.29 kN
+
+Safety against slipping                1.28         1.2 needed
+Safety against opening                 7.08
+Yield of the bolt in service           1.18
+Pressure under the head                1.35</pre>
+            <p><strong>Slipping decides, not strength.</strong> Of 43&nbsp;kN preload only 24&nbsp;kN can be
+            relied on: a torque wrench scatters, and 3&nbsp;kN are lost when the surfaces settle.</p>
+            <p><strong>If the flange turns while the force and the moment stand still</strong>, the
+            slipping load alternates in every bolt. The safety is 1.22 and VDI&nbsp;2230 then asks for 1.8,
+            so M16 is suggested.</p>
+            <p><strong>With four bolts instead of eight</strong> the safety against slipping falls to 0.57.
+            The joint slips.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>What to change when a check fails</summary>
+        <div class="mc-body">
+            <p><strong>Slipping:</strong> a larger pitch circle lowers the load from the torque, and more
+            bolts share it. A tightening method that scatters less raises the clamp force you can rely on
+            without a larger bolt. A stronger bolt helps only if it is also tightened more.</p>
+            <p><strong>Opening:</strong> more preload, or bolts nearer to the edge that opens.</p>
+            <p><strong>Pressure under the head:</strong> a hard washer or a flange screw. This happens
+            first with class 10.9 bolts on soft steel, cast iron or aluminium.</p>
+            <p><strong>Fatigue:</strong> a longer, thinner bolt feels less of the changing load. Thicker
+            flanges, or a sleeve under the head, make the bolt longer.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>What is not included</summary>
+        <div class="mc-body">
+            <p><strong>Thin flanges.</strong> The flanges are taken as rigid. A thin flange bends and
+            levers against its edge, and its bolts are loaded more than shown here (prying). For that,
+            VDI&nbsp;2230 Part&nbsp;2 or a finite element model is needed.</p>
+            <p>The bending of the bolt itself, fitted bolts, dowels, a spigot that carries the
+            transverse force, gaskets, washers and temperature are not calculated. Pressure vessel
+            flanges with a gasket have standards of their own, such as EN&nbsp;1591.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Frequently asked questions</summary>
+        <div class="mc-body">
+            <p class="mc-q">Which bolt is loaded most?</p>
+            <p>From a bending moment, the one farthest from the middle on the side that is pulled. From
+            torque and transverse force together, the one where both point the same way. These are usually
+            two different bolts. The table <em>Bolt by bolt</em> lists all of them.</p>
+
+            <p class="mc-q">Does the angle of the first bolt matter?</p>
+            <p>For torque and axial force no. For a bending moment a bolt right at the top takes the most;
+            if the top lies between two bolts, they share it and each takes less. For a turning flange every
+            bolt comes past the worst place, so the angle does not matter there.</p>
+
+            <p class="mc-q">Are the bolts sheared off?</p>
+            <p>Not as long as the joint does not slip. The results also show the shear stress in the thread
+            if it should slip once, but a joint should not be designed on that.</p>
+
+            <p class="mc-q">Can I calculate a single bolt more closely?</p>
+            <p>Yes: take the loads of the worst bolt from the table and enter them in the
+            <a href="single-bolt">Single Bolt calculator</a>.</p>
+        </div>
+    </details>
+</section>

@@ -1,0 +1,113 @@
+@* One tooth of a splined shaft between two teeth of the hub, enlarged: the diameters that lie too close together in
+   the view of the whole spline, and in blue the height on which the teeth touch. *@
+@using MechanicalCalculatorWeb.Services
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="420" Height="248" Label="@Description">
+    <defs><HatchPattern Id="spline-tooth" /><clipPath id="spline-tooth-window"><rect x="@F(Left)" y="@F(Top)" width="@F(Right - Left)" height="@F(Bottom - Top)" /></clipPath></defs>
+    <g clip-path="url(#spline-tooth-window)">
+        <path fill="url(#spline-tooth)" stroke="none" d="@(Open(Hub) + P($"V{Top}H{Left}Z"))" />
+        <path class="part-line" d="@Open(Hub)" />
+        <path class="part dark" d="@(Open(Shaft) + P($"V{Bottom + 20}H{Left}Z"))" />
+        @if (E.IsInvolute)
+        {
+            <path class="drawing-axis" fill="none" d="@Open(Window(Enumerable.Range(-20, 41).Select(i => Place(E.PitchDiameter, i * HalfPitch / 10)).ToList()))" />
+        }
+        <path fill="none" stroke="#1565c0" stroke-width="3.5" d="@Contact" />
+    </g>
+
+    <DrawingMark Symbol="d" Sub="f2" Value="Shown(Engine.HubRoot)" Field="@FieldOf("hub-root-diameter")" Derived="Fixed" Anchor="end" Note="Root of the hub's teeth. The ring of the hub begins here."
+                 Path="@Leader(E.HubRoot, -0.45 * E.HalfAngle(E.HubRoot), Left - 4, 48)" Tips="" X="Left - 8" Y="52" />
+    <DrawingMark Symbol="d" Sub="a1" Value="Shown(Engine.ShaftTip)" Field="@FieldOf("shaft-tip-diameter")" Derived="Fixed" Anchor="end" Note="Tip of the shaft's teeth."
+                 Path="@Leader(E.ShaftTip, -0.6 * E.HalfAngle(E.ShaftTip), Left - 4, 92)" Tips="" X="Left - 8" Y="96" />
+    @if (E.IsInvolute)
+    {
+        <DrawingMark Symbol="d" Value="Shown(E.PitchDiameter)" Field="@(Engine.Profile == SplineProfile.Din5480 ? "din-module" : "involute-module")" Anchor="end" Note="Reference circle: module times number of teeth. The size of the teeth is given on it."
+                     Path="@Leader(E.PitchDiameter, -HalfPitch, Left - 4, 136)" Tips="" X="Left - 8" Y="140" />
+    }
+    <DrawingMark Symbol="d" Sub="a2" Value="Shown(Engine.HubTip)" Field="@FieldOf("hub-tip-diameter")" Derived="Fixed" Note="Tip of the hub's teeth."
+                 Path="@Leader(E.HubTip, 0.95 * HalfPitch, Right + 4, 98)" Tips="" X="Right + 8" Y="102" />
+    <DrawingMark Symbol="d" Sub="f1" Value="Shown(Engine.ShaftRoot)" Field="@FieldOf("shaft-root-diameter")" Derived="Fixed" Note="Root of the shaft's teeth: the core that carries the torque."
+                 Path="@Leader(E.ShaftRoot, 1.05 * HalfPitch, Right + 4, 146)" Tips="" X="Right + 8" Y="150" />
+
+    @if (Engine.Profile == SplineProfile.StraightSided)
+    {
+        <DrawingDimension Symbol="b" Value="Engine.KeyWidth" Field="tooth-width-b" Note="Width of a tooth of the shaft."
+                          From="Cx - HalfTooth" To="Cx + HalfTooth" At="226" FromEdge="Middle" ToEdge="Middle" Outside="@(HalfTooth < 28)" />
+    }
+    else
+    {
+        <DrawingDimension Symbol="s" Value="Shown(Math.Round(E.ShaftTooth, 3))" Field="@(Engine.Profile == SplineProfile.Din5480 ? "din-module" : "tooth-thickness-s")" Derived="@(Engine.Profile == SplineProfile.Din5480)"
+                          Note="Thickness of a tooth of the shaft on the reference circle. The space of the hub is as wide." From="Cx - HalfTooth" To="Cx + HalfTooth" At="226" FromEdge="Middle" ToEdge="Middle" Outside="@(HalfTooth < 36)" />
+    }
+    @if (C > 0)
+    {
+        <DrawingMark Symbol="c" Value="Engine.Chamfer" Field="chamfer-c" Note="Chamfer on the edges of the teeth, on shaft and hub. It takes away height on which they touch."
+                     Path="@($"M{Along(E.ShaftTip - Engine.Chamfer, E.HalfAngle(E.ShaftTip))}L{F(Cx + 74)} 20")" Tips="" X="Cx + 78" Y="22" />
+    }
+</InputDrawing>
+
+@code {
+    [Parameter, EditorRequired] public SplineEngine Engine { get; set; } = default!;
+
+    private const double Cx = 210, Left = 96, Right = 324, Top = 28, Bottom = 236, Middle = 104;
+
+    private bool Real => SplineDrawing.CanDraw(Engine);
+    private SplineEngine E => Real ? Engine : SplineDrawing.StandIn(Engine.Profile);
+    private bool Fixed => Engine.Profile != SplineProfile.Involute;
+    private double C => Real && Engine.Chamfer > 0 && Engine.ContactHeight > 0 ? Engine.Chamfer : 0;
+
+    private double HalfPitch => Math.PI / E.Teeth;
+    /// <summary>Pixels per millimetre: a pitch across, or the height of the teeth.</summary>
+    private double Scale => Math.Min(156 / (Math.PI * E.MeanDiameter / E.Teeth), 116 / (E.HubRoot - E.ShaftRoot));
+    private double R(double diameter) => diameter / 2 * Scale;
+    /// <summary>The axis of the shaft, far below the picture.</summary>
+    private double Yc => Middle + R(E.MeanDiameter);
+    private double Half(double r) => E.HalfAngle(2 * r / Scale);
+    private double HalfTooth => R(E.PitchDiameter) * Math.Sin(E.HalfAngle(E.PitchDiameter));
+
+    private List<(double X, double Y)> Shaft => Window(Teeth(Cx, Yc, E.Teeth, R(E.ShaftRoot), R(E.ShaftTip), Half, -1, 1, C * Scale));
+    private List<(double X, double Y)> Hub => Window(Teeth(Cx, Yc, E.Teeth, R(E.HubTip), R(E.HubRoot), Half, -1, 1, 0, C * Scale));
+
+    /// <summary>The part of a line from left to right that lies inside the picture.</summary>
+    private static List<(double X, double Y)> Window(List<(double X, double Y)> line)
+    {
+        var cut = new List<(double X, double Y)>();
+        for (var i = 0; i < line.Count; i++)
+        {
+            if (i > 0)
+                foreach (var edge in line[i - 1].X < line[i].X ? new[] { Left, Right } : new[] { Right, Left })
+                    if ((line[i - 1].X - edge) * (line[i].X - edge) < 0)
+                        cut.Add((edge, line[i - 1].Y + (edge - line[i - 1].X) / (line[i].X - line[i - 1].X) * (line[i].Y - line[i - 1].Y)));
+            if (line[i].X >= Left && line[i].X <= Right) cut.Add(line[i]);
+        }
+        return cut.Count > 0 ? cut : line;
+    }
+
+    /// <summary>The flank that pushes when the shaft turns clockwise.</summary>
+    private string Contact
+    {
+        get
+        {
+            double low = Math.Max(E.HubTip, E.IsInvolute ? E.BaseDiameter : 0) + 2 * C, high = E.ShaftTip - 2 * C;
+            return Open(Enumerable.Range(0, 7).Select(i => low + (high - low) * i / 6).Select(d => Place(d, E.HalfAngle(d))).ToList());
+        }
+    }
+
+    private (double X, double Y) Place(double diameter, double angle) => (Cx + R(diameter) * Math.Sin(angle), Yc - R(diameter) * Math.Cos(angle));
+    private string Along(double diameter, double angle) => $"{F(Place(diameter, angle).X)} {F(Place(diameter, angle).Y)}";
+    private string Leader(double diameter, double angle, double x, double y) => $"M{Along(diameter, angle)}L{F(x)} {F(y)}";
+    private static string Open(List<(double X, double Y)> points) => "M" + string.Join("L", points.Select(p => $"{F(p.X)} {F(p.Y)}"));
+    private double Shown(double value) => Real ? Math.Round(value, 3) : 0;
+
+    /// <summary>On an involute spline from its diameters each has a field; otherwise they follow from the size.</summary>
+    private string FieldOf(string own) => Engine.Profile switch
+    {
+        SplineProfile.Involute => own,
+        SplineProfile.Din5480 => own switch { "shaft-root-diameter" => "shaft-made-by", "hub-root-diameter" => "hub-made-by", _ => "reference-diameter" },
+        _ => own is "shaft-tip-diameter" or "hub-root-diameter" ? "major-diameter-d" : "minor-diameter-d"
+    };
+
+    private string Description => "One tooth of the shaft between two teeth of the hub, enlarged. The shaft has the root diameter d f1 and the tip diameter d a1, "
+        + "the hub the tip diameter d a2 and the root diameter d f2. The teeth touch between d a2 and d a1.";
+}

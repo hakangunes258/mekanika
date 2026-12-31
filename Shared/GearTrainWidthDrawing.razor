@@ -1,0 +1,55 @@
+@* The three gears from the side, their shafts laid out one below the other: face widths and helix. *@
+@using MechanicalCalculatorWeb.Services
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="300" Height="@((int)(Cy(2) + H(2) + 14))" Label="@Description">
+    @for (var i = 0; i < 3; i++)
+    {
+        var k = i;
+        var clip = $"train-side-{k}";
+        <g data-field="@($"face-width-of-gear-{k + 1}")">
+            <clipPath id="@clip"><rect x="@F(Mid - W(k))" y="@F(Cy(k) - H(k))" width="@F(2 * W(k))" height="@F(2 * H(k))" /></clipPath>
+            <rect class="@(k == 1 ? "part dark" : "part")" x="@F(Mid - W(k))" y="@F(Cy(k) - H(k))" width="@F(2 * W(k))" height="@F(2 * H(k))" />
+            <g clip-path="@($"url(#{clip})")">
+                @for (var n = -11; n <= 11; n++)
+                {
+                    double a = n * Math.PI / 24, y = Cy(k) + H(k) * Math.Sin(a), dy = Lean(k) * W(k) * Math.Cos(a);
+                    <path class="part-thin" d="@P($"M{Mid - W(k)} {y - dy}L{Mid + W(k)} {y + dy}")" />
+                }
+            </g>
+        </g>
+        <path class="drawing-axis" d="@P($"M{Mid - W(k) - 16} {Cy(k)}H{Mid + W(k) + 16}")" />
+        <g><text x="@F(Mid - W(k) - 28)" y="@F(Cy(k) + 5)" text-anchor="middle" style="font-weight: 700;">@(k + 1)</text></g>
+        <DrawingDimension Symbol="b" Sub="@($"{k + 1}")" Value="Engine.Gears[k].FaceWidth" Field="@($"face-width-of-gear-{k + 1}")" Note="@Notes[k]" Vertical="false" Outside
+                          From="Mid - W(k)" To="Mid + W(k)" At="@(Cy(k) - H(k) - 8)" FromEdge="Cy(k) - H(k)" ToEdge="Cy(k) - H(k)" />
+    }
+    <DrawingMark Symbol="β" Value="Engine.HelixAngle" Suffix="@(Helical ? "°" : "")" Field="@(Engine.HelixAngle > 0 ? "helix-angle hand-of-gear-1" : "helix-angle")" Anchor="start"
+                 Note="Helix angle: how far the teeth lean from the axis. 0 is a spur gear. The hand changes from gear to gear."
+                 Path="@Beta" X="Mid + W(0) + 24" Y="Cy(0) + 5" />
+</InputDrawing>
+
+@code {
+    [Parameter, EditorRequired] public GearTrainEngine Engine { get; set; } = default!;
+
+    private const double Mid = 122;
+    private static readonly string[] Notes = { "Face width of gear 1. Outer gears a little wider than the idler keep the whole idler in mesh.", "Face width of the idler.", "Face width of gear 3." };
+
+    private GearTrainEngine E => GearTrainDrawing.CanDraw(Engine) ? Engine : GearTrainDrawing.StandIn();
+    /// <summary>Half the height of a gear. The largest one is fixed, a small one stays visible.</summary>
+    private double H(int k) => Math.Max(46.0 * E.Gears[k].Teeth / E.Gears.Max(g => g.Teeth), 12);
+    private double Cy(int k) => 26 + H(0) + (k > 0 ? H(0) + H(1) + 26 : 0) + (k > 1 ? H(1) + H(2) + 26 : 0);
+    private double W(int k)
+    {
+        double most = Engine.Gears.Max(g => g.FaceWidth);
+        return most is > 0 and < 1e6 && Engine.Gears.All(g => g.FaceWidth > 0) ? Math.Max(34 * Engine.Gears[k].FaceWidth / most, 5) : k == 1 ? 30 : 34;
+    }
+
+    private bool Helical => Engine.HelixAngle > 0;
+    /// <summary>A right-hand tooth goes down to the right on a lying axis. Drawn with 18°, whatever the angle is.</summary>
+    private double Lean(int k) => !Helical ? 0 : 0.325 * (Engine.HelixHand1 == HelixHand.Right == (k != 1) ? 1 : -1);
+    private string Beta => Helical
+        ? P($"M{Mid - W(0)} {Cy(0)}H{Mid + W(0) + 20}M{Mid - W(0)} {Cy(0) - Lean(0) * W(0)}L{Mid + W(0) + 20} {Cy(0) + Lean(0) * (W(0) + 20)}")
+        : P($"M{Mid - W(0)} {Cy(0)}H{Mid + W(0) + 18}");
+
+    private string Description => "The three gears from the side, one below the other. b 1, b 2 and b 3 are their face widths, beta is the helix angle.";
+}

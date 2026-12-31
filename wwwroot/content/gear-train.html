@@ -1,0 +1,147 @@
+<!--
+    The reference section shown under the three-gear train calculator.
+
+    ONE COPY, TWO READERS. tools/generate-static-pages.mjs inlines this file into
+    the pre-boot HTML, which is what a crawler that does not run JavaScript sees;
+    Shared/ModuleContent.razor fetches the same file and renders it once Blazor
+    has taken over #app. Editing the text here changes both.
+
+    Every number was read off the running page. The worked example is the page's own
+    "Load example" (GearTrainEngine.Example): z 23/37/43, m 3, a 90 and 120, x1 0.2,
+    delta 30, b 32/30/32, 15 kW at 1450 rpm, K_A 1.25, 20 000 h, class 7, VG 220,
+    18CrNiMo7-6 case-hardened. The variants change one thing each and are named where
+    they are quoted; the idler of 60 teeth stands at a 124.5 and 154.5, the softer one
+    is 42CrMo4, quenched and tempered. Re-run them if Services/GearTrainEngine.cs or
+    any of the ISO 6336 services changes.
+
+    SUBSCRIPTS: <pre> blocks use plain ASCII (z_1, K_V). Prose uses <sub>.
+-->
+<section class="module-content">
+
+    <h2>What an idler gear does</h2>
+
+    <p>In a train of three gears the first one drives, the last one is driven, and the one between them
+    only passes the force on. This middle gear is the <strong>idler</strong>. It bridges a larger
+    distance between the shafts, and it makes the first and the last gear turn the same way.</p>
+
+    <p>It does not change the ratio. That is z<sub>3</sub>/z<sub>1</sub>, whatever the idler looks like.
+    But the idler is loaded harder than it seems: its teeth are bent to one side by gear 1 and to the
+    other side by gear 3 in every turn, and its shaft carries the forces of both meshes although it
+    passes on no torque.</p>
+
+    <details>
+        <summary>The equations</summary>
+        <div class="mc-body">
+<pre>Ratio                 i    = z_3 / z_1
+Torque                T_1  = 9549 P / n_1        T_3 = i T_1        idler shaft: 0
+
+Each mesh             sigma_F and sigma_H by ISO 6336, Method B
+  root                S_F  = sigma_FP / sigma_F      1.4 needed
+  flank               S_H  = sigma_HP / sigma_H      1.0 needed
+
+Root of the idler     sigma_FP is multiplied by Y_M
+                      Y_M  = 0.7, or less where this gives less:
+                      Y_M  = 1 / (1 - R (1 - M) / (1 + M))
+                      R    = -1.2 (lower load) / (higher load)
+
+Shafts                each one takes the tooth forces of its gear, added as arrows
+Room between 1 and 3  a_13 - (d_a1 + d_a3) / 2
+                      a_13 = sqrt(a_12^2 + a_23^2 + 2 a_12 a_23 cos(delta))</pre>
+            <table class="mc-sym">
+                <thead><tr><th>Symbol</th><th>Meaning</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr><td>z<sub>1</sub>, z<sub>2</sub>, z<sub>3</sub></td><td>Teeth of the driving gear, the idler and the driven gear</td><td>-</td></tr>
+                    <tr><td>a<sub>12</sub>, a<sub>23</sub></td><td>Distances between the shafts that mesh</td><td>mm</td></tr>
+                    <tr><td>δ</td><td>Angle by which gear 3 stands out of the row</td><td>°</td></tr>
+                    <tr><td>x<sub>1</sub></td><td>Profile shift of gear 1. The other two follow from the centre distances</td><td>-</td></tr>
+                    <tr><td>Y<sub>M</sub></td><td>Factor for teeth that are bent to both sides</td><td>-</td></tr>
+                    <tr><td>M</td><td>How much a material suffers from the mean stress, ISO 6336-3 Annex B</td><td>-</td></tr>
+                    <tr><td>K<sub>V</sub>, K<sub>Hβ</sub></td><td>Factors for vibration and for load that is not spread evenly over the width</td><td>-</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </details>
+
+    <details>
+        <summary>Worked example: 15 kW through an idler</summary>
+        <div class="mc-body">
+            <p>Press <em>Load example</em> to fill this in. Gears with 23, 37 and 43 teeth, module 3, shafts
+            90 and 120 mm apart, gear 3 standing 30° above the row. 15 kW at 1450 rpm with light shocks, for
+            20 000 hours. All three gears are case-hardened.</p>
+            <table class="mc-sym">
+                <thead><tr><th>Quantity</th><th>Result</th></tr></thead>
+                <tbody>
+                    <tr><td>Ratio, speed of gear 3</td><td>1.8696, 775.6 rpm</td></tr>
+                    <tr><td>Torque of gear 1 and gear 3</td><td>98.8 and 184.7 Nm</td></tr>
+                    <tr><td>Force on the shafts 1, 2 and 3</td><td>3047, 6071 and 3047 N</td></tr>
+                    <tr><td>Safety of the roots, gears 1, 2 and 3</td><td>3.71, 2.21 and 3.61</td></tr>
+                    <tr><td>Safety of the flanks, gears 1, 2 and 3</td><td>1.25, 1.28 and 1.49</td></tr>
+                    <tr><td>Room between gears 1 and 3</td><td>96.79 mm</td></tr>
+                    <tr><td>Largest power</td><td>32.6 kW</td></tr>
+                </tbody>
+            </table>
+            <p>Three things are worth seeing here. The root of the idler has clearly the lowest safety of the
+            three, and most of that comes from the bending to both sides. The shaft of the idler carries twice
+            the force of the others. And the limit of the power is set by the flanks of the small gear, as it
+            often is with case-hardened gears.</p>
+            <p>With an idler of 42CrMo4, quenched and tempered instead of case-hardened, the safety of its
+            flanks drops from 1.28 to 0.78, and the largest power from 32.6 to 4.9 kW.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Where the idler stands changes its bearing load</summary>
+        <div class="mc-body">
+            <p>The gears themselves do not care about the angle δ. The shaft of the idler does. In the example
+            it carries 6071 N with gear 3 standing 30° above the row, 5727 N with all three in a row, and
+            4992 N with gear 3 standing 30° below it. The direction of rotation has the same effect: turn
+            gear 1 the other way, and the 6071 N become 4992 N.</p>
+            <p>So when the housing leaves you the choice, try both sides. The page draws the force on each shaft,
+            and you can take the values over into the <a href="/shaft">shaft calculator</a>.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Where the numbers come from</summary>
+        <div class="mc-body">
+            <p><strong>Centre distances.</strong> From the housing. The page shows the distance without
+            profile shift beside each field. If yours is different, the profile shift of gears 2 and 3
+            makes up for it.</p>
+            <p><strong>Profile shift x<sub>1</sub>.</strong> A little plus helps a small gear 1 and takes
+            strength from the idler. Watch for undercut, which the results report.</p>
+            <p><strong>Application factor K<sub>A</sub>.</strong> For shocks from the motor or the
+            machine. 1.0 only when both run evenly.</p>
+            <p><strong>K<sub>Hβ</sub>.</strong> The page does not know your shafts, so it assumes stiff
+            ones. Idlers often sit on a short pin that is held at one end only. Then enter a value of
+            your own.</p>
+            <p><strong>Y<sub>M</sub>.</strong> Leave it at 0 unless you have test values for your
+            material.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Questions</summary>
+        <div class="mc-body">
+            <h3>Does a larger idler change the speed of the last gear?</h3>
+            <p>No. With 60 teeth instead of 37 the idler itself turns more slowly, 555.8 instead of 901.4 rpm,
+            but gear 3 still makes 775.6 rpm.</p>
+
+            <h3>Does a larger idler make the train stronger?</h3>
+            <p>Only a little. With those 60 teeth the largest power goes from 32.6 to 33.8 kW. Harder material
+            or wider gears do much more.</p>
+
+            <h3>Why is the shaft of the idler loaded when its torque is zero?</h3>
+            <p>Gear 1 pushes its teeth on one side and gear 3 holds them back on the other. Around the shaft
+            these two cancel, but across the shaft they add up.</p>
+
+            <h3>Can I take power off at the idler as well?</h3>
+            <p>Not on this page. All the power goes on to gear 3.</p>
+
+            <h3>Does it cover scuffing and micropitting?</h3>
+            <p>Not here. The results have a link for each mesh that opens it in the
+            <a href="/gear-pair">gear pair calculator</a>, which does. That page does not know that one of its
+            gears is an idler, so take the safety of the idler's root from this one.</p>
+        </div>
+    </details>
+
+</section>

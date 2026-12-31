@@ -1,0 +1,191 @@
+<!--
+    The reference section shown under the spline calculator.
+
+    ONE COPY, TWO READERS. tools/generate-static-pages.mjs inlines this file into
+    the pre-boot HTML, which is what a crawler that does not run JavaScript sees;
+    Shared/ModuleContent.razor fetches the same file and renders it once Blazor
+    has taken over #app. Editing the text here changes both.
+
+    Every number was read off the running page. The worked example is the page's own
+    "Load example" (SplineEngine.Example): DIN 5480 40 x 1.25 x 30, length 35, hub 65,
+    1000 Nm with K_A 1.25, 10 000 torque cycles, C45 on C45. The variants change one thing each and are named
+    where they are quoted; the straight-sided one is 8 x 36 x 40, b 7, same torque, hub
+    and length. Re-run them if Services/SplineEngine.cs changes.
+
+    The size tables of DIN 5480 and ISO 14 and the limits of AGMA 945 are not reproduced here, on purpose - see the
+    note on quoting standards in CLAUDE.md.
+
+    SUBSCRIPTS: <pre> blocks use plain ASCII (d_a1, K_A). Prose uses <sub>.
+-->
+<section class="module-content">
+
+    <h2>How a splined connection is calculated</h2>
+
+    <p>A spline is a shaft with teeth that fit into the teeth of its hub. It does the work of many keys
+    at once, so it carries far more torque on the same length than a parallel key, and the hub can slide
+    along it. Three things can give way: the <strong>flanks</strong> are crushed, the
+    <strong>teeth</strong> are sheared off, or the <strong>shaft</strong> under the teeth is twisted too
+    far. This calculator checks all three, and the ring of the hub as well.</p>
+
+    <p>Each can happen at once, by too much torque, or slowly, by cracks when the torque comes and goes many
+    times. Enter the number of torque cycles, and an involute spline is checked for both.</p>
+
+    <p>In short, hard-working connections it is often the shaft that decides. Making the hub longer then
+    changes nothing.</p>
+
+    <details>
+        <summary>The equations</summary>
+        <div class="mc-body">
+<pre>Involute spline, DIN 5480 (pressure angle 30 deg)
+  profile shift       x m  = (d_B - m z - 1.1 m) / 2      usual: -0.05 m to 0.45 m
+  shaft               d_a1 = d_B - 0.2 m
+  hub                 d_a2 = d_B - 2 m
+  tooth thickness     s    = pi m / 2 + 2 x m tan(30 deg)
+
+Height that touches   h    = (d_a1 - d_a2) / 2 - 2 c      straight-sided: (D - d) / 2 - 2 c
+Mean diameter         d_m  = (d_a1 + d_a2) / 2
+
+Pressure              p     = 2 K_A T / (d_m h l z k)
+Shear of the teeth    tau   = 2 K_A T / (d_m z k s_m l)
+Torsion of the core   tau_T = 16 K_A T d_f1 / (pi (d_f1^4 - d_i^4))
+Hub                   ring under the outward push of the flanks, plus torsion
+
+Limits                p     0.9 R_e of the softer part, or your own value
+                      tau   R_e / sqrt(3)
+
+For torque cycles, AGMA 945 (hub fixed on the shaft, F = 2 K_A T / d_m)
+Length counted        b_e  = l, but at most 174 d_m^3.5 / (1000 T)
+Pressure              S_c  = F / (z b_e h)
+Shear of the teeth    S_s  = 2 F / (z b_e s_m)
+Torsion of the core   as above
+Root of hub's teeth   S_e  = 2 F / (d_m b_e 1.5) + K_A T tan(30 deg) / (pi d t_w b_e)
+Limits                S    <= L_f S_allowed        L_f falls with the number of cycles</pre>
+            <table class="mc-sym">
+                <thead><tr><th>Symbol</th><th>Meaning</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr><td>d<sub>B</sub>, m, z</td><td>Reference diameter, module, number of teeth</td><td>mm, mm, -</td></tr>
+                    <tr><td>d, d<sub>m</sub></td><td>Reference circle m z, and middle of the flanks</td><td>mm</td></tr>
+                    <tr><td>d<sub>a1</sub>, d<sub>f1</sub></td><td>Tip and root diameter of the shaft</td><td>mm</td></tr>
+                    <tr><td>d<sub>a2</sub>, d<sub>f2</sub></td><td>Tip and root diameter of the hub</td><td>mm</td></tr>
+                    <tr><td>c</td><td>Chamfer on the edges of the teeth, on both parts</td><td>mm</td></tr>
+                    <tr><td>l</td><td>Length on which the teeth touch</td><td>mm</td></tr>
+                    <tr><td>k</td><td>Load share: the part of the teeth that really carries</td><td>-</td></tr>
+                    <tr><td>s<sub>m</sub></td><td>Thickness of a tooth in the middle of the flank</td><td>mm</td></tr>
+                    <tr><td>t<sub>w</sub></td><td>Wall of the hub outside its teeth</td><td>mm</td></tr>
+                    <tr><td>L<sub>f</sub></td><td>Life factor, from the number of torque cycles</td><td>-</td></tr>
+                    <tr><td>K<sub>A</sub></td><td>Application factor for shocks from motor and machine</td><td>-</td></tr>
+                </tbody>
+            </table>
+            <p>No spline is so accurate that all teeth touch. Teaching texts on machine elements use
+            k&nbsp;=&nbsp;0.75 for involute splines and for straight-sided ones centred on the minor diameter,
+            0.9 when they are centred on the flanks, and 0.5 for serrations.</p>
+            <p>AGMA&nbsp;945 does without k. It counts all teeth for the pressure, with much lower limits, and
+            gives the tooth with the most load twice the mean. The two methods must not be mixed.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Worked example: DIN 5480 spline 40 x 1.25 x 30</summary>
+        <div class="mc-body">
+            <p>A 40&nbsp;mm spline with module 1.25 and 30 teeth, 35&nbsp;mm long, in a hub of 65&nbsp;mm outside
+            diameter. Shaft and hub are C45. The torque is 1000&nbsp;Nm with an application factor of 1.25, and it
+            comes and goes 10&nbsp;000 times. The
+            <em>Load example</em> button fills it in.</p>
+<pre>Shaft, tip / root                 39.750 / 37.125 mm
+Hub, tip / root                   37.500 / 40.000 mm
+Height that touches                1.125 mm
+
+Pressure on the flanks              73.1 MPa      safety 5.30
+Shear, teeth of the shaft / hub     41.2 / 40.1   safety 6.02 / 6.19
+Torsion in the core                124.4 MPa      safety 2.00
+Stress in the hub                   48.1 MPa      safety 8.94
+
+For 10 000 torque cycles, steel of 160 to 200 HB
+Pressure on the flanks              54.8 MPa      safety 1.70
+Shear, teeth of the shaft / hub     61.8 / 60.1   safety 2.23 / 2.30
+Torsion in the core                124.4 MPa      safety 1.11
+Root of the hub's teeth             77.8 MPa      safety 1.95
+
+Largest torque                      1109 Nm
+Length the teeth need                 21 mm</pre>
+            <p><strong>The shaft decides, not the teeth.</strong> The teeth would manage with 21&nbsp;mm. The
+            core is close to its limit for 10&nbsp;000 cycles, and no longer hub can change that.</p>
+            <p><strong>The number of cycles matters most.</strong> For a torque that stays, the same spline carries
+            1330&nbsp;Nm. For 100&nbsp;000 cycles it carries 555&nbsp;Nm, for 10&nbsp;million 333&nbsp;Nm.</p>
+            <p><strong>Hardening helps.</strong> With shaft and hub case-hardened, 100&nbsp;000 cycles no longer
+            lower the largest torque: it is 1330&nbsp;Nm again.</p>
+            <p><strong>If the hub slides while the torque acts</strong>, wear decides. With a permissible
+            pressure of 15&nbsp;MPa the same spline may carry only 205&nbsp;Nm.</p>
+            <p><strong>With a thin hub</strong> of 44&nbsp;mm outside diameter, only 2&nbsp;mm of ring are left
+            outside the teeth. The safety of the hub falls from 8.94 to 1.03.</p>
+            <p><strong>A straight-sided spline 8&nbsp;&times;&nbsp;36&nbsp;&times;&nbsp;40</strong> with teeth
+            7&nbsp;mm wide has 157&nbsp;MPa on its flanks for the same torque and length, about twice as much,
+            because it has 8 teeth instead of 30.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Involute or straight-sided?</summary>
+        <div class="mc-body">
+            <p><strong>Involute splines</strong> (DIN&nbsp;5480, ISO&nbsp;4156, ANSI&nbsp;B92.1) have many small
+            teeth and are made on gear machines. They centre themselves on the flanks under torque and
+            weaken the shaft little. This is the usual choice for new designs.</p>
+            <p><strong>Straight-sided splines</strong> (ISO&nbsp;14) have 6 to 10 broad teeth. Centred on the
+            minor diameter, which can be ground, they run very true. That is why machine tools and gearboxes
+            with sliding gears use them.</p>
+            <p>The slanted flanks of an involute spline push the hub outwards. Straight flanks do not, so
+            they suit thin hubs better.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>What is not included</summary>
+        <div class="mc-body">
+            <p><strong>The ends of the spline.</strong> A spline is a notch, above all where it ends and where
+            the hub begins. A shaft that also bends while it turns breaks there. Check that separately with the
+            <a href="shaft">Stepped Shaft calculator</a>, which covers bending but not a spline as the notch. A relief groove or a larger diameter behind the spline
+            helps.</p>
+            <p><strong>Torque cycles of straight-sided splines.</strong> There is no published method for them.</p>
+            <p><strong>A hub that rocks on the shaft</strong>, because the two are out of line, wears with every
+            turn. AGMA&nbsp;945 has other, much lower limits for that, which are not used here.</p>
+            <p>The pressure is a mean value. In fact the end of the hub where the torque enters carries more.
+            DIN&nbsp;5466 calculates that; this page does not. Bending moments and transverse forces on the
+            hub, wear, fretting, the fit and the dimension over pins are not calculated either.</p>
+        </div>
+    </details>
+
+    <details>
+        <summary>Frequently asked questions</summary>
+        <div class="mc-body">
+            <p class="mc-q">What does 40 x 1.25 x 30 mean?</p>
+            <p>Reference diameter 40&nbsp;mm, module 1.25&nbsp;mm, 30 teeth. A drawing adds the tolerance, for
+            example W&nbsp;40&nbsp;&times;&nbsp;1.25&nbsp;&times;&nbsp;30&nbsp;&times;&nbsp;8f for the shaft and
+            N&nbsp;40&nbsp;&times;&nbsp;1.25&nbsp;&times;&nbsp;30&nbsp;&times;&nbsp;9H for the hub.</p>
+
+            <p class="mc-q">What is a torque cycle?</p>
+            <p>The torque rises, goes back to zero and comes again: a start and a stop, or a change of direction.
+            The turns of the shaft do not count. A machine that starts 20 times a day for 15&nbsp;years has about
+            100&nbsp;000 torque cycles.</p>
+
+            <p class="mc-q">Can I choose the number of teeth freely?</p>
+            <p>Not with DIN&nbsp;5480. The reference diameter is usually the seat of a bearing, and the profile
+            is shifted to fit it. That leaves one or two numbers of teeth for each module. The calculator
+            shows them and fills one in.</p>
+
+            <p class="mc-q">How long should a spline be?</p>
+            <p>Often shorter than expected: the results show the length the teeth need. There is
+            also a length beyond which the far end hardly helps, because shaft and hub twist against each
+            other. It gets shorter as the torque rises; AGMA&nbsp;945 gives an equation for it, and the
+            calculator tells you when your spline is longer.</p>
+
+            <p class="mc-q">How do I enter an ANSI B92.1 spline?</p>
+            <p>Choose <em>Involute, own diameters</em>. The module is 25.4 divided by the diametral pitch, the
+            number before the slash. Take the four diameters and the tooth thickness from the drawing or the
+            standard.</p>
+
+            <p class="mc-q">Is a parallel key enough?</p>
+            <p>For moderate torque in one direction, usually. Compare both with the
+            <a href="key-connection">Parallel Key calculator</a>.</p>
+        </div>
+    </details>
+</section>

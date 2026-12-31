@@ -1,0 +1,762 @@
+@page "/spline"
+@inject AnalyticsService Analytics
+@inject ModuleMetadataService Metadata
+@inject MaterialService MaterialService
+@inject IJSRuntime JSRuntime
+@using System.Globalization
+@using MechanicalCalculatorWeb.Models
+
+<div class="page-header">
+    <h1>
+        <ModuleIcon Type="spline" Size="large" Style="transparent" CustomStyle="margin-right: 12px;" />
+        Spline Calculator
+    </h1>
+    <p>Splined shaft and hub under torque: involute splines by DIN 5480, straight-sided splines, or your own diameters</p>
+</div>
+
+<SharedCalculationLoader Module="spline" OnRestore="ApplyShareState" />
+
+@if (!showResults)
+{
+    <!-- INPUT FORM -->
+    <div class="form-grid">
+        <!-- Teeth -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Teeth</h2>
+            </div>
+            <div class="form-group">
+                <label for="spline-profile">Profile</label>
+                <select id="spline-profile" @bind="engine.Profile" @bind:after="UseUsualShare">
+                    <option value="@SplineProfile.Din5480">Involute, DIN 5480</option>
+                    <option value="@SplineProfile.StraightSided">Straight-sided (e.g. ISO 14)</option>
+                    <option value="@SplineProfile.Involute">Involute, own diameters (e.g. ISO 4156, ANSI B92.1)</option>
+                </select>
+            </div>
+            @if (engine.Profile == SplineProfile.Din5480)
+            {
+                <NumberField Id="reference-diameter" @bind-Value="engine.ReferenceDiameter" @bind-Value:after="FitTeeth" Unit="mm" Placeholder="e.g. 40" Note="The nominal size, as in 40 × 1.25 × 30.">Reference diameter (d<sub>B</sub>)</NumberField>
+                <NumberField Id="din-module" @bind-Value="engine.DinModule" @bind-Value:after="FitTeeth" Unit="mm" Step="0.05" Placeholder="e.g. 1.25">Module (m)</NumberField>
+                <div class="form-group">
+                    <label for="din-teeth">Number of teeth (z)</label>
+                    <input id="din-teeth" type="number" step="1" min="6" @bind="engine.DinTeeth" />
+                    <small class="field-note">@TeethNote</small>
+                </div>
+                <div class="form-group">
+                    <label for="shaft-made-by">Teeth of the shaft are made by</label>
+                    <select id="shaft-made-by" @bind="engine.ShaftDedendum">
+                        <option value="0.6">Hobbing (root 0.60 m)</option>
+                        <option value="0.65">Shaping (root 0.65 m)</option>
+                        <option value="0.84">Cold rolling (root 0.84 m)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="hub-made-by">Teeth of the hub are made by</label>
+                    <select id="hub-made-by" @bind="engine.HubDedendum">
+                        <option value="0.55">Broaching (root 0.55 m)</option>
+                        <option value="0.65">Shaping (root 0.65 m)</option>
+                    </select>
+                </div>
+            }
+            else if (engine.Profile == SplineProfile.StraightSided)
+            {
+                <div class="form-group">
+                    <label for="straight-teeth">Number of teeth (z)</label>
+                    <input id="straight-teeth" type="number" step="1" min="2" @bind="engine.StraightTeeth" />
+                </div>
+                <NumberField Id="minor-diameter-d" @bind-Value="engine.MinorDiameter" Unit="mm" Placeholder="e.g. 28">Minor diameter (d)</NumberField>
+                <NumberField Id="major-diameter-d" @bind-Value="engine.MajorDiameter" Unit="mm" Placeholder="e.g. 34">Major diameter (D)</NumberField>
+                <NumberField Id="tooth-width-b" @bind-Value="engine.KeyWidth" Unit="mm" Placeholder="e.g. 7">Tooth width (b)</NumberField>
+                <div class="form-group">
+                    <label for="centring">The hub is centred on</label>
+                    <select id="centring" @bind="engine.Centring" @bind:after="UseUsualShare">
+                        <option value="@SplineCentring.Minor">Minor diameter</option>
+                        <option value="@SplineCentring.Flank">Flanks</option>
+                    </select>
+                    <small class="field-note">The minor diameter runs truer; the flanks stand shocks and changing torque better.</small>
+                </div>
+            }
+            else
+            {
+                <NumberField Id="involute-module" @bind-Value="engine.InvoluteModule" Unit="mm" Step="0.001" Placeholder="e.g. 2" Note="From a diametral pitch: 25.4 / DP.">Module (m)</NumberField>
+                <div class="form-group">
+                    <label for="involute-teeth">Number of teeth (z)</label>
+                    <input id="involute-teeth" type="number" step="1" min="6" @bind="engine.InvoluteTeeth" />
+                </div>
+                <NumberField Id="pressure-angle" @bind-Value="engine.PressureAngle" Unit="°" Step="0.5">Pressure angle (α)</NumberField>
+                <NumberField Id="shaft-tip-diameter" @bind-Value="engine.OwnShaftTip" Unit="mm" Step="0.01">Tip diameter of the shaft (d<sub>a1</sub>)</NumberField>
+                <NumberField Id="shaft-root-diameter" @bind-Value="engine.OwnShaftRoot" Unit="mm" Step="0.01">Root diameter of the shaft (d<sub>f1</sub>)</NumberField>
+                <NumberField Id="hub-tip-diameter" @bind-Value="engine.OwnHubTip" Unit="mm" Step="0.01">Tip diameter of the hub (d<sub>a2</sub>)</NumberField>
+                <NumberField Id="hub-root-diameter" @bind-Value="engine.OwnHubRoot" Unit="mm" Step="0.01">Root diameter of the hub (d<sub>f2</sub>)</NumberField>
+                <NumberField Id="tooth-thickness-s" @bind-Value="engine.OwnToothThickness" Unit="mm" Step="0.001" Note="On the reference circle m·z. 0 for half the pitch, as in ISO 4156. Teeth by ANSI B92.1 with 37.5° or 45° differ: enter theirs.">Tooth thickness of the shaft (s)</NumberField>
+            }
+            <NumberField Id="chamfer-c" @bind-Value="engine.Chamfer" Unit="mm" Step="0.05" Note="On shaft and hub alike. 0 for none.">Chamfer on the edges of the teeth (c)</NumberField>
+        </div>
+
+        <!-- Drawing -->
+        <div class="card card-drawing">
+            <div class="card-header">
+                <ModuleIcon Type="design" Size="medium" Style="solid" />
+                <h2>Dimensions</h2>
+            </div>
+            @WholeDrawing
+            @ToothDrawing
+        </div>
+
+        <!-- Shaft and hub -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="shaft" Size="medium" Style="solid" />
+                <h2>Shaft and Hub</h2>
+            </div>
+            <NumberField Id="spline-length" @bind-Value="engine.Length" Unit="mm" Placeholder="e.g. 35" Note="On which shaft and hub touch, without the run-out of the cutter.">Length of the spline (l)</NumberField>
+            <NumberField Id="hub-outside-diameter" @bind-Value="engine.HubOutside" Unit="mm" Placeholder="e.g. 65">Outside diameter of the hub (D<sub>a</sub>)</NumberField>
+            <NumberField Id="shaft-bore" @bind-Value="engine.Bore" Unit="mm" Note="0 for a solid shaft.">Bore of the shaft (d<sub>i</sub>)</NumberField>
+        </div>
+
+        <!-- Loading -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="force" Size="medium" Style="solid" />
+                <h2>Loading</h2>
+            </div>
+            <NumberField Id="torque-t" @bind-Value="engine.Torque" Unit="Nm" Step="1" Placeholder="e.g. 1000">Torque (T)</NumberField>
+            <NumberField Id="application-factor" @bind-Value="engine.ApplicationFactor" Step="0.05" Min="1" Note="For shocks from motor and machine. 1 for a steady torque.">Application factor (K<sub>A</sub>)</NumberField>
+            <div class="form-group">
+                <label for="hub-moves">While the torque acts, the hub</label>
+                <select id="hub-moves" @bind="moves" @bind:after="@(() => engine.Slides = moves == "slides")">
+                    <option value="stays">stays in its place</option>
+                    <option value="slides">slides along the shaft</option>
+                </select>
+            </div>
+            <NumberField Id="load-share" @bind-Value="engine.LoadShare" Step="0.05" Note="@ShareNote">Load share of the teeth (k)</NumberField>
+            @if (engine.IsInvolute)
+            {
+                <NumberField Id="torque-cycles" @bind-Value="engine.Cycles" Step="1000" Note="How often the torque comes and goes in the whole life, not the revolutions. 0: not checked.">Torque cycles (N)</NumberField>
+                @if (engine.Cycles > 0)
+                {
+                    <div class="form-group">
+                        <label for="torque-direction">In every cycle, the torque</label>
+                        <select id="torque-direction" @bind="direction" @bind:after="@(() => engine.Reversing = direction == "both")">
+                            <option value="one">goes to zero and comes back</option>
+                            <option value="both">turns round to the other side</option>
+                        </select>
+                    </div>
+                }
+            }
+        </div>
+
+        <!-- Materials -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="material" Size="medium" Style="solid" />
+                <h2>Materials</h2>
+            </div>
+            <div class="form-group">
+                <label for="shaft-material">Shaft material</label>
+                <select id="shaft-material" @bind="shaftMaterial">
+                    @for (int i = 0; i < materials.Count; i++)
+                    {
+                        <option value="@i">@materials[i].ToString()</option>
+                    }
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="hub-material">Hub material</label>
+                <select id="hub-material" @bind="hubMaterial">
+                    @for (int i = 0; i < materials.Count; i++)
+                    {
+                        <option value="@i">@materials[i].ToString()</option>
+                    }
+                </select>
+            </div>
+            <NumberField Id="own-pressure" @bind-Value="engine.OwnPressure" Unit="MPa" Step="1" Note="@PressureNote">Permissible pressure on the flanks (p<sub>perm</sub>)</NumberField>
+            @if (engine.CountsCycles)
+            {
+                <div class="form-group">
+                    <label for="shaft-hardness">Hardness of the shaft, for the torque cycles</label>
+                    <select id="shaft-hardness" @bind="engine.ShaftSteel">
+                        @foreach (var steel in Enum.GetValues<SplineSteel>())
+                        {
+                            <option value="@steel">@SteelOption(steel, materials[shaftMaterial])</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="hub-hardness">Hardness of the hub, for the torque cycles</label>
+                    <select id="hub-hardness" @bind="engine.HubSteel">
+                        @foreach (var steel in Enum.GetValues<SplineSteel>())
+                        {
+                            <option value="@steel">@SteelOption(steel, materials[hubMaterial])</option>
+                        }
+                    </select>
+                    <small class="field-note">Estimated from the material: tensile strength / 3.4 is about the Brinell hardness. Choose it yourself for hardened teeth.</small>
+                </div>
+            }
+        </div>
+    </div>
+
+    <ValidationAlert Messages="validationMessages" />
+
+    <div class="button-group">
+        <button class="btn btn-success btn-lg @(isCalculating ? "btn-calculating" : "")" @onclick="Calculate" disabled="@isCalculating">
+            @if (isCalculating)
+            {
+                <span class="spinner"></span>
+                <span>Calculating...</span>
+            }
+            else
+            {
+                <ModuleIcon Type="calculate" Size="button" Style="default" />
+                <span>Calculate</span>
+            }
+        </button>
+        <button type="button" class="btn btn-secondary" @onclick="LoadExample" disabled="@isCalculating">
+            <ModuleIcon Type="table" Size="button" Style="default" />
+            Load example
+        </button>
+        <button class="btn btn-secondary" @onclick="ClearForm" disabled="@isCalculating">
+            <ModuleIcon Type="clear" Size="button" Style="default" />
+            Clear
+        </button>
+    </div>
+}
+else
+{
+    <!-- RESULTS -->
+    @* Scrolls to the top once, as the results replace the form. *@
+    <ScrollToResults />
+    <div class="button-group" style="margin-bottom: 24px;">
+        <button class="btn btn-secondary" @onclick="BackToInput">
+            <ModuleIcon Type="back" Size="button" Style="default" />
+            Back to Input
+        </button>
+        <button class="btn btn-secondary" @onclick="ClearForm">
+            <ModuleIcon Type="new" Size="button" Style="default" />
+            New Calculation
+        </button>
+        <button class="btn btn-info @(isSavingPdf ? "btn-saving" : "")" @onclick="SaveAsPdf" disabled="@isSavingPdf">
+            @if (isSavingPdf)
+            {
+                <span class="spinner"></span>
+                <span>Generating PDF...</span>
+            }
+            else
+            {
+                <ModuleIcon Type="pdf" Size="button" Style="default" />
+                <span>Save as PDF</span>
+            }
+        </button>
+        <ShareCalculation Module="spline" State="@BuildShareState()" />
+        <SaveCalculation Module="spline" State="@BuildShareState()" />
+    </div>
+
+    @if (openedFromSharedLink)
+    {
+        <div class="alert alert-info" style="margin-bottom: 24px;">
+            <ModuleIcon Type="info" Size="small" Style="default" />
+            <div>
+                <strong>Opened from a shared link.</strong>
+                The inputs below came from the link and were recalculated with the current engine.
+            </div>
+        </div>
+    }
+
+    <div id="results-content">
+        <!-- Geometry -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="dimensions" Size="medium" Style="solid" />
+                <h2>Geometry</h2>
+            </div>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr><td>Spline</td><td>-</td><td>@Size</td><td>mm</td></tr>
+                    @if (engine.Profile == SplineProfile.Din5480)
+                    {
+                        <tr><td>Profile shift (usual: −0.05 m to 0.45 m)</td><td>x·m</td><td>@N(engine.ProfileShift, "0.000")</td><td>mm</td></tr>
+                    }
+                    @if (engine.IsInvolute)
+                    {
+                        <tr><td>Reference circle</td><td>d</td><td>@N(engine.PitchDiameter, "0.000")</td><td>mm</td></tr>
+                    }
+                    <tr><td>Shaft, tip diameter</td><td>d<sub>a1</sub></td><td>@N(engine.ShaftTip, "0.000")</td><td>mm</td></tr>
+                    <tr><td>Shaft, root diameter</td><td>d<sub>f1</sub></td><td>@N(engine.ShaftRoot, "0.000")</td><td>mm</td></tr>
+                    <tr><td>Hub, tip diameter</td><td>d<sub>a2</sub></td><td>@N(engine.HubTip, "0.000")</td><td>mm</td></tr>
+                    <tr><td>Hub, root diameter</td><td>d<sub>f2</sub></td><td>@N(engine.HubRoot, "0.000")</td><td>mm</td></tr>
+                    <tr><td>Tooth of the shaft@(engine.IsInvolute ? " on the reference circle" : "")</td><td>@(engine.IsInvolute ? "s" : "b")</td><td>@N(engine.ShaftTooth, "0.000")</td><td>mm</td></tr>
+                    <tr class="highlight"><td>Height on which the teeth touch</td><td>h</td><td>@N(engine.ContactHeight, "0.000")</td><td>mm</td></tr>
+                    <tr><td>Mean diameter of the flanks</td><td>d<sub>m</sub></td><td>@N(engine.MeanDiameter, "0.000")</td><td>mm</td></tr>
+                    <tr><td>Length of the spline</td><td>l</td><td>@N(engine.Length, "0.##")</td><td>mm</td></tr>
+                    <tr><td>Outside diameter of the hub</td><td>D<sub>a</sub></td><td>@N(engine.HubOutside, "0.##")</td><td>mm</td></tr>
+                    @if (engine.Bore > 0)
+                    {
+                        <tr><td>Bore of the shaft</td><td>d<sub>i</sub></td><td>@N(engine.Bore, "0.##")</td><td>mm</td></tr>
+                    }
+                </tbody>
+            </table>
+            @WholeDrawing
+            @ToothDrawing
+            <div class="field-note">Blue: the height on which a tooth touches when the shaft turns clockwise. Nominal sizes without the clearance of the fit.</div>
+        </div>
+
+        <!-- Forces -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="force" Size="medium" Style="solid" />
+                <h2>Forces</h2>
+            </div>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr><td>Torque</td><td>T</td><td>@N(engine.Torque, "0.##")</td><td>Nm</td></tr>
+                    <tr><td>Torque with the application factor K<sub>A</sub> = @N(engine.ApplicationFactor, "0.##")</td><td>K<sub>A</sub>·T</td><td>@N(engine.DesignTorque, "0.##")</td><td>Nm</td></tr>
+                    <tr><td>Force around the shaft, on the mean diameter</td><td>F<sub>t</sub></td><td>@N(engine.TangentialForce / 1000, "0.00")</td><td>kN</td></tr>
+                    <tr class="highlight"><td>On one tooth, with @N(engine.LoadShare * 100, "0.#") % of the teeth carrying</td><td>F<sub>1</sub></td><td>@N(engine.ToothForce / 1000, "0.00")</td><td>kN</td></tr>
+                    @if (engine.IsInvolute)
+                    {
+                        <tr><td>All flanks together push the hub outwards with</td><td>F<sub>r</sub></td><td>@N(engine.SpreadingForce / 1000, "0.00")</td><td>kN</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Stresses -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="stress" Size="medium" Style="solid" />
+                <h2>Stresses</h2>
+            </div>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr class="highlight"><td>Pressure on the flanks</td><td>p</td><td>@N(engine.Pressure, "0.0")</td><td>MPa</td></tr>
+                    <tr><td>Permissible: @(engine.OwnPressure > 0 ? "entered" : $"0.9 × yield strength of {(engine.HubMaterial.YieldStrength == engine.ShaftMaterial.YieldStrength ? "both parts" : engine.HubMaterial.YieldStrength < engine.ShaftMaterial.YieldStrength ? "the hub" : "the shaft")}")</td><td>p<sub>perm</sub></td><td>@N(engine.AllowablePressure, "0.0")</td><td>MPa</td></tr>
+                    <tr><td>Shear in the teeth of the shaft</td><td>τ<sub>1</sub></td><td>@N(engine.ShearShaftTooth, "0.0")</td><td>MPa</td></tr>
+                    <tr><td>Shear in the teeth of the hub</td><td>τ<sub>2</sub></td><td>@N(engine.ShearHubTooth, "0.0")</td><td>MPa</td></tr>
+                    <tr><td>Torsion in the core of the shaft</td><td>τ<sub>T</sub></td><td>@N(engine.ShearCore, "0.0")</td><td>MPa</td></tr>
+                    <tr><td>Combined stress in the hub, at its @(engine.HubInside ? "inner" : "outer") edge</td><td>σ<sub>H</sub></td><td>@N(engine.HubStress, "0.0")</td><td>MPa</td></tr>
+                    <tr><td>Yield strength of shaft and hub</td><td>R<sub>e</sub></td><td>@N(engine.ShaftMaterial.YieldStrength, "0"), @N(engine.HubMaterial.YieldStrength, "0")</td><td>MPa</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Safety -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="safety" Size="medium" Style="solid" />
+                <h2>Safety Factors</h2>
+            </div>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var c in engine.Checks)
+                    {
+                        <tr class="@GetSafetyRowClass(c.Level)"><td>@c.Name (@N(c.Required, "0.0#") needed)</td><td>@Symbol(c.Symbol)</td><td>@(c.Value > 100 ? "> 100" : N(c.Value, "0.00"))</td><td>@GetSafetyStatus(c.Level)</td></tr>
+                    }
+                </tbody>
+            </table>
+            <p class="card-note">Against yielding, below 1 a check fails. The shear is taken in the middle of the flanks. Shear and torsion are compared with R<sub>e</sub>/√3.@(engine.OwnPressure > 0 ? " The permissible pressure was entered, so it is taken to hold its own margin." : "")</p>
+        </div>
+
+        @if (engine.CountsCycles)
+        {
+            <!-- Torque cycles -->
+            <div class="card">
+                <div class="card-header">
+                    <ModuleIcon Type="safety" Size="medium" Style="solid" />
+                    <h2>Torque Cycles</h2>
+                </div>
+                <table class="results-table">
+                    <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                    <tbody>
+                        <tr><td>Torque cycles, @(engine.Reversing ? "turning round" : "in one direction")</td><td>N</td><td>@N(engine.Cycles, "#,0")</td><td>-</td></tr>
+                        <tr class="highlight"><td>Life factor, already in the limits below</td><td>L<sub>f</sub></td><td>@N(engine.LifeFactor, "0.00")</td><td>-</td></tr>
+                        <tr><td>Length that is counted</td><td>b<sub>e</sub></td><td>@N(engine.CountedLength, "0.#")</td><td>mm</td></tr>
+                        @foreach (var c in engine.CycleChecks)
+                        {
+                            <tr><td>@c.Check.Name, at most @N(c.Limit, "0.0")</td><td>@Symbol(c.StressSymbol)</td><td>@N(c.Stress, "0.0")</td><td>MPa</td></tr>
+                        }
+                    </tbody>
+                </table>
+                <p class="card-note">Limits for steel with a hardness of: shaft @SplineFatigue.Name(engine.ShaftSteelUsed!.Value), hub @SplineFatigue.Name(engine.HubSteelUsed!.Value).@(engine.ShaftSteel == SplineSteel.FromMaterial || engine.HubSteel == SplineSteel.FromMaterial ? " Where no hardness was chosen, it was estimated from the tensile strength." : "")</p>
+                <h3 class="card-subhead">Safety for these cycles</h3>
+                <table class="results-table">
+                    <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Status</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in engine.CycleChecks.Select(c => c.Check))
+                        {
+                            <tr class="@GetSafetyRowClass(c.Level)"><td>@c.Name (@N(c.Required, "0.0#") needed)</td><td>@Symbol(c.Symbol)</td><td>@(c.Value > 100 ? "> 100" : N(c.Value, "0.00"))</td><td>@GetSafetyStatus(c.Level)</td></tr>
+                        }
+                    </tbody>
+                </table>
+                <p class="card-note">By AGMA 945 (Dudley's method) for a hub that is fixed on the shaft. Its limits are low on purpose, so a safety of 1 is enough. It counts all teeth for the pressure, and the tooth with the most load at twice the mean, instead of the load share k.@(engine.Slides ? " The pressure of a sliding hub is not judged here, because wear decides it." : "")</p>
+            </div>
+        }
+
+        <!-- Recommendation -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="design" Size="medium" Style="solid" />
+                <h2>Design Recommendation</h2>
+            </div>
+            <table class="results-table">
+                <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
+                <tbody>
+                    <tr class="highlight"><td>Largest torque with every safety as needed</td><td>T<sub>max</sub></td><td>@N(Math.Floor(engine.LargestTorque * 10) / 10, engine.LargestTorque < 100 ? "0.0" : "0")</td><td>Nm</td></tr>
+                    <tr><td>Length that the teeth need</td><td>l<sub>req</sub></td><td>@(double.IsFinite(engine.RequiredLength) ? N(engine.RequiredLength, "0") : "not reachable")</td><td>mm</td></tr>
+                    <tr><td>Chosen length</td><td>l</td><td>@N(engine.Length, "0.##")</td><td>mm</td></tr>
+                </tbody>
+            </table>
+            <div class="alert @VerdictClass" style="margin-top: 16px;">
+                <ModuleIcon Type="@VerdictIcon" Size="small" Style="default" />
+                <div>
+                    <strong>@VerdictTitle</strong>@(" ")
+                    @if (engine.Findings.Any() || engine.Remarks.Count > 0)
+                    {
+                        <ul class="finding-list">
+                            @foreach (var text in engine.Findings.OrderByDescending(c => c.Level).Select(c => c.Text).Concat(engine.Remarks))
+                            {
+                                <li>@(text + " ")</li>
+                            }
+                        </ul>
+                    }
+                    else
+                    {
+                        <text>Teeth, shaft and hub carry the torque.</text>
+                    }
+                    @if (!engine.CountsCycles)
+                    {
+                        <div>@(engine.IsInvolute ? "This holds for a torque that stays, or comes and goes some thousand times at most: no torque cycles were entered." : "This holds for a torque that stays, or comes and goes some thousand times at most. For more torque cycles there is no published method for straight-sided splines.")</div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Basis -->
+        <div class="card">
+            <div class="card-header">
+                <ModuleIcon Type="info" Size="medium" Style="solid" />
+                <h2>What This Is Based On</h2>
+            </div>
+            <ul class="finding-list">
+                <li>The pressure is a mean value, p = 2 K<sub>A</sub> T / (d<sub>m</sub> h l z k). The load share k stands for teeth that do not touch because of tolerances. How the load spreads along the spline (DIN 5466) is not calculated.</li>
+                <li>The limit of 0.9 times the yield strength is common practice for a hub that stays in its place, the same as in the Parallel Key calculator. It is not a value from a standard.</li>
+                <li>The hub is taken as a ring outside its teeth that is pushed apart by the flanks and twisted by the whole torque.</li>
+                <li>The safety factors against yielding are static. A torque that comes and goes is judged by AGMA 945, Clause 10, for involute splines of steel. Between the numbers of cycles in its table a straight line in log-log is used.</li>
+                <li><strong>The ends of the spline are not checked as notches.</strong> A shaft that also bends while it turns often breaks there first, at a torque that these checks allow. The Stepped Shaft calculator covers bending, but not with a spline as the notch.</li>
+                <li>Not calculated: bending moment and transverse force on the hub, wear and fretting, a hub that rocks on the shaft because they are out of line, the pull of high speed on the hub, the fit and its clearance, and the dimension over pins.</li>
+            </ul>
+        </div>
+    </div>
+}
+
+<style>
+    .finding-list { margin: 6px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+    .finding-list li + li { margin-top: 4px; }
+
+    .results-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .results-table th { background: #f8f9fa; padding: 12px 16px; text-align: left; font-weight: 600; color: #2c3e50; border-bottom: 2px solid #dee2e6; }
+    .results-table td { padding: 10px 16px; border-bottom: 1px solid #eee; }
+    .results-table tr:hover { background: #f8f9fa; }
+    .results-table tr.highlight { background: #e3f2fd; font-weight: 500; }
+    .results-table tr.warning { background: #fff8e1; }
+    .results-table tr.danger { background: #ffebee; }
+    .results-table tr.success { background: #e8f5e9; }
+
+    /* Column Alignment Styles */
+    .results-table th:nth-child(1) { width: 40%; }
+    .results-table th:nth-child(2) { width: 15%; text-align: center; }
+    .results-table th:nth-child(3) { width: 25%; text-align: right; }
+    .results-table th:nth-child(4) { width: 20%; text-align: center; }
+
+    .results-table td:nth-child(2) {
+        text-align: center;
+        font-family: 'Times New Roman', serif;
+        font-style: italic;
+        color: #666;
+    }
+
+    .results-table td:nth-child(3) {
+        text-align: right;
+        font-weight: 500;
+        font-family: 'Consolas', 'Courier New', monospace;
+    }
+
+    .results-table td:nth-child(4) {
+        text-align: center;
+        color: #666;
+    }
+</style>
+
+<ModuleContent Module="spline" />
+
+@code {
+    // On the form beside the fields, and again with the results, from where they go into the PDF.
+    private RenderFragment WholeDrawing => __builder => { <SplineDrawing Engine="engine" /> };
+    private RenderFragment ToothDrawing => __builder => { <SplineToothDrawing Engine="engine" /> };
+
+    private SplineEngine engine = new();
+    private List<Material> materials = new();
+    private int shaftMaterial, hubMaterial;
+    private string moves = "stays", direction = "one";
+    /// <summary>Why Calculate refused, shown by <see cref="ValidationAlert"/>.</summary>
+    private List<string> validationMessages = new();
+    private ModuleInfo moduleInfo = new();
+    private bool showResults = false;
+    private bool isCalculating = false;
+    private bool isSavingPdf = false;
+    private bool openedFromSharedLink = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Before the first await: a share link is restored on the render that follows it.
+        materials = MaterialService.GetMaterials();
+        shaftMaterial = hubMaterial = DefaultMaterial;
+        moduleInfo = Metadata.GetModule("spline");
+        await Analytics.TrackPageView("/spline", moduleInfo.Name);
+    }
+
+    // ============ FORM ============
+
+    private int DefaultMaterial => Math.Max(materials.FindIndex(m => m.Name == "C45"), 0);
+
+    private void UseUsualShare() => engine.LoadShare = engine.UsualLoadShare;
+
+    /// <summary>A size and a module leave one or two numbers of teeth. The even one is the usual choice.</summary>
+    private void FitTeeth()
+    {
+        if (engine.DinTeethRange is { } r && (engine.DinTeeth < r.From || engine.DinTeeth > r.To))
+            engine.DinTeeth = r.From % 2 == 0 || r.From == r.To ? r.From : r.From + 1;
+    }
+
+    private string TeethNote => engine.DinTeethRange is { } r
+        ? r.From == r.To ? $"{r.From} fits this diameter and module." : $"{r.From} or {r.To} fits this diameter and module."
+        : "Diameter and module decide it.";
+
+    private string ShareNote => engine.Profile switch
+    {
+        SplineProfile.StraightSided => "Tolerances keep some teeth from touching. Usual: 0.75 centred on the minor diameter, 0.9 on the flanks.",
+        SplineProfile.Din5480 => "Tolerances keep some teeth from touching. Usual: 0.75.",
+        _ => "Tolerances keep some teeth from touching. Usual: 0.75, for serrations 0.5."
+    };
+
+    private string PressureNote => engine.Slides
+        ? "Needed for a sliding hub, because wear decides. Teaching texts give 5 to 15 MPa."
+        : "0: 0.9 times the yield strength of the softer part.";
+
+    private static string SteelOption(SplineSteel steel, Material material)
+    {
+        if (steel != SplineSteel.FromMaterial) { var name = SplineFatigue.Name(steel); return char.ToUpperInvariant(name[0]) + name[1..]; }
+        return SplineFatigue.SteelOf(material) is { } s ? $"Estimated: {SplineFatigue.Name(s)}" : "Estimated: too soft, no limit";
+    }
+
+    private void LoadExample()
+    {
+        engine = SplineEngine.Example();
+        (moves, direction) = ("stays", "one");
+        shaftMaterial = hubMaterial = DefaultMaterial;
+        validationMessages.Clear();
+    }
+
+    private void ClearForm()
+    {
+        engine = new SplineEngine();
+        (moves, direction) = ("stays", "one");
+        shaftMaterial = hubMaterial = DefaultMaterial;
+        validationMessages.Clear();
+        showResults = false;
+        openedFromSharedLink = false;
+    }
+
+    private void BeforeCalculate() => (engine.ShaftMaterial, engine.HubMaterial) = (materials[shaftMaterial], materials[hubMaterial]);
+    private void AfterCalculate() { }
+
+    private async Task Calculate()
+    {
+        isCalculating = true;
+        StateHasChanged();
+        await Task.Delay(250);
+        try
+        {
+            BeforeCalculate();
+            validationMessages = engine.Validate();
+            if (validationMessages.Count > 0)
+            {
+                // Back to the form, where the alert is. A shared link opened while results are
+                // on screen would otherwise leave the PREVIOUS results showing under the new
+                // link's banner.
+                showResults = false;
+                await Analytics.TrackCalculationError("spline", "validation_failed");
+                return;
+            }
+
+            engine.Calculate();
+            AfterCalculate();
+            showResults = true;
+            await Analytics.TrackCalculationCompleted("spline");
+        }
+        catch (Exception)
+        {
+            await Analytics.TrackCalculationError("spline", "calculation_failed");
+            throw;
+        }
+        finally
+        {
+            isCalculating = false;
+        }
+    }
+
+    private void BackToInput()
+    {
+        // The next Calculate is the visitor's own, even if these inputs arrived by a link.
+        openedFromSharedLink = false;
+        showResults = false;
+    }
+
+    // ============ RESULTS: formatting ============
+
+    private string Size => engine.Profile switch
+    {
+        SplineProfile.StraightSided => $"{engine.StraightTeeth} × {N(engine.MinorDiameter, "0.###")} × {N(engine.MajorDiameter, "0.###")}",
+        SplineProfile.Din5480 => $"{N(engine.ReferenceDiameter, "0.###")} × {N(engine.DinModule, "0.###")} × {engine.DinTeeth}",
+        _ => $"{engine.InvoluteTeeth} teeth, m {N(engine.InvoluteModule, "0.####")}, {N(engine.PressureAngle, "0.##")}°"
+    };
+
+    private static string N(double v, string format)
+    {
+        var s = v.ToString(format, CultureInfo.InvariantCulture);
+        return double.Parse(s, CultureInfo.InvariantCulture) == 0 ? s.TrimStart('-') : s.Replace('-', '−');
+    }
+
+    /// <summary>"S_p" as S with an index.</summary>
+    private static MarkupString Symbol(string s) => (MarkupString)(s.Contains('_') ? s.Replace("_", "<sub>") + "</sub>" : s);
+
+    private static string GetSafetyRowClass(SplineLevel l) => l switch { SplineLevel.Fail => "danger", SplineLevel.Warn => "warning", _ => "success" };
+    private static string GetSafetyStatus(SplineLevel l) => l switch { SplineLevel.Fail => "❌ FAIL", SplineLevel.Warn => "⚠️ Marginal", _ => "✓ OK" };
+
+    private bool Fails => engine.Findings.Any(c => c.Level == SplineLevel.Fail);
+    /// <summary>The torque itself is no problem, only how often it comes.</summary>
+    private bool OnlyCyclesFail => Fails && engine.Checks.All(c => c.Level != SplineLevel.Fail);
+    private bool Doubts => engine.Findings.Any() || engine.Remarks.Count > 0;
+    private string VerdictClass => Fails ? "alert-danger" : Doubts ? "alert-warning" : "alert-success";
+    private string VerdictIcon => Fails ? "error" : Doubts ? "warning" : "check";
+    private string VerdictTitle => OnlyCyclesFail ? "This spline does not hold the torque this often." : Fails ? "This spline does not hold the torque." : engine.Findings.Any() ? "It holds, but with less margin than recommended." : Doubts ? "The safety factors are met, with a reservation." : "OK.";
+
+    // ============ SHARE / RESTORE ============
+
+    /// <summary>Inputs only, and the materials by name: see CalculationState.</summary>
+    private CalculationState BuildShareState() => new CalculationState("spline")
+        .Set("pr", engine.Profile.ToString())
+        .Set("zs", engine.StraightTeeth)
+        .Set("d", engine.MinorDiameter)
+        .Set("D", engine.MajorDiameter)
+        .Set("b", engine.KeyWidth)
+        .Set("ce", engine.Centring.ToString())
+        .Set("dB", engine.ReferenceDiameter)
+        .Set("md", engine.DinModule)
+        .Set("zd", engine.DinTeeth)
+        .Set("h1", engine.ShaftDedendum)
+        .Set("h2", engine.HubDedendum)
+        .Set("mi", engine.InvoluteModule)
+        .Set("zi", engine.InvoluteTeeth)
+        .Set("al", engine.PressureAngle)
+        .Set("da1", engine.OwnShaftTip)
+        .Set("df1", engine.OwnShaftRoot)
+        .Set("da2", engine.OwnHubTip)
+        .Set("df2", engine.OwnHubRoot)
+        .Set("s", engine.OwnToothThickness)
+        .Set("c", engine.Chamfer)
+        .Set("di", engine.Bore)
+        .Set("Da", engine.HubOutside)
+        .Set("l", engine.Length)
+        .Set("T", engine.Torque)
+        .Set("KA", engine.ApplicationFactor)
+        .Set("k", engine.LoadShare)
+        .Set("sl", engine.Slides)
+        .Set("pp", engine.OwnPressure)
+        .Set("N", engine.Cycles)
+        .Set("rv", engine.Reversing)
+        .Set("s1", engine.ShaftSteel.ToString())
+        .Set("s2", engine.HubSteel.ToString())
+        .Set("m1", materials[shaftMaterial].Name)
+        .Set("m2", materials[hubMaterial].Name);
+
+    private async Task ApplyShareState(CalculationState state)
+    {
+        // The new engine has no results yet, and Calculate renders once before it runs. Leave the
+        // results view first, or a link opened over an earlier result renders an empty one.
+        showResults = false;
+        engine = new SplineEngine();
+        shaftMaterial = IndexOf(state.GetString("m1"));
+        hubMaterial = IndexOf(state.GetString("m2"));
+
+        if (Enum.TryParse<SplineProfile>(state.GetString("pr"), out var pr) && Enum.IsDefined(pr)) engine.Profile = pr;
+        engine.StraightTeeth = state.GetInt("zs", engine.StraightTeeth);
+        engine.MinorDiameter = state.GetDouble("d", engine.MinorDiameter);
+        engine.MajorDiameter = state.GetDouble("D", engine.MajorDiameter);
+        engine.KeyWidth = state.GetDouble("b", engine.KeyWidth);
+        if (Enum.TryParse<SplineCentring>(state.GetString("ce"), out var ce) && Enum.IsDefined(ce)) engine.Centring = ce;
+        engine.ReferenceDiameter = state.GetDouble("dB", engine.ReferenceDiameter);
+        engine.DinModule = state.GetDouble("md", engine.DinModule);
+        engine.DinTeeth = state.GetInt("zd", engine.DinTeeth);
+        // Only what the selects can show, or they would stand empty.
+        if (state.GetDouble("h1", engine.ShaftDedendum) is 0.6 or 0.65 or 0.84) engine.ShaftDedendum = state.GetDouble("h1", engine.ShaftDedendum);
+        if (state.GetDouble("h2", engine.HubDedendum) is 0.55 or 0.65) engine.HubDedendum = state.GetDouble("h2", engine.HubDedendum);
+        engine.InvoluteModule = state.GetDouble("mi", engine.InvoluteModule);
+        engine.InvoluteTeeth = state.GetInt("zi", engine.InvoluteTeeth);
+        engine.PressureAngle = state.GetDouble("al", engine.PressureAngle);
+        engine.OwnShaftTip = state.GetDouble("da1", engine.OwnShaftTip);
+        engine.OwnShaftRoot = state.GetDouble("df1", engine.OwnShaftRoot);
+        engine.OwnHubTip = state.GetDouble("da2", engine.OwnHubTip);
+        engine.OwnHubRoot = state.GetDouble("df2", engine.OwnHubRoot);
+        engine.OwnToothThickness = state.GetDouble("s", engine.OwnToothThickness);
+        engine.Chamfer = state.GetDouble("c", engine.Chamfer);
+        engine.Bore = state.GetDouble("di", engine.Bore);
+        engine.HubOutside = state.GetDouble("Da", engine.HubOutside);
+        engine.Length = state.GetDouble("l", engine.Length);
+        engine.Torque = state.GetDouble("T", engine.Torque);
+        engine.ApplicationFactor = state.GetDouble("KA", engine.ApplicationFactor);
+        engine.LoadShare = state.GetDouble("k", engine.LoadShare);
+        engine.Slides = state.GetBool("sl", engine.Slides);
+        moves = engine.Slides ? "slides" : "stays";
+        engine.OwnPressure = state.GetDouble("pp", engine.OwnPressure);
+        engine.Cycles = state.GetDouble("N", engine.Cycles);
+        engine.Reversing = state.GetBool("rv", engine.Reversing);
+        direction = engine.Reversing ? "both" : "one";
+        if (Enum.TryParse<SplineSteel>(state.GetString("s1"), out var s1) && Enum.IsDefined(s1)) engine.ShaftSteel = s1;
+        if (Enum.TryParse<SplineSteel>(state.GetString("s2"), out var s2) && Enum.IsDefined(s2)) engine.HubSteel = s2;
+
+        openedFromSharedLink = true;
+        await Calculate();
+
+        int IndexOf(string name)
+        {
+            int k = materials.FindIndex(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase));
+            return k >= 0 ? k : DefaultMaterial;
+        }
+    }
+
+    private async Task SaveAsPdf()
+    {
+        isSavingPdf = true;
+        StateHasChanged();
+        try
+        {
+            var fileName = $"Spline-Report-{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+            await JSRuntime.InvokeVoidAsync("generatePdf", "results-content", fileName);
+            await Analytics.TrackPdfDownload("spline");
+        }
+        catch (Exception ex)
+        {
+            await Analytics.TrackCalculationError("spline", "pdf_generation_failed");
+            await JSRuntime.InvokeVoidAsync("console.error", $"PDF generation error: {ex.Message}");
+        }
+        finally
+        {
+            isSavingPdf = false;
+        }
+    }
+}

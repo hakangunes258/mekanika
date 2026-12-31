@@ -84,6 +84,9 @@ export const CALCULATORS = {
     'tolerance-stack-up': { starts: 'blank', shows: ['0.195', '0.961'], example: true, type: {} },
     'o-ring': { starts: 'blank', shows: ['80.6', '1.76'], example: true, type: {} },
     'shaft': { starts: 'blank', shows: ['112.7'], example: true, type: {} },
+    'bolt-circle': { starts: 'blank', shows: ['23.92', '1.28'], example: true, type: {} },
+    'spline': { starts: 'blank', shows: ['5.30', '1109'], example: true, type: {} },
+    'gear-train': { starts: 'blank', shows: ['32.6', '6071'], example: true, type: {} },
     'moment-of-inertia': {
         starts: 'filled', shows: ['117.750'], pictures: 2,          // the section to scale and that picture's transparency
         type: { 'dim-width-b': 100, 'dim-height-h': 150 }

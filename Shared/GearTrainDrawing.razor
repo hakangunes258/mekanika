@@ -1,0 +1,237 @@
+@* The three gears seen from the front: where they stand, which way they turn, and with the results the forces on
+   their shafts. To scale as soon as the sizes are known, otherwise a stand-in. *@
+@using System.Globalization
+@using MechanicalCalculatorWeb.Services
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="@Width" Height="@((int)Math.Ceiling(Bottom - Top))" Label="@Description">
+    @for (var i = 0; i < 3; i++)
+    {
+        <path class="@(i == 1 ? "part dark" : "part")" d="@Outline(i)" data-field="@($"teeth-of-gear-{i + 1}")" data-note="@Notes[i]" />
+    }
+    <path class="drawing-axis" d="@P($"M{X(0)} {Y(0)}L{X(1)} {Y(1)}")" />
+    <path class="drawing-axis" d="@P($"M{X(1)} {Y(1)}L{X(2)} {Y(2)}")" />
+
+    @if (!Forces)
+    {
+    <DrawingMark Symbol="a" Sub="12" Value="@Engine.CentreDistance12" Field="centre-distance-1-2" Note="Distance between the shafts of gear 1 and the idler."
+                 Path="@Dimension(0)" Tips="@DimensionTips(0)" X="@Label(0).X" Y="@Label(0).Y" Anchor="@Label(0).Anchor" />
+    <DrawingMark Symbol="a" Sub="23" Value="@Engine.CentreDistance23" Field="centre-distance-2-3" Note="Distance between the shafts of the idler and gear 3."
+                 Path="@Dimension(1)" Tips="@DimensionTips(1)" X="@Label(1).X" Y="@Label(1).Y" Anchor="@Label(1).Anchor" />
+
+    }
+    <DrawingMark Load Symbol="" Field="gear-1-turns" Note="Which way gear 1 turns, seen from the front. The idler turns the other way, gear 3 the same way as gear 1."
+                 Path="@string.Concat(Enumerable.Range(0, 3).Select(i => Turning(i).Path))" Tips="@string.Join(" ", Enumerable.Range(0, 3).Select(i => Turning(i).Tip))" />
+
+    @if (!Forces)
+    {
+        <DrawingMark Symbol="δ" Value="@Math.Abs(Engine.Bend)" Suffix="°" Field="angle-of-gear-3" Note="How far gear 3 stands out of the row of gears 1 and 2. Upwards positive, 0 in a row."
+                     Path="@BendArc.Path" Tips="@BendArc.Tip" X="X(1) + 7" Y="@(Y(1) + (Up ? 17 : -8))" />
+    }
+    @for (var i = 0; i < 3; i++)
+    {
+        <g><text x="@F(Number(i).X)" y="@F(Number(i).Y)" text-anchor="middle" style="font-weight: 700;">@(i + 1)</text></g>
+    }
+    @if (Forces)
+    {
+        @for (var i = 0; i < 3; i++)
+        {
+            var (path, tip, x, y, anchor) = Arrow(i);
+            <path class="dim-load" style="stroke: #c0392b; stroke-width: 2.4;" d="@path" />
+            <path class="dim-load-tip" style="fill: #c0392b;" d="@tip" />
+            <DrawingText X="x" Y="y" Anchor="@anchor" Symbol="F" Sub="@($"{i + 1}")" Value="@Math.Round(E.Gears[i].ShaftForce / 1000, 2)" Suffix=" kN" />
+        }
+    }
+</InputDrawing>
+
+@code {
+    [Parameter, EditorRequired] public GearTrainEngine Engine { get; set; } = default!;
+    /// <summary>With the results: what the teeth press on the three shafts.</summary>
+    [Parameter] public bool Forces { get; set; }
+
+    private const int Width = 460;
+    private static readonly string[] Notes = { "Gear 1 drives.", "Gear 2, the idler: it only passes the force on and turns the direction round.", "Gear 3 is driven." };
+
+    private GearTrainEngine E = StandIn();
+    private double scale, left;
+
+    private double Top { get; set; }
+    private double Bottom { get; set; }
+    /// <summary>Gear 3 stands above the row, or in it. The dimensions then go below.</summary>
+    private bool Up => E.Bend >= 0;
+    private double Module => E.NormalModule / Math.Cos(E.HelixAngle * Math.PI / 180);
+    private double Offset => Enumerable.Range(0, 3).Max(R) + 20;
+
+    public static bool CanDraw(GearTrainEngine e)
+        => e.ProfileShifts != null && e.HelixAngle is >= 0 and <= 60 && Math.Abs(e.Bend) <= 180
+           && Enumerable.Range(0, 2).All(k => Math.Abs(e.ShiftSum(k) ?? 99) <= 4) && e.Gears.Max(g => g.Teeth) < 30 * e.Gears.Min(g => g.Teeth);
+
+    public static GearTrainEngine StandIn()
+    {
+        var e = new GearTrainEngine { NormalModule = 4, CentreDistance12 = 84, CentreDistance23 = 96, Bend = 25 };
+        (e.Gears[0].Teeth, e.Gears[1].Teeth, e.Gears[2].Teeth) = (18, 24, 24);
+        return e;
+    }
+
+    protected override void OnParametersSet()
+    {
+        E = CanDraw(Engine) ? Engine : StandIn();
+        double low = 0, high = 1000;
+        for (var i = 0; i < 50; i++)
+        {
+            scale = (low + high) / 2;
+            var (l, r, t, b) = Extent();
+            if (r - l > Width - 6 || b - t > 380) high = scale; else low = scale;
+        }
+        scale = low;
+        var box = Extent();
+        left = (Width - box.Right - box.Left) / 2;
+        (Top, Bottom) = (0, box.Bottom - box.Top);
+        top = -box.Top;
+    }
+
+    private double top;
+
+    /// <summary>What the picture needs at the present scale, measured from gear 1.</summary>
+    private (double Left, double Right, double Top, double Bottom) Extent()
+    {
+        (left, top) = (0, 0);
+        double l = 1e9, r = -1e9, t = 1e9, b = -1e9;
+        for (var i = 0; i < 3; i++) Take(X(i) - R(i), X(i) + R(i), Y(i) - R(i), Y(i) + R(i));
+        for (var k = 0; k < 2 && !Forces; k++)
+        {
+            var (x, y, anchor) = Label(k);
+            Take(anchor == "middle" ? x - 36 : x, anchor == "middle" ? x + 36 : x + 72, y - 12, y + 7);
+            foreach (var p in new[] { Foot(k, k), Foot(k, k + 1) }) Take(p.X - 4, p.X + 4, p.Y - 4, p.Y + 4);
+        }
+        if (Forces)
+            for (var i = 0; i < 3; i++)
+            {
+                var a = Arrow(i);
+                Take(a.Anchor == "end" ? a.X - 80 : a.X, a.Anchor == "end" ? a.X : a.X + 80, a.Y - 12, a.Y + 7);
+            }
+        return (l, r, t - 4, b + 4);
+
+        void Take(double x1, double x2, double y1, double y2) { l = Math.Min(l, x1); r = Math.Max(r, x2); t = Math.Min(t, y1); b = Math.Max(b, y2); }
+    }
+
+    private double Angle => E.Bend * Math.PI / 180;
+    private double X(int i) => left + scale * (i == 0 ? 0 : E.CentreDistance12 + (i == 2 ? E.CentreDistance23 * Math.Cos(Angle) : 0));
+    private double Y(int i) => top - scale * (i == 2 ? E.CentreDistance23 * Math.Sin(Angle) : 0);
+    private double R(int i) => scale * Module * (E.Gears[i].Teeth / 2.0 + 1);
+
+    /// <summary>Teeth of the entered number that mesh; plain circles when they would be too fine to see.</summary>
+    private string Outline(int i)
+    {
+        var m = Module * scale;
+        if (m < 0.7) return P($"M{X(i) - R(i)} {Y(i)}a{R(i)} {R(i)} 0 1 0 {2 * R(i)} 0a{R(i)} {R(i)} 0 1 0 {-2 * R(i)} 0Z");
+        int z2 = E.Gears[1].Teeth, z3 = E.Gears[2].Teeth;
+        double idler = Math.PI + Math.PI / z2;                                  // a space towards gear 1, where that one has a tooth
+        double past = Math.IEEERemainder(idler + Angle, 2 * Math.PI / z2);      // a tooth of the idler beside the line to gear 3
+        return Gear(X(i), Y(i), E.Gears[i].Teeth, m, i switch { 0 => 0, 1 => idler, _ => Math.PI - Angle - past * z2 / z3 + Math.PI / z3 });
+    }
+
+    // ============ CENTRE DISTANCES: beside the gears, on the outer side of the bend ============
+
+    private (double X, double Y) Normal(int k)
+    {
+        var side = Up ? 1 : -1;
+        return k == 0 ? (0, side) : (side * Math.Sin(Angle), side * Math.Cos(Angle));
+    }
+
+    /// <summary>End of the dimension line of mesh k at gear i.</summary>
+    private (double X, double Y) Foot(int k, int i) => (X(i) + Normal(k).X * Offset, Y(i) + Normal(k).Y * Offset);
+
+    private string Dimension(int k)
+    {
+        var (nx, ny) = Normal(k);
+        string Leg(int i) => P($"M{X(i) + (R(i) + 3) * nx} {Y(i) + (R(i) + 3) * ny}L{X(i) + (Offset + 5) * nx} {Y(i) + (Offset + 5) * ny}");
+        var (a, b) = (Foot(k, k), Foot(k, k + 1));
+        return Leg(k) + Leg(k + 1) + P($"M{a.X} {a.Y}L{b.X} {b.Y}");
+    }
+
+    private string DimensionTips(int k)
+    {
+        var (a, b) = (Foot(k, k), Foot(k, k + 1));
+        var degrees = Math.Atan2(b.Y - a.Y, b.X - a.X) * 180 / Math.PI;
+        return $"{F(a.X)},{F(a.Y)},{F(degrees + 180)} {F(b.X)},{F(b.Y)},{F(degrees)}";
+    }
+
+    private (double X, double Y, string Anchor) Label(int k)
+    {
+        var (nx, ny) = Normal(k);
+        double x = (Foot(k, k).X + Foot(k, k + 1).X) / 2, y = (Foot(k, k).Y + Foot(k, k + 1).Y) / 2;
+        // Beside a steep line the text starts at it, below or above a flat one it stands in the middle.
+        return Math.Abs(nx) > 0.35 ? (x + 8 * nx + 2, y + 9 * ny + 5, "start") : (x + 12 * nx, y + (ny > 0 ? 17 : -9) + 10 * Math.Abs(nx) * ny, "middle");
+    }
+
+    // ============ ARROWS ============
+
+    private (string Path, string Tip) BendArc
+    {
+        get
+        {
+            double r = R(1) * 0.6, x = X(1), y = Y(1), end = Math.Abs(Angle) < 0.03 ? 0 : Angle;
+            var row = P($"M{x} {y}H{x + R(1) * 0.86}");
+            if (end == 0) return (row, "");
+            double tx = x + r * Math.Cos(end), ty = y - r * Math.Sin(end);
+            var arc = P($"M{x + r} {y}A{r} {r} 0 0 ") + (end > 0 ? "0 " : "1 ") + P($"{tx} {ty}");
+            return (row + arc, $"{F(tx)},{F(ty)},{F(-E.Bend + (end > 0 ? -90 : 90))}");
+        }
+    }
+
+    /// <summary>The free side of a gear, in radians anticlockwise from the right: away from its force, or from the angle δ.</summary>
+    private double Free(int i) => Forces && E.Gears[i].ShaftForce > 0
+        ? Math.Atan2(-E.Gears[i].ForceY, -E.Gears[i].ForceX)
+        : (Up ? 1 : -1) * 160 * Math.PI / 180;
+
+    private (double X, double Y) Number(int i) => Forces ? (X(i) + 15 * Math.Cos(Free(i)), Y(i) - 15 * Math.Sin(Free(i)) + 5) : (X(i) - 11, Y(i) + (Up ? 17 : -8));
+
+    private (string Path, string Tip) Turning(int i)
+    {
+        var clockwise = Engine.Clockwise == (i != 1);
+        double r = R(i) * 0.7, half = clockwise ? -0.75 : 0.75;
+        (double X, double Y) At(double angle) => (X(i) + r * Math.Cos(angle), Y(i) - r * Math.Sin(angle));
+        var (a, b, end) = (At(Free(i) - half), At(Free(i) + half), Free(i) + half);
+        return (P($"M{a.X} {a.Y}A{r} {r} 0 0 ") + (clockwise ? "1 " : "0 ") + P($"{b.X} {b.Y}"),
+            $"{F(b.X)},{F(b.Y)},{F(-end * 180 / Math.PI + (clockwise ? 84 : -84))}");
+    }
+
+    private (string Path, string Tip, double X, double Y, string Anchor) Arrow(int i)
+    {
+        var g = E.Gears[i];
+        double most = E.Gears.Max(v => v.ShaftForce), length = most > 0 ? 24 + 46 * g.ShaftForce / most : 0;
+        if (!(g.ShaftForce > 0)) return ("", "", X(i), Y(i), "start");
+        double dx = g.ForceX / g.ShaftForce, dy = -g.ForceY / g.ShaftForce, x = X(i) + length * dx, y = Y(i) + length * dy;
+        var tip = P($"M{x} {y}L{x - 11 * dx - 4.5 * dy} {y - 11 * dy + 4.5 * dx}L{x - 11 * dx + 4.5 * dy} {y - 11 * dy - 4.5 * dx}Z");
+        // The label stands on the side the arrow points to, or where there is more room.
+        var (left, labelY) = new[] { 0, dy > 0 ? 14 : -14, dy > 0 ? 28 : -28 }
+            .SelectMany(shift => new[] { dx < -0.3, dx >= -0.3 }.Select(toLeft => (Left: toLeft, Y: y + (dy > 0 ? 6 : 0) + shift)))
+            .MinBy(place => InTheWay(place.Left, place.Y));
+        return (P($"M{X(i)} {Y(i)}L{x - 9 * dx} {y - 9 * dy}"), tip, x + (left ? -6 : 7), labelY, left ? "end" : "start");
+
+        // Another gear behind the label is untidy, its arrow through the label is unreadable.
+        int InTheWay(bool toLeft, double labelY)
+        {
+            double from = toLeft ? x - 84 : x + 4, to = toLeft ? x - 4 : x + 84;
+            var n = 0;
+            for (var j = 0; j < 3; j++)
+            {
+                var room = j == i ? 0 : 4;
+                double near = Math.Clamp(X(j), from, to) - X(j), high = Math.Clamp(Y(j), labelY - 13, labelY + 7) - Y(j);
+                if (j != i && near * near + high * high < R(j) * R(j)) n++;
+                var h = E.Gears[j];
+                for (var t = 0.0; t <= 1 && h.ShaftForce > 0; t += 0.05)
+                {
+                    var l = t * (24 + 46 * h.ShaftForce / most) / h.ShaftForce;
+                    if (X(j) + l * h.ForceX >= from && X(j) + l * h.ForceX <= to && Y(j) - l * h.ForceY >= labelY - 13 - room && Y(j) - l * h.ForceY <= labelY + 7 + room) { n += 3; break; }
+                }
+            }
+            return n;
+        }
+    }
+
+    private string Description => string.Create(CultureInfo.InvariantCulture,
+        $"Three gears in mesh, seen from the front. Gear 1 on the left drives the idler in the middle, which drives gear 3. a 12 and a 23 are the distances between their shafts, delta is the angle by which gear 3 stands out of the row.")
+        + (Forces ? " Red arrows: the force on each shaft." : "");
+}

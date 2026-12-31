@@ -1,0 +1,83 @@
+@* The flange seen from the front, along its axis: the circle of bolts, and what turns and shifts it. The
+   diameters and the bolts follow the entered sizes as long as those can be drawn; otherwise a stand-in. *@
+@using MechanicalCalculatorWeb.Services
+@using static MechanicalCalculatorWeb.Shared.Svg
+
+<InputDrawing Width="330" Height="372" Label="@Description">
+    <path class="part" fill-rule="evenodd" d="@($"{Circle(Ro)}{(Ri > 0 ? Circle(Ri) : "")}")" />
+    <circle class="drawing-axis" fill="none" cx="@F(Cx)" cy="@F(Cy)" r="@F(Rt)" />
+    <path class="drawing-axis" d="@P($"M{Cx} {Cy - Ro - 12}V{Cy + Ro + 6}M{Cx - Ro - 6} {Cy}H{Cx + Ro + 6}")" />
+    <g data-field="number-of-bolts bolt-size" data-note="@($"{Count} bolts {Bolt}, evenly spread over the pitch circle.")">
+        @for (var i = 0; i < Count; i++)
+        {
+            var (x, y) = At(Rt, First + 360.0 * i / Count);
+            var mark = i + 1 == Pulled ? "#c0392b" : i + 1 == Pushed ? "#1565c0" : null;
+            <circle class="part dark" cx="@F(x)" cy="@F(y)" r="@F(Head)" style="@(mark == null ? null : $"fill: {mark}")" />
+            @if (Numbers && Head >= 7)
+            {
+                <g><text x="@F(x)" y="@F(y + 3.6)" text-anchor="middle" style="@($"font-size: 10px; stroke: none; fill: {(mark == null ? "#2c3e50" : "#fff")}")">@(i + 1)</text></g>
+            }
+        }
+    </g>
+
+    <DrawingDimension Symbol="D" Sub="i" Value="Inner" Field="joint-inside-diameter" Note="Inside diameter of the face where the flanges touch. 0 when they touch right to the middle."
+                      From="Cx - Math.Max(Ri, 1)" To="Cx + Math.Max(Ri, 1)" At="@(Cy + Ro + 30)" FromEdge="Edge" ToEdge="Edge" Outside="@(Ri < 26)" />
+    <DrawingDimension Symbol="D" Sub="t" Value="Pitch" Field="pitch-circle-diameter" Note="Pitch circle: the circle through the middle of the bolts."
+                      From="Cx - Rt" To="Cx + Rt" At="@(Cy + Ro + 58)" FromEdge="Edge" ToEdge="Edge" />
+    <DrawingDimension Symbol="D" Sub="a" Value="Outer" Field="joint-outside-diameter" Note="Outside diameter of the face where the flanges touch. The joint opens there first."
+                      From="Cx - Ro" To="Cx + Ro" At="@(Cy + Ro + 86)" FromEdge="Edge" ToEdge="Edge" />
+
+    <DrawingMark Load Symbol="T" Field="torque-t" Note="Torque about the flange axis: pushes every bolt along the circle. Friction between the flanges holds it."
+                 Path="@Arc(Ro + 15, 28, 66)" Tips="@Tip(Ro + 15, 68)" X="@At(Ro + 27, 40).X" Y="@At(Ro + 27, 40).Y" />
+    <DrawingMark Load Symbol="F" Sub="Q" Field="transverse-force-f-q" Note="Transverse force: shifts the flanges against each other, here downwards. All bolts take the same share."
+                 Path="@P($"M{Cx} {Cy - 22}V{Cy + 14}")" Tips="@P($"{Cx},{Cy + 22},90")" X="Cx + 8" Y="Cy - 8" />
+    @if (Turn > 0.5)
+    {
+        <DrawingMark Symbol="φ" Value="First" Suffix="°" Field="first-bolt-angle" Anchor="end" Note="Angle from the top to bolt 1, clockwise. The moment pulls at the top."
+                     Path="@($"{Arc(Ro + 7, 0, Turn)}M{Point(Rt + Head + 1, Turn)}L{Point(Ro + 11, Turn)}")" Tips="@Tip(Ro + 7, Turn)" X="Cx - 6" Y="Cy - Ro - 4" />
+    }
+    else
+    {
+        <DrawingMark Symbol="φ = 0" Field="first-bolt-angle" Anchor="end" Note="Angle from the top to bolt 1, clockwise. At 0 the first bolt is at the top, where the moment pulls most."
+                     Path="@P($"M{Cx} {Cy - Rt - Head - 1}V{Cy - Ro - 10}")" X="Cx - 6" Y="Cy - Ro - 4" />
+    }
+</InputDrawing>
+
+@code {
+    [Parameter] public int Bolts { get; set; }
+    [Parameter] public string Bolt { get; set; } = "";
+    [Parameter] public double First { get; set; }
+    [Parameter] public double Pitch { get; set; }
+    [Parameter] public double Inner { get; set; }
+    [Parameter] public double Outer { get; set; }
+    /// <summary>Bearing diameter of the head, mm.</summary>
+    [Parameter] public double HeadDiameter { get; set; }
+    /// <summary>With the results: the numbers, and the bolt that is pulled and the one that is pushed most.</summary>
+    [Parameter] public bool Numbers { get; set; }
+    [Parameter] public int Pulled { get; set; }
+    [Parameter] public int Pushed { get; set; }
+
+    private const double Cx = 165, Cy = 146, Ro = 112;
+
+    private int Count => Math.Clamp(Bolts, 2, 100);
+    private bool Real => Pitch > 0 && Outer > Pitch && Inner >= 0 && Inner < Pitch && Outer < 1e6;
+    private double Scale => Real ? 2 * Ro / Outer : 0;
+    private double Rt => Real ? Pitch / 2 * Scale : 82;
+    private double Ri => Real ? Inner / 2 * Scale : 48;
+    private double Head => Math.Min(Real && HeadDiameter > 0 ? Math.Max(HeadDiameter / 2 * Scale, 2) : 11, 0.94 * Rt * Math.Sin(Math.PI / Count));
+    /// <summary>With numbers in the bolts, the dimensions start below the flange instead of crossing it.</summary>
+    private double Edge => Numbers ? Cy + Ro : Cy;
+    private double Turn => double.IsFinite(First) ? (First % 360 + 360) % 360 : 0;
+
+    /// <summary>A point at an angle clockwise from the top.</summary>
+    private static (double X, double Y) At(double r, double degrees)
+        => (Cx + r * Math.Sin(degrees * Math.PI / 180), Cy - r * Math.Cos(degrees * Math.PI / 180));
+
+    private static string Point(double r, double degrees) => $"{F(At(r, degrees).X)} {F(At(r, degrees).Y)}";
+    private static string Arc(double r, double from, double to) => $"M{Point(r, from)}A{F(r)} {F(r)} 0 {(to - from > 180 ? 1 : 0)} 1 {Point(r, to)}";
+    private static string Tip(double r, double at) => $"{F(At(r, at).X)},{F(At(r, at).Y)},{F(at)}";
+    private static string Circle(double r) => P($"M{Cx - r} {Cy}a{r} {r} 0 1 0 {2 * r} 0a{r} {r} 0 1 0 {-2 * r} 0Z");
+
+    private string Description => $"Flange seen from the front with {Count} bolts on the pitch circle D t. The flanges touch between D i and D a. "
+        + "The torque T turns clockwise, the transverse force F Q points down, and the angle φ gives the place of the first bolt from the top.";
+}
