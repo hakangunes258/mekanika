@@ -126,7 +126,7 @@
                     {
                         <div class="info-row">
                             <span>Yield Strength (Rp0.2):</span>
-                            <strong>@selectedStrength.Rp02 MPa</strong>
+                            <strong>@BoltService.YieldStrength(selectedStrength, selectedBolt.d) MPa</strong>
                         </div>
                         <div class="info-row">
                             <span>Tensile Strength (Rm):</span>
@@ -1256,6 +1256,12 @@ else
                         <td>@(yieldControlled ? "n/a" : result.SF_yield.ToString("F2"))</td>
                         <td>@(yieldControlled ? "tightened to yield by design" : GetBandStatus(result.SF_yield, 1.0, 1.1))</td>
                     </tr>
+                    <tr class="@(yieldControlled ? "warning" : GetBandClass(result.SF_service, 1.0, 1.0))">
+                        <td>Yielding (in Service, Tightened to F<sub>M,zul</sub>)</td>
+                        <td>SF<sub>F</sub></td>
+                        <td>@(yieldControlled ? "n/a" : result.SF_service.ToString("F2"))</td>
+                        <td>@(yieldControlled ? "tightened to yield by design" : GetBandStatus(result.SF_service, 1.0, 1.0))</td>
+                    </tr>
                     @if (yieldControlled)
                     {
                         <tr>
@@ -1349,7 +1355,7 @@ else
             <p class="card-note">
                 <strong>Thresholds.</strong> Each row fails below 1,00 and is marked low up to the
                 reserve the check wants: 1,10 for yielding and slipping, 1,20 for the clamp force
-                margin and for fatigue, 1,00 for surface pressure. The clamp and slip rows are both
+                margin and for fatigue, 1,00 for surface pressure and for yielding in service. The clamp and slip rows are both
                 measured against the clamp force the bolt can be relied on to deliver
                 (F<sub>M,zul</sub>/&alpha;<sub>A</sub> less settling and the load's relief of the
                 parts), which is what makes them margins rather than identities.

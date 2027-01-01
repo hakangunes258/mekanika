@@ -67,7 +67,7 @@ public class SingleBoltTests
         Assert.Equal(1254, r.FSA, 15.0);
         Assert.Equal(22222, r.FM_min, 60.0);
         Assert.Equal(37778, r.FM_max, 100.0);     // alpha_A 1,7
-        Assert.Equal(37770, r.F09_max, 20.0);
+        Assert.Equal(43110, r.F09_max, 20.0);
     }
 
     /// <summary>
@@ -628,5 +628,53 @@ public class SingleBoltTests
         Assert.True(Of("C45") <= 770.0 * 650 / 700);
         Assert.True(Of("16MnCr5") <= 1300.0 * 780 / 1000);
         Assert.Equal((490.0, 760.0, 1300.0), (Of("S235JR"), Of("S355JR"), Of("42CrMo4")));
+    }
+
+    /// <summary>
+    /// The permissible preload of VDI 2230 Table A1, nu = 0,9. It was 9 to 17 % lower until Jan 2027: the torsion
+    /// was taken as elastic on the core diameter, and 10.9 and 12.9 had 900 and 1080 MPa for 940 and 1100.
+    /// </summary>
+    [Theory]
+    [InlineData("M6", "8.8", 0.12, 10.2), InlineData("M8", "8.8", 0.12, 18.6), InlineData("M12", "8.8", 0.12, 43.0)]
+    [InlineData("M12", "8.8", 0.08, 45.2), InlineData("M12", "8.8", 0.24, 35.9), InlineData("M16", "8.8", 0.12, 80.9)]
+    [InlineData("M20", "8.8", 0.12, 130), InlineData("M30", "8.8", 0.12, 300)]
+    [InlineData("M12", "10.9", 0.10, 64.8), InlineData("M16", "10.9", 0.12, 118.8), InlineData("M24", "10.9", 0.12, 267)]
+    [InlineData("M10", "12.9", 0.12, 50.8), InlineData("M16", "12.9", 0.10, 142.4), InlineData("M36", "12.9", 0.12, 729)]
+    public void ThePermissiblePreloadIsThatOfTableA1(string size, string strength, double friction, double kN)
+    {
+        var input = Default();
+        (input.BoltSize, input.StrengthClass, input.FrictionThread, input.FrictionHead) = (size, strength, friction, friction);
+        input.BoltLength = 200;
+        foreach (var p in input.ClampedParts) (p.HoleDiameter, p.OuterDiameter) = (BoltService.GetHoleClearance(size), 150);
+        Assert.Equal(1, Run(input).F09_max / (kN * 1000), 0.01);
+    }
+
+    /// <summary>Two pages, one bolt: the single bolt gave 37,8 kN where the bolt circle gave 43,1.</summary>
+    [Fact]
+    public void TheBoltCircleGivesTheSamePermissiblePreload()
+    {
+        var circle = BoltCircleEngine.Example();                      // M12 - 8.8, friction 0,12, 90 %
+        (circle.Material1, circle.Material2) = (TestMaterials.Steel(), TestMaterials.Steel());
+        (circle.LimitPressure1, circle.LimitPressure2) = (490, 490);
+        circle.Calculate();
+        Assert.Equal(1, Run(Default()).F09_max / circle.PermissiblePreload, 1e-9);
+    }
+
+    /// <summary>VDI 2230 R8. Tension and half the torsion, by hand, and it falls when the bolt is used further.</summary>
+    [Fact]
+    public void TheBoltIsCheckedInServiceAtThePermissiblePreload()
+    {
+        var r = Run(Default());
+        double ds = Math.Sqrt(4 * r.As / Math.PI);
+        double tension = (r.F09_max + r.FSA) / r.As;
+        double torsion = 0.5 * r.F09_max * r.d2 / 2 * (r.P / (Math.PI * r.d2) + 1.155 * 0.12) / (Math.PI / 16 * ds * ds * ds);
+        Assert.Equal(640 / Math.Sqrt(tension * tension + 3 * torsion * torsion), r.SF_service, 1e-6);
+
+        var full = Default();
+        full.YieldUtilization = 1.0;
+        full.AxialForceMax = 150000;
+        var over = Run(full);
+        Assert.True(over.SF_service < 1);
+        Assert.Contains(over.Errors, e => e.Contains("yields in service"));
     }
 }

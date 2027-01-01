@@ -279,6 +279,7 @@ namespace MechanicalCalculatorWeb.Services
 
         // Safety factors (R10)
         public double SF_yield { get; set; }            // Against yielding (Rp0.2/σred)
+        public double SF_service { get; set; }          // Against yielding in service, tightened to FM,zul (VDI 2230 R8)
         public double SF_clamp { get; set; }            // Against loss of clamp (FKR_available/FKR_min)
         /// <summary>
         /// Residual clamp force the bolt can actually deliver, at the low end of
@@ -610,7 +611,7 @@ namespace MechanicalCalculatorWeb.Services
             _result.d3 = _bolt.d3_coarse;
             // Calculate stress area: As = π/4 × [(d₂ + d₃)/2]²
             _result.As = Math.PI / 4.0 * Math.Pow((_bolt.d2_coarse + _bolt.d3_coarse) / 2.0, 2);
-            _result.Rp02 = _strength.Rp02;
+            _result.Rp02 = BoltService.YieldStrength(_strength, _bolt.d);
             _result.Rm = _strength.Rm;
 
             // Store additional bolt specifications
@@ -1228,22 +1229,41 @@ namespace MechanicalCalculatorWeb.Services
 
             // Check if preload is achievable
             double nu = _input.YieldUtilization;
-            double maxAllowablePreload = nu * _result.Rp02 * _result.As;
+            double maxAllowablePreload = PermissiblePreload();
             if (_result.FM_max > maxAllowablePreload)
             {
-                _result.Warnings.Add($"Required preload ({_result.FM_max / 1000:F1} kN) exceeds {nu * 100:F0} % of yield capacity ({maxAllowablePreload / 1000:F1} kN)");
+                _result.Warnings.Add($"Required preload ({_result.FM_max / 1000:F1} kN) exceeds the permissible preload at {nu * 100:F0} % of yield ({maxAllowablePreload / 1000:F1} kN)");
             }
+        }
+
+        /// <summary>
+        /// Torsion in the thread per newton of preload, times the stress area: tau = TorsionRatio() x sigma_z.
+        ///
+        /// VDI 2230 Eq. (5.5/5) to (5.5/7) counts the torsion of tightening as fully plastic, on the diameter of
+        /// the stress area: W = pi d_S^3 / 12. Until Jan 2027 this was pi d_3^3 / 16, elastic and on the core,
+        /// which made the permissible preload 9 to 17 % lower than Table A1.
+        /// </summary>
+        private double TorsionRatio()
+        {
+            double ds = Math.Sqrt(4 * _result.As / Math.PI);
+            double muG = _input.FrictionThread > 0 ? _input.FrictionThread : _friction.MuG_typical;
+            double thread = _result.P / (Math.PI * _result.d2) + 1.155 * muG;
+            return _result.As * _result.d2 / 2 * thread / (Math.PI * ds * ds * ds / 12);
+        }
+
+        /// <summary>F_M,zul: the preload at which tension and torsion together reach nu of the yield strength.</summary>
+        private double PermissiblePreload()
+        {
+            double torsion = TorsionRatio();
+            return _input.YieldUtilization * _result.Rp02 * _result.As / Math.Sqrt(1 + 3 * torsion * torsion);
         }
 
         private void CalculateThreeForceScenarios()
         {
             double As = _result.As;
             double d2 = _result.d2;
-            double d3 = _result.d3;
             double P = _result.P;
-
-            // Polar section modulus for torsion
-            double Wp = Math.PI * Math.Pow(d3, 3) / 16.0;
+            double torsion = TorsionRatio();
 
             // Friction coefficients
             double muG = _input.FrictionThread > 0 ? _input.FrictionThread : _friction.MuG_typical;
@@ -1256,40 +1276,14 @@ namespace MechanicalCalculatorWeb.Services
             double dHole = GetHoleDiameter();
             double dKm = MeanFrictionDiameter();
 
-            // === SCENARIO 1: Maximum Pretension Force (90% yield) ===
-            // Calculate F09_max by iterating to find preload that results in 90% yield utilization
-            // σred = sqrt(σz² + 3τ²) = 0.9 × Rp02
-            // This is an iterative calculation because torsion depends on preload
-
-            double targetUtilization = _input.YieldUtilization; // nu, 0.90 by default
-            double targetStress = targetUtilization * _result.Rp02;
-
-            // Initial estimate: F09 = 0.9 × Rp02 × As (ignoring torsion)
-            double F09_estimate = targetStress * As * 0.85; // Start with 85% to account for torsion
-
-            // Iterate to find exact value
-            for (int i = 0; i < 20; i++)
-            {
-                double sigmaZ_iter = F09_estimate / As;
-                double threadTorque_iter = F09_estimate * (d2 / 2.0) * Math.Tan(phi + rho_prime);
-                double tau_iter = threadTorque_iter / Wp;
-                double sigmaRed_iter = Math.Sqrt(sigmaZ_iter * sigmaZ_iter + 3.0 * tau_iter * tau_iter);
-
-                double error = sigmaRed_iter - targetStress;
-                if (Math.Abs(error) < 1.0) break; // Converged within 1 MPa
-
-                // Adjust estimate
-                F09_estimate = F09_estimate * targetStress / sigmaRed_iter;
-            }
-
-            _result.F09_max = F09_estimate;
+            // === SCENARIO 1: permissible preload F_M,zul ===
+            _result.F09_max = PermissiblePreload();
 
             // Calculate scenario values for F09_max
             _result.FS_at_F09max = _result.F09_max + _result.FSA;
             _result.FK_at_F09max = _result.F09_max - _result.FPA - _result.FZ;
             _result.SigmaZ_at_F09max = _result.F09_max / As;
-            double threadTorque1 = _result.F09_max * (d2 / 2.0) * Math.Tan(phi + rho_prime);
-            _result.Tau_at_F09max = threadTorque1 / Wp;
+            _result.Tau_at_F09max = torsion * _result.SigmaZ_at_F09max;
             _result.SigmaRed_at_F09max = Math.Sqrt(_result.SigmaZ_at_F09max * _result.SigmaZ_at_F09max + 3.0 * _result.Tau_at_F09max * _result.Tau_at_F09max);
             _result.Utilization_at_F09max = (_result.SigmaRed_at_F09max / _result.Rp02) * 100.0;
             double MG1 = _result.F09_max * (d2 / 2.0) * Math.Tan(phi + rho_prime);
@@ -1325,8 +1319,7 @@ namespace MechanicalCalculatorWeb.Services
             _result.FS_at_FMmin = _result.FM_min + _result.FSA;
             _result.FK_at_FMmin = _result.FM_min - _result.FPA - _result.FZ;
             _result.SigmaZ_at_FMmin = _result.FM_min / As;
-            double threadTorque2 = _result.FM_min * (d2 / 2.0) * Math.Tan(phi + rho_prime);
-            _result.Tau_at_FMmin = threadTorque2 / Wp;
+            _result.Tau_at_FMmin = torsion * _result.SigmaZ_at_FMmin;
             _result.SigmaRed_at_FMmin = Math.Sqrt(_result.SigmaZ_at_FMmin * _result.SigmaZ_at_FMmin + 3.0 * _result.Tau_at_FMmin * _result.Tau_at_FMmin);
             _result.Utilization_at_FMmin = (_result.SigmaRed_at_FMmin / _result.Rp02) * 100.0;
             double MG2 = _result.FM_min * (d2 / 2.0) * Math.Tan(phi + rho_prime);
@@ -1379,29 +1372,13 @@ namespace MechanicalCalculatorWeb.Services
                 private void CalculateStresses()
                 {
                     double As = _result.As;
-                    double d2 = _result.d2;
-                    double d3 = _result.d3;
-                    double P = _result.P;
-
-                    // Polar section modulus for torsion
-                    double Wp = Math.PI * Math.Pow(d3, 3) / 16.0;
-
                     // === ASSEMBLY STRESSES (VDI R8) ===
                     // Tensile stress from max preload
                     _result.SigmaZ_assembly = _result.FM_max / As;
         
-                    // Torsional stress from thread friction torque needed for FM_max (VDI 2230 R8)
-                    double muG = _input.FrictionThread > 0 ? _input.FrictionThread : _friction.MuG_typical;
-        
-                    double phi = Math.Atan(P / (Math.PI * d2)); // Lead angle (thread pitch angle)
-                    // Friction angle for 60° ISO metric thread (flank angle β = 30°)
-                    // ρ' = arctan(μG / cos(β)) where β = 30° for metric threads
-                    double rho_prime = Math.Atan(muG / Math.Cos(30.0 * Math.PI / 180.0));
-                    // Thread torque: MG = FM · (d2/2) · tan(φ + ρ')
-                    double threadTorqueForMaxPreload = _result.FM_max * (d2 / 2.0) * Math.Tan(phi + rho_prime); // in Nmm
-        
-                    _result.Tau_assembly = threadTorqueForMaxPreload / Wp; // MPa
-        
+                    // Torsion from the friction torque in the thread (VDI 2230 R7)
+                    _result.Tau_assembly = TorsionRatio() * _result.SigmaZ_assembly;
+
                     // Von Mises equivalent stress at assembly
                     _result.SigmaRed_assembly = Math.Sqrt(
                         _result.SigmaZ_assembly * _result.SigmaZ_assembly +
@@ -1515,6 +1492,12 @@ namespace MechanicalCalculatorWeb.Services
                     // SF against yielding (VDI R10)
                     _result.SF_yield = _result.Rp02 / _result.SigmaRed_assembly;
         
+                    // VDI 2230 R8: the bolt at F_M,zul with the service load on top. Half the torsion is left by then,
+                    // and it is counted as elastic (pi d_S^3 / 16, 4/3 of the plastic value used while tightening).
+                    double serviceTension = (_result.F09_max + _result.FSA) / _result.As;
+                    double serviceTorsion = 0.5 * 4.0 / 3.0 * _result.Tau_at_F09max;
+                    _result.SF_service = _result.Rp02 / Math.Sqrt(serviceTension * serviceTension + 3 * serviceTorsion * serviceTorsion);
+
                     // SF against clamp force loss.
                     //
                     // FK_min/FKR_min is 1,00 BY CONSTRUCTION, because FM_min is sized
@@ -1590,6 +1573,7 @@ namespace MechanicalCalculatorWeb.Services
                     var safetyFactors = new Dictionary<string, double>
                     {
                         { "Yield", _result.SF_yield },
+                        { "Yield in service", _result.SF_service },
                         { "Clamp", _result.SF_clamp },
                         { "Pressure", _result.SF_pressure }
                     };
@@ -1607,6 +1591,12 @@ namespace MechanicalCalculatorWeb.Services
                         _result.Errors.Add("Yield safety factor < 1.0 - bolt will yield!");
                     else if (_result.SF_yield < 1.1)
                         _result.Warnings.Add("Yield safety factor low (< 1.1)");
+
+                    // A method that tightens past the yield point accepts this on purpose.
+                    if (_result.SF_service < 1.0 && !_tightening.IsYieldControlled)
+                        _result.Errors.Add(
+                            "The bolt yields in service when it is tightened to the permissible preload: " +
+                            $"the service load adds {_result.FSA / 1000:F1} kN. Lower the yield utilization limit or take a larger bolt.");
         
                     // A joint that comes apart has failed whether or not the user
                     // entered a required clamp force. This used to be guarded on

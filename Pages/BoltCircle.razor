@@ -576,9 +576,17 @@ else
         }
     }
 
-    private void OnSizeChanged() => (engine.HoleDiameter, engine.HoleChamfer) = (BoltService.GetHoleClearance(engine.BoltSize), 0);
+    private void OnSizeChanged()
+    {
+        (engine.HoleDiameter, engine.HoleChamfer) = (BoltService.GetHoleClearance(engine.BoltSize), 0);
+        // Class 8.8 is stronger above M16. A strength the visitor typed stays.
+        if (engine.StrengthClass == "8.8" && engine.BoltYield is 640 or 660) OnClassChanged();
+    }
 
-    private void OnClassChanged() => engine.BoltYield = BoltService.GetStrengthClass(engine.StrengthClass)?.Rp02 ?? engine.BoltYield;
+    private void OnClassChanged()
+    {
+        if (BoltService.GetStrengthClass(engine.StrengthClass) is { } c) engine.BoltYield = BoltService.YieldStrength(c, engine.FindBolt()?.d ?? 0);
+    }
 
     /// <summary>Methods that go past the yield point follow other rules than those used here.</summary>
     private static List<TighteningMethod> Methods => BoltService.TighteningMethods.Where(m => !m.IsYieldControlled).ToList();

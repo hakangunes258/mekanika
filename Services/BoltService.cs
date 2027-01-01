@@ -181,7 +181,8 @@ namespace MechanicalCalculatorWeb.Services
         };
 
         /// <summary>
-        /// Bolt strength classes according to ISO 898-1
+        /// Bolt strength classes according to ISO 898-1. Rp02 of 10.9 and 12.9 is the smallest value the
+        /// standard allows, as VDI 2230 Tables A1 and A11 use it; 900 and 1080 are only the digits of the name.
         /// </summary>
         public static List<BoltStrengthClass> StrengthClasses { get; } = new List<BoltStrengthClass>
         {
@@ -192,8 +193,8 @@ namespace MechanicalCalculatorWeb.Services
             new BoltStrengthClass { Class = "6.8",  Rm = 600,  Rp02 = 480,  Rp02_Rm_ratio = 0.80, ElongationMin = 8,  Material = "Low/medium carbon steel" },
             new BoltStrengthClass { Class = "8.8",  Rm = 800,  Rp02 = 640,  Rp02_Rm_ratio = 0.80, ElongationMin = 12, Material = "Medium carbon steel, Q&T" },
             new BoltStrengthClass { Class = "9.8",  Rm = 900,  Rp02 = 720,  Rp02_Rm_ratio = 0.80, ElongationMin = 10, Material = "Medium carbon steel, Q&T" },
-            new BoltStrengthClass { Class = "10.9", Rm = 1000, Rp02 = 900,  Rp02_Rm_ratio = 0.90, ElongationMin = 9,  Material = "Alloy steel, Q&T" },
-            new BoltStrengthClass { Class = "12.9", Rm = 1200, Rp02 = 1080, Rp02_Rm_ratio = 0.90, ElongationMin = 8,  Material = "Alloy steel, Q&T" },
+            new BoltStrengthClass { Class = "10.9", Rm = 1000, Rp02 = 940,  Rp02_Rm_ratio = 0.90, ElongationMin = 9,  Material = "Alloy steel, Q&T" },
+            new BoltStrengthClass { Class = "12.9", Rm = 1200, Rp02 = 1100, Rp02_Rm_ratio = 0.90, ElongationMin = 8,  Material = "Alloy steel, Q&T" },
         };
 
         /// <summary>
@@ -436,6 +437,10 @@ namespace MechanicalCalculatorWeb.Services
             double wanted = (MetricBolts.Concat(SocketHeadBolts).FirstOrDefault(b => b.Size == size))?.d ?? 0;
             return sorted.FirstOrDefault(b => b.d >= wanted) ?? sorted.LastOrDefault();
         }
+
+        /// <summary>The smallest yield strength of a bolt of this size: class 8.8 has 660 MPa above M16.</summary>
+        public static double YieldStrength(BoltStrengthClass strength, double d)
+            => strength.Class == "8.8" && d > 16 ? 660 : strength.Rp02;
 
         /// <summary>
         /// Get strength class by name

@@ -3754,9 +3754,15 @@ Single bolt, ball bearing and interference fit, from the user's comparison note 
   NACHI catalogue. `BearingTests` also checks that C0 grows with the bore in each series, which a shifted row breaks.
 - **Shrink temperatures take the whole interference plus d/1000.** The roughness is flattened only when the parts grip, so it does not
   come off here as it does for the press-in force. Cooling uses 8,5/11,5 of the expansion, KISSsoft's ratio for steel.
-- Both bolt examples got a smaller load (F_Kerf 4 kN, torque 1400 Nm), because at α_A 1,7 the old ones no longer passed.
-- **Left alone, all on the safe side:** F_M,zul is 9 to 17 % too low (VDI Table A1), pressure limits of cast iron, stainless and aluminium,
-  settling amounts, the life exponent.
+- The bolt circle's example got a smaller load (1400 Nm), because at α_A 1,7 the old one no longer passed.
+- **F_M,zul is that of VDI 2230 Table A1** (it was 9 to 17 % too low). The torsion of tightening is plastic and on the stress diameter,
+  π·d_S³/12 (`TorsionRatio`), and R_p0.2 is 940 for 10.9, 1100 for 12.9 and 660 for 8.8 above M16 (`BoltService.YieldStrength`).
+  A test holds 14 values of the table, another that the bolt circle page gives the same force.
+- **With the higher preload came the check it needs, yielding in service** (R8): F_M,zul plus the service load, with half the torsion,
+  elastic (π·d_S³/16). Not for methods that tighten past yield.
+- **The surface pressure is judged at the preload the joint needs, F_M,max.** VDI takes F_M,zul, which is higher.
+- **Left alone, all on the safe side:** pressure limits of cast iron, stainless and aluminium, settling amounts, the life exponent, and
+  900 MPa for 10.9 on the clamp connection.
 
 ### **The accessibility round (29–30 Nov 2026)**
 

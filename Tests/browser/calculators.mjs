@@ -41,10 +41,10 @@ export const CALCULATORS = {
     'gear-pair': { starts: 'filled', type: { 'power-p': 4 } },
     'internal-gear': { starts: 'filled', type: { 'power-p': 3 } },
     'single-bolt': {
-        starts: 'blank', shows: ['37.77'],
+        starts: 'blank', shows: ['43.11'],
         type: {
             'bolt-size': 'M12', 'bolt-length': 60, 'outer-diameter-of-clamped-parts-da': 36,
-            'min-axial-force-fa-min': 2000, 'max-axial-force-fa-max': 10000, 'required-residual-clamp-force-f-kerf': 4000
+            'min-axial-force-fa-min': 2000, 'max-axial-force-fa-max': 10000, 'required-residual-clamp-force-f-kerf': 5000
         }
     },
     'ball-bearing': {
