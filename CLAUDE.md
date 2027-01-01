@@ -3086,9 +3086,8 @@ Python; run it before adding a block.
 **Still waiting on sources** (`references/<module>/`, gitignored — nothing dropped there is
 ever committed): DIN 6885-1 above 130 mm and its length series, DIN 6892's permissible
 pressure method, EN 10270's wire-diameter-dependent Rm for the grades other than SH and DH,
-ISO 281 Table 3 for the 15° series, and current bearing catalogue values — the databases
-carry several internally inconsistent rows (NU314's C0, 6305, 6807, and identical C/C0 on
-different sizes).
+ISO 281 Table 3 for the 15° series, and catalogue values for the roller, tapered and angular
+contact rows (NU314's C0 looks wrong). The deep groove rows were checked in Jan 2027.
 
 **The one unsettled public claim was settled in Dec 2026** by narrowing it: the key
 connection no longer advertises DIN 6892, and its flag is `false`. See the parallel key
@@ -3201,11 +3200,10 @@ D_a, which are consequences; the gear pages' out-of-range pressure and helix ang
 came *after* the geometry those angles invalidate; and the K_V / K_Hβ boxes returned fifteen
 digits of a figure the standard quotes to three.
 
-**Still waiting on sources,** unchanged from the round above: DIN 7190's assembly clearance,
-cooling α and the 0,8·Rz coefficient; DIN 6885-1 above 130 mm and its length series; DIN
+**Still waiting on sources,** unchanged from the round above: DIN 7190 itself; DIN 6885-1 above 130 mm and its length series; DIN
 6892's permissible-pressure method; EN 10270's wire-diameter-dependent R_m for the grades other
 than SH and DH;
-ISO 281 Table 3 for the 15° angular contact series; and current bearing catalogue values.
+ISO 281 Table 3 for the 15° angular contact series; and catalogue values for the bearings other than deep groove.
 
 ### **The shaft-and-hub re-test (26 Nov 2026) — the two interface fixes**
 
@@ -3530,8 +3528,7 @@ the engine never read**, the pattern the Nov 2026 review already named:
   worked example: 30,7 MPa on the part, where the standard 24 mm washer gives 115.
 - **SB-03 — DIN 912 was calculated with the hex head.** The page's own list switched on the
   standard; the engine's `GetBoltBySize` did not. `BoltService.GetBolt(standard, size)`.
-  **Open:** the socket-head table's M12 `dw = 18` looks like the head diameter d_k rather than
-  the bearing diameter d_w; left as is until checked against ISO 4762.
+  The table's `dw` was the head diameter d_k; since Jan 2027 it holds both.
 - **SB-04 — the tapped auto-length failed its own check.** The page sized with 1,0/1,5·d and
   counted the tapped body as clamped; the engine checked 0,8/1,5/2,0·d and treated everything
   past l_K as thread. **Decision (user, Dec 2026): in a tapped joint the LAST part is the tapped
@@ -3634,9 +3631,8 @@ without a standard or a catalogue. Each was verified in a browser, not only by t
   Three colour inline with thresholds deliberately different from 1,0/1,5, and moment of inertia
   has no safety factor. Corrected above rather than "fixed" by adding a uniform helper.
 
-**Not done, because each needs a source or a decision:** the bearing catalogue rows (6305, 6807,
-NU314 — the NACHI catalogue the comments name is not in the repo or `references/`), DIN 912's
-M12 d_w = 18 (ISO 4762), js rounding (ISO 286-2), DIN 6885 above 130 mm and
+**Not done, because each needs a source or a decision:** the bearing catalogue row of
+NU314, js rounding (ISO 286-2), DIN 6885 above 130 mm and
 its length series, and the spring/bearing/disc standards listed under "Still waiting on
 sources". Features still open: 3D quality, a compiled input summary in the
 PDF.
@@ -3739,6 +3735,28 @@ Rates, buckling, S_a, k and q already agreed. The strength side did not:
 **Still open:** CuBe2, 1.4568 and density
 constants, English and side hook lengths, the stress in a torsion spring's leg bend, clamped legs
 (n_e assumes loose ones), relaxation.
+
+### **The unsafe differences from KISSsoft and the standards (1 Jan 2027)**
+
+Single bolt, ball bearing and interference fit, from the user's comparison note (kept out of the repo). All were on the unsafe side.
+
+- **SV 1 to SV 6 say how far the two load points are from the interface** (VDI 2230 Figure 5.2/9), not "head, nut, middle", and
+  all six are offered for a tapped hole too. It could not reach SV 1 before: n 0,42 for 0,70. SV reaches nothing but n.
+- **n typed by hand starts at the table's largest value for the type**, not at 0, which gave the bolt no share of the load.
+- **The head turns on its own bearing face, also with a washer**: D_Km = (d_w + washer bore)/2. The torque was about 8 % too high.
+- **A socket head has `dk` (outside) and `dw` (ISO 4762, smaller).** Calculate with `dw`, draw with `HeadDiameter`. M18, M22 and M27 are
+  not in the standard's table and are estimates.
+- **α_A: 1,7 for a torque wrench** (VDI Example B1; 1,6 was the bottom of the range), hydraulic 1,2 to 1,6 by clamp length. The bolt circle
+  page finds a method by its typical value, so no two may be equal; a test checks it.
+- **Surface pressure: C45 710, 16MnCr5 1010 MPa**, from VDI 2230:2015 Table A9 by strength. The 2003 edition has other numbers; the
+  2015 ones agree with the library for S235, S355 and 42CrMo4.
+- **Eight deep groove rows held the values of the bearing below them** (6801 to 6805, 6906, 6910, 6016). All 91 were compared with the
+  NACHI catalogue. `BearingTests` also checks that C0 grows with the bore in each series, which a shifted row breaks.
+- **Shrink temperatures take the whole interference plus d/1000.** The roughness is flattened only when the parts grip, so it does not
+  come off here as it does for the press-in force. Cooling uses 8,5/11,5 of the expansion, KISSsoft's ratio for steel.
+- Both bolt examples got a smaller load (F_Kerf 4 kN, torque 1400 Nm), because at α_A 1,7 the old ones no longer passed.
+- **Left alone, all on the safe side:** F_M,zul is 9 to 17 % too low (VDI Table A1), pressure limits of cast iron, stainless and aluminium,
+  settling amounts, the life exponent.
 
 ### **The accessibility round (29–30 Nov 2026)**
 
@@ -4298,7 +4316,7 @@ Aggressive:
 ---
 
 **Last Updated:** 2027-01-01
-**Template Version:** 3.36 (planetary gear, column buckling; 3D view on every calculator that has a part)
+**Template Version:** 3.37 (the unsafe differences on single bolt, ball bearing and interference fit)
 **Standard Format:** `Pages/KeyConnection.razor` + `Services/KeyConnectionEngine.cs`
 **Contact:** contact@mekanika.org
 **YouTube:** youtube@mekanika.org

@@ -461,6 +461,15 @@ public class InterferenceFitEngine
         MinResultantCapacity = FrictionCoefficientCombined * MinContactPressure * 1e6 * Math.PI * d_m * L_m;
     }
 
+    /// <summary>
+    /// Metals shrink less per degree when cooled far below room temperature than they grow when heated.
+    /// 8,5 against 11,5 is the pair KISSsoft uses for steel; the same ratio is taken for the other metals.
+    /// </summary>
+    private const double ContractionRatio = 8.5 / 11.5;
+
+    /// <summary>Liquid nitrogen, the coldest bath used in a workshop.</summary>
+    public const double LiquidNitrogen = -196;
+
     private void CalculateAssemblyParameters()
     {
         double d_m = NominalDiameter / 1000; // m
@@ -487,13 +496,16 @@ public class InterferenceFitEngine
         
         AssemblyForce = FrictionCoefficientAssembly * assemblyPressure * 1e6 * Math.PI * d_m * L_m;
 
-        // Shrink fit temperatures also use geometric interference.
+        // The shrink temperatures take the whole interference: the roughness is flattened only when the
+        // parts grip, so it is still there while one slides into the other. Until Jan 2027 the roughness
+        // was taken off and the clearance was half as large, which gave 206 C where a KISSsoft
+        // tutorial has 261 C (60 H7/u6).
         // The assembly clearance is the gap left for the parts to go together
         // once expanded. It is shown in the results because the heating
         // temperature follows directly from it and nothing else on the page
         // reveals which value was assumed.
-        AssemblyClearance = 0.0005 * NominalDiameter;                          // mm
-        double requiredClearance = (geomMaxInterference_um / 1000) + AssemblyClearance; // mm
+        AssemblyClearance = 0.001 * NominalDiameter;                           // mm
+        double requiredClearance = (ShaftUpperDeviation - HubLowerDeviation) / 1000 + AssemblyClearance; // mm
 
         // Heating temperature for hub
         double alpha_h = HubMaterial.ThermalExpansion * 1e-6; // 1/K
@@ -503,7 +515,7 @@ public class InterferenceFitEngine
         }
 
         // Cooling temperature for shaft
-        double alpha_s = ShaftMaterial.ThermalExpansion * 1e-6; // 1/K
+        double alpha_s = ShaftMaterial.ThermalExpansion * ContractionRatio * 1e-6; // 1/K
         if (alpha_s > 0)
         {
             CoolingTemperature = AmbientTemperature - requiredClearance / (alpha_s * NominalDiameter);

@@ -21,7 +21,7 @@ public class SingleBoltTests
         BoltStandard = "ISO4014",
         BoltLength = 65,
         JointType = JointType.ThroughHole,
-        BoltingType = BoltingType.SV1_ThroughBolt_LoadAtHead,
+        BoltingType = BoltingType.SV1,
         TighteningMethod = "Torque wrench",
         SurfaceCondition = "Custom",
         FrictionThread = 0.12,
@@ -66,7 +66,7 @@ public class SingleBoltTests
         Assert.Equal(8478, r.FZ, 40.0);
         Assert.Equal(1254, r.FSA, 15.0);
         Assert.Equal(22222, r.FM_min, 60.0);
-        Assert.Equal(35556, r.FM_max, 100.0);
+        Assert.Equal(37778, r.FM_max, 100.0);     // alpha_A 1,7
         Assert.Equal(37770, r.F09_max, 20.0);
     }
 
@@ -281,7 +281,7 @@ public class SingleBoltTests
     {
         var wrench = BoltService.TighteningMethods.Single(t => t.Method == "Torque wrench");
         Assert.False(wrench.IsYieldControlled);
-        Assert.Equal(1.6, wrench.AlphaA_typical, 9);
+        Assert.Equal(1.7, wrench.AlphaA_typical, 9);     // VDI 2230 Example B1
 
         var impact = BoltService.TighteningMethods.Single(t => t.Method == "Impact wrench");
         Assert.False(impact.IsYieldControlled);
@@ -292,6 +292,14 @@ public class SingleBoltTests
         var ultrasonic = BoltService.TighteningMethods.Single(t => t.Method == "Ultrasonic");
         var hydraulic = BoltService.TighteningMethods.Single(t => t.Method == "Hydraulic tensioner");
         Assert.True(hydraulic.AlphaA_typical < wrench.AlphaA_typical);
+        // VDI 2230 Table A8: the low end for long bolts, the high end for short ones.
+        Assert.Equal(1.2, BoltService.TighteningFactor(hydraulic, 6), 9);
+        Assert.Equal(1.6, BoltService.TighteningFactor(hydraulic, 1), 9);
+        Assert.Equal(1.4, BoltService.TighteningFactor(hydraulic, 3.5), 9);
+        Assert.Equal(1.7, BoltService.TighteningFactor(wrench, 1), 9);
+        // The bolt circle page finds the method by its factor, so no two may share one.
+        var typical = BoltService.TighteningMethods.Where(t => !t.IsYieldControlled).Select(t => t.AlphaA_typical).ToList();
+        Assert.Equal(typical.Count, typical.Distinct().Count());
         Assert.True(ultrasonic.AlphaA_typical < wrench.AlphaA_typical);
         Assert.True(ultrasonic.AlphaA_typical > 1.0, "a measurement is not perfect");
     }
@@ -307,7 +315,7 @@ public class SingleBoltTests
     {
         var steel = Default();
         steel.JointType = JointType.TappedHole;
-        steel.BoltingType = BoltingType.SV4_TappedHole_LoadAtHead;
+        steel.BoltingType = BoltingType.SV4;
         steel.BoltLength = 45;
         var rs = Run(steel);
 
@@ -316,7 +324,7 @@ public class SingleBoltTests
 
         var alu = Default();
         alu.JointType = JointType.TappedHole;
-        alu.BoltingType = BoltingType.SV4_TappedHole_LoadAtHead;
+        alu.BoltingType = BoltingType.SV4;
         alu.BoltLength = 45;
         alu.ClampedParts[1].MaterialName = "AlMgSi1 (6082)";
         var ra = Run(alu);
@@ -335,7 +343,7 @@ public class SingleBoltTests
     {
         var t = Default();
         t.JointType = JointType.TappedHole;
-        t.BoltingType = BoltingType.SV4_TappedHole_LoadAtHead;
+        t.BoltingType = BoltingType.SV4;
         t.UseWasherUnderNut = false;
         t.ClampedParts[1].MaterialName = bodyMaterial;
         return t;
@@ -556,4 +564,69 @@ public class SingleBoltTests
     [InlineData("M64", "M36")]
     public void ChangingTheStandardKeepsTheSizeWhereItExists(string size, string expected)
         => Assert.Equal(expected, BoltService.NearestSize(BoltService.SocketHeadBolts, size)?.Size);
+
+    // ===================== Jan 2027: what the comparison with VDI 2230 and KISSsoft found =====================
+
+    /// <summary>
+    /// VDI 2230 Eq. (5.4/21): the head turns on a ring between its own bearing diameter and the washer's bore.
+    /// KISSsoft, M16 - 10.9 with a washer and friction 0,10: M_A / F_M = 2,178 mm.
+    /// </summary>
+    [Fact]
+    public void WithAWasherTheHeadStillTurnsOnItsOwnBearingFace()
+    {
+        var input = Default();
+        (input.BoltSize, input.StrengthClass, input.FrictionThread, input.FrictionHead) = ("M16", "10.9", 0.10, 0.10);
+        foreach (var p in input.ClampedParts) (p.HoleDiameter, p.OuterDiameter) = (17.5, 50);
+        var r = Run(input);
+        Assert.Equal(2.178, r.MA * 1000 / r.FM_max, 0.002);
+
+        // A wider washer changes nothing about it.
+        (input.IsCustomWasher, input.CustomWasherD1, input.CustomWasherD2, input.CustomWasherH) = (true, 17, 50, 3);
+        var wide = Run(input);
+        Assert.Equal(r.MA / r.FM_max, wide.MA / wide.FM_max, 1e-9);
+    }
+
+    /// <summary>ISO 4762 Table 1, also printed in VDI 2230 Example B1 for M12: d_W 17,23 inside a head of 18 mm.</summary>
+    [Fact]
+    public void ASocketHeadBearsOnLessThanItsOutside()
+    {
+        var m12 = BoltService.GetBolt("DIN912", "M12")!;
+        Assert.Equal((17.23, 18.0), (m12.dw, m12.dk));
+        Assert.All(BoltService.SocketHeadBolts, b =>
+        {
+            Assert.InRange(b.dk - b.dw, 0.3, 1.5);
+            Assert.True(b.dw > BoltService.GetHoleClearance(b.Size), b.Size);
+        });
+    }
+
+    /// <summary>VDI 2230 5.2.2.2: a tapped joint uses SV 1, SV 2 and SV 4. Only SV 4 to SV 6 could be chosen.</summary>
+    [Fact]
+    public void ATappedJointCanHaveItsLoadAtTheOuterEnds()
+    {
+        SingleBoltResult With(BoltingType type) { var t = Tapped(); t.BoltingType = type; return Run(t); }
+        var sv1 = With(BoltingType.SV1);
+        var sv4 = With(BoltingType.SV4);
+        Assert.True(sv1.LoadIntroductionFactor > sv4.LoadIntroductionFactor);
+        Assert.True(sv1.FSA > sv4.FSA);
+        // Where the load enters changes the bolt's share and not the stiffness of the parts.
+        Assert.Equal(sv1.Phi, sv4.Phi, 12);
+    }
+
+    /// <summary>A factor typed by hand started at 0 for SV 1, which gave the bolt no part of the load.</summary>
+    [Fact]
+    public void TheStartingValueOfNIsTheLargestOfTheType()
+    {
+        var n = Enum.GetValues<BoltingType>().Select(BoltCalculationEngine.LargestLoadIntroductionFactor).ToList();
+        Assert.Equal(new[] { 0.70, 0.57, 0.44, 0.42, 0.30, 0.15 }, n);
+    }
+
+    /// <summary>VDI 2230:2015 Table A9 gives 770 MPa for Cq45 with R_m 700; the library had 1250.</summary>
+    [Fact]
+    public void TheSurfacePressureLimitsDoNotExceedTheGuideline()
+    {
+        double Of(string name) => new MaterialService().GetMaterials().Single(m => m.Name == name).PermissibleSurfacePressure;
+        Assert.True(Of("C45") <= 770.0 * 650 / 700);
+        Assert.True(Of("16MnCr5") <= 1300.0 * 780 / 1000);
+        Assert.Equal((490.0, 760.0, 1300.0), (Of("S235JR"), Of("S355JR"), Of("42CrMo4")));
+    }
 }

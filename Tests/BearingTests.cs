@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using MechanicalCalculatorWeb.Services;
 using Xunit;
 
@@ -142,6 +143,36 @@ public class BearingTests
 
             // And Y0 is about 0,55 Y, per ISO 76.
             Assert.InRange(bearing.Y0 / bearing.Y, 0.52, 0.58);
+        }
+    }
+
+    /// <summary>
+    /// NACHI catalogue, pages 143 to 148. 6801 to 6805 carried the row below them, 6906 that of 16006. All 91
+    /// deep groove rows were compared with the catalogue in Jan 2027; these eight were the wrong ones.
+    /// </summary>
+    [Theory]
+    [InlineData("6801", 1.92, 1.04, 15.3)]
+    [InlineData("6802", 2.08, 1.26, 15.8)]
+    [InlineData("6803", 2.63, 1.57, 16.1)]
+    [InlineData("6804", 4.00, 2.64, 15.5)]
+    [InlineData("6805", 4.30, 2.94, 16.0)]
+    [InlineData("6906", 7.25, 5.00, 15.8)]
+    [InlineData("6910", 14.5, 11.7, 16.1)]
+    [InlineData("6016", 47.5, 39.5, 15.6)]
+    public void TheCatalogueRowsAreThoseOfTheirOwnBearing(string name, double c, double c0, double f0)
+    {
+        var b = BearingService.GetAllBearings().Single(x => x.Designation == name);
+        Assert.Equal((c, c0, f0), (b.C, b.C0, b.f0));
+    }
+
+    /// <summary>In one series a larger bore never has less static capacity. A shifted row breaks that somewhere.</summary>
+    [Fact]
+    public void TheStaticRatingGrowsWithTheBoreInEverySeries()
+    {
+        foreach (var series in BearingService.GetAllBearings().Where(b => b.Type == BearingService.TypeDeepGroove && !b.IsCustom && !b.Designation.Contains('/')).GroupBy(b => b.Designation[..2]))
+        {
+            var rows = series.OrderBy(b => b.Bore).ToList();
+            for (int i = 1; i < rows.Count; i++) Assert.True(rows[i].C0 >= rows[i - 1].C0, rows[i].Designation);
         }
     }
 }

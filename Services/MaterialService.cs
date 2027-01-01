@@ -50,7 +50,8 @@ public class MaterialService
             PoissonRatio = 0.3,
             ThermalExpansion = 11.5,
             Density = 7850,
-            PermissibleSurfacePressure = 1250
+            // VDI 2230:2015 Table A9: 770 for Cq45 with Rm 700, in proportion to the strength here.
+            PermissibleSurfacePressure = 710
         },
         new Material
         {
@@ -74,7 +75,8 @@ public class MaterialService
             PoissonRatio = 0.3,
             ThermalExpansion = 11.5,
             Density = 7850,
-            PermissibleSurfacePressure = 1300
+            // VDI 2230:2015 Table A9: 1300 with Rm 1000, in proportion to the strength here.
+            PermissibleSurfacePressure = 1010
         },
         new Material
         {

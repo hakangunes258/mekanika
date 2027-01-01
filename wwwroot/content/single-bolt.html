@@ -6,7 +6,7 @@
     Every number in the worked example was read off the real page: M12 class 8.8,
     ISO 4014, fully threaded, through hole with nut and washers, clamped length
     30 mm S235JR, DA 36, mu 0,12 throughout, torque wrench, 90 % yield limit,
-    SV1, FA 2000...10000 N, FKerf 5000 N. Re-run them if the engine changes.
+    SV1, FA 2000...10000 N, FKerf 4000 N. Re-run them if the engine changes.
 -->
 <section class="module-content">
 
@@ -42,7 +42,7 @@ F_KQerf = F_Q / (q_F mu_T)              clamp force against slipping
 F_KMerf = M_B . A / W                   clamp force against gapping
 
 sigma_red = sqrt(sigma_z^2 + 3 tau^2)   assembly equivalent stress</pre>
-            <p>&alpha;<sub>A</sub> is the tightening factor: 1,6 for a torque wrench, 1,0 for an
+            <p>&alpha;<sub>A</sub> is the tightening factor: 1,7 for a torque wrench, 1,0 for an
             angle- or yield-controlled tool, and 2,5 to 4 for an unadjusted impact wrench. It
             multiplies the preload the bolt must survive, so the tightening method changes the
             bolt size. The two methods at 1,0 reach that figure by taking the bolt <em>to</em> its
@@ -80,12 +80,13 @@ sigma_red = sqrt(sigma_z^2 + 3 tau^2)   assembly equivalent stress</pre>
             the interface between the parts. 0,12 is a reasonable dry-and-lightly-oiled default.
             These change the achieved preload more than anything else on the page.</p>
             <p><strong>Tightening method.</strong> Choose honestly. A torque wrench carries
-            &#945;&#8336; = 1,6, meaning the joint must tolerate 60 % more preload than the
+            &#945;&#8336; = 1,7, meaning the joint must tolerate 70 % more preload than the
             minimum &mdash; that scatter is often what forces the next bolt size up.</p>
-            <p><strong>Bolting type.</strong> The list offers SV1 to SV3 for a through-bolt and
-            SV4 to SV6 for a tapped hole, so only three are selectable at a time. This describes where the load enters the
-            joint relative to the bolt head. It sets the load introduction factor n, and moving
-            the load introduction deeper into the joint sharply reduces what the bolt feels.</p>
+            <p><strong>Bolting type.</strong> It says how far the two points where the load enters are from the
+            interface: SV1 has both at the outer ends, SV6 both at the interface. It sets the load
+            introduction factor n, and the closer the points are to the interface, the less the bolt
+            feels. If you do not know, SV1 is the cautious choice. In a tapped hole the lower point lies in
+            the tapped body, and VDI 2230 uses SV1, SV2 and SV4 above all.</p>
         </div>
     </details>
 
@@ -94,49 +95,49 @@ sigma_red = sqrt(sigma_z^2 + 3 tau^2)   assembly equivalent stress</pre>
         <div class="mc-body">
             <p>An M12 class 8.8 through-bolt with nut and washers, clamping 30 mm of S235JR,
             substitute diameter 36 mm, all friction at 0,12, tightened with a torque wrench to
-            90 % of yield, load applied at the head (SV1), external load swinging between 2 kN
-            and 10 kN, and the joint must retain 5 kN of clamp force.</p>
+            90 % of yield, load applied at the outer ends (SV1), external load swinging between 2 kN
+            and 10 kN, and the joint must retain 4 kN of clamp force.</p>
 <pre>Stress area                        84,3 mm^2
 Load introduction factor n        0,461        (Table 5.2/1, SV1)
 Load factor Phi_n                 0,1254
 Embedding                         33,5 um      -> preload loss 8,48 kN
 Part of F_A reaching the bolt      1,25 kN     of 10 kN applied
 
-Minimum required preload          22,22 kN     -> M_A 47,7 Nm
-Maximum required preload          35,56 kN     -> M_A 76,4 Nm
-Bolt capacity at 90 % yield       37,77 kN     -> M_A 81,2 Nm
+Minimum required preload          21,22 kN     -> M_A 41,3 Nm
+Maximum required preload          36,08 kN     -> M_A 70,2 Nm
+Bolt capacity at 90 % yield       37,77 kN     -> M_A 73,5 Nm
 
-Required clamp force in service    5,00 kN
-Clamp force the bolt can deliver   6,38 kN
+Required clamp force in service    4,00 kN
+Clamp force the bolt can deliver   4,99 kN
 
-Pressure on the part (over the washer)  115,0 MPa  of 490 allowed
+Pressure on the part (over the washer)  116,7 MPa  of 490 allowed
 
-Yielding (assembly)                 1,18    OK, the tightest
-Clamp force margin                  1,28    OK
-Surface pressure on the part        4,26    OK
+Yielding (assembly)                 1,16    OK, the tightest
+Clamp force margin                  1,25    OK
+Surface pressure on the part        4,20    OK
 Fatigue                             8,21    OK, below the endurance limit</pre>
             <p>The striking number is 1,25 kN. Ten kilonewtons are applied to the joint and barely
             a tenth of it reaches the bolt &mdash; the other 8,75 kN simply relieves the compressed
             plates. <strong>That is the entire reason preloaded joints survive fatigue</strong>,
             and it is why the fatigue safety factor comes out at 8,2 rather than near 1.</p>
-            <p>The tight numbers are assembly yielding at 1,18 and the clamp force margin at 1,28.
-            The gap between 22,22 kN needed and 35,56 kN worst case is nothing but torque-wrench
-            scatter: &alpha;<sub>A</sub> = 1,6. Switch the tightening method to angle or yield
+            <p>The tight numbers are assembly yielding at 1,16 and the clamp force margin at 1,25.
+            The gap between 21,22 kN needed and 36,08 kN worst case is nothing but torque-wrench
+            scatter: &alpha;<sub>A</sub> = 1,7. Switch the tightening method to angle or yield
             control and &alpha;<sub>A</sub> falls to about 1,0, the maximum preload falls with it,
             and the same bolt stops being marginal &mdash; without changing a single part. Note
             what the results then say about yielding: those methods take the bolt <em>to</em> its
             yield point on purpose, so the row reads &quot;n/a&quot; rather than a safety factor.</p>
             <p><strong>Washers move the surface pressure check.</strong> The head bears on the
-            washer at 419,6 MPa, but the part sees only 115,0 MPa, because the washer spreads the
+            washer at 400,8 MPa, but the part sees only 116,7 MPa, because the washer spreads the
             load over its own outside diameter (down to the 13,5 mm hole, which is wider than the
-            washer's 13 mm bore &mdash; a chamfer would take still more area away). Comparing the 419,6 against the part's 490 MPa
-            gave a safety factor of 1,24 for a part that is really at 4,26 &mdash; the wrong
+            washer's 13 mm bore &mdash; a chamfer would take still more area away). Comparing the 400,8 against the part's 490 MPa
+            gave a safety factor of 1,22 for a part that is really at 4,20 &mdash; the wrong
             pressure against the wrong limit.</p>
             <p><strong>Add a transverse force and the answer changes completely.</strong> Put
             F<sub>Q</sub> = 4 kN on this joint and the clamp force needed for slip resistance is
-            F<sub>Q</sub>/(q<sub>F</sub>&middot;&micro;<sub>T</sub>) = 33,3 kN, against the 6,4 kN
-            this bolt can deliver. The margin collapses to 0,21 and the M12 fails on yielding,
-            clamp force and surface pressure together. A transverse load is not a small correction
+            F<sub>Q</sub>/(q<sub>F</sub>&middot;&micro;<sub>T</sub>) = 33,3 kN, against the 5,0 kN
+            this bolt can deliver. The margin collapses to 0,15 and the M12 fails on yielding,
+            clamp force and slipping together. A transverse load is not a small correction
             to an axial one: friction is a poor way to carry shear, and that is why dowels and
             fitted bolts exist.</p>
         </div>

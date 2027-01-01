@@ -416,6 +416,14 @@ else
                     <tr><td>Shaft Cooling Temp (for Shrink Fit)</td><td>T<sub>cool</sub></td><td>@engine.CoolingTemperature.ToString("F0")</td><td>°C</td></tr>
                 </tbody>
             </table>
+            <p class="card-note">
+                The shrink temperatures are for the largest interference, with the roughness still on both surfaces,
+                plus a clearance of d/1000 so that the parts slide together. Each is for one part alone.
+                @if (engine.CoolingTemperature < InterferenceFitEngine.LiquidNitrogen)
+                {
+                    <text>Liquid nitrogen reaches @InterferenceFitEngine.LiquidNitrogen °C, so cooling the shaft is not enough here: heat the hub, or do both.</text>
+                }
+            </p>
         </div>
 
         <!-- Safety Factors -->

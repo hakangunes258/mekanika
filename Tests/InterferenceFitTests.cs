@@ -443,4 +443,25 @@ public class InterferenceFitTests
         ShaftMaterial = TestMaterials.Steel(),
         HubMaterial = TestMaterials.Steel()
     };
+
+    /// <summary>
+    /// KISSsoft tutorial 2, 60 H7/u6: hub to 261 C with 0,060 mm of clearance. The roughness stays on, because
+    /// it is flattened only once the parts grip; the press-in force is the one that leaves it out.
+    /// </summary>
+    [Fact]
+    public void TheShrinkTemperatureLeavesRoomForTheWholeInterference()
+    {
+        var engine = SolidSteelJoint();
+        (engine.NominalDiameter, engine.HubOuterDiameter) = (60, 120);
+        (engine.ShaftUpperDeviation, engine.ShaftLowerDeviation) = (106, 87);
+        (engine.HubUpperDeviation, engine.HubLowerDeviation) = (30, 0);
+        (engine.ShaftRoughness, engine.HubRoughness, engine.AmbientTemperature) = (4.8, 4.8, 20);
+        engine.HubMaterial.ThermalExpansion = engine.ShaftMaterial.ThermalExpansion = 11.5;
+        engine.Calculate();
+
+        Assert.Equal(0.060, engine.AssemblyClearance, 9);
+        Assert.Equal(261, engine.HeatingTemperature, 0.5);
+        // Cooling with 8,5 in place of 11,5: further below room temperature than the hub is above it.
+        Assert.Equal((engine.HeatingTemperature - 20) * 11.5 / 8.5, 20 - engine.CoolingTemperature, 1e-9);
+    }
 }

@@ -52,16 +52,19 @@ namespace MechanicalCalculatorWeb.Services
     }
 
     /// <summary>
-    /// Bolting type according to VDI 2230 (Load introduction location)
+    /// Joint type of VDI 2230 Figure 5.2/9: how far the two points where the load enters are from the interface.
+    /// The guideline draws through bolts and uses SV 1, SV 2 and SV 4 above all for a tapped hole as well, the
+    /// lower plate being the tapped body. They were called "load at head / nut / middle" until Jan 2027, with
+    /// SV 4 to SV 6 as the tapped ones, so a tapped joint could not reach the n of SV 1 (0,70 against 0,42).
     /// </summary>
     public enum BoltingType
     {
-        SV1_ThroughBolt_LoadAtHead,      // Through-bolt, load introduced at head (most common)
-        SV2_ThroughBolt_LoadAtNut,       // Through-bolt, load introduced at nut
-        SV3_ThroughBolt_LoadInMiddle,    // Through-bolt, load in middle of clamped parts
-        SV4_TappedHole_LoadAtHead,       // Tapped hole, load at head
-        SV5_TappedHole_LoadInMiddle,     // Tapped hole, load in middle
-        SV6_TappedHole_LoadAtThread      // Tapped hole, load at thread engagement
+        SV1,    // both at the outer ends
+        SV2,    // one halfway to the interface, one at the outer end
+        SV3,    // both halfway
+        SV4,    // one at the interface, one at the outer end
+        SV5,    // one at the interface, one halfway
+        SV6     // both at the interface
     }
 
     /// <summary>
@@ -96,7 +99,7 @@ namespace MechanicalCalculatorWeb.Services
 
         // Joint geometry
         public JointType JointType { get; set; } = JointType.ThroughHole;
-        public BoltingType BoltingType { get; set; } = BoltingType.SV1_ThroughBolt_LoadAtHead;
+        public BoltingType BoltingType { get; set; } = BoltingType.SV1;
         public List<ClampedPart> ClampedParts { get; set; } = new();
         public bool UseWasherUnderHead { get; set; } = false;
         public bool UseWasherUnderNut { get; set; } = false;
@@ -1172,6 +1175,18 @@ namespace MechanicalCalculatorWeb.Services
             // The actual embedding depends on surface pressure which varies with preload
         }
 
+        /// <summary>
+        /// D_Km of VDI 2230 Eq. (5.4/21) and (5.4/22): the middle of the ring on which the head turns. With a washer
+        /// the head turns on the washer, so the ring ends at the head's own bearing diameter and not at the
+        /// washer's outside. That was the case until Jan 2027 and made the torque about 8 % too high.
+        /// </summary>
+        private double MeanFrictionDiameter()
+        {
+            var washer = _input.UseWasherUnderHead ? ActiveWasher() : null;
+            double inner = washer?.d1 ?? Math.Max(GetHoleDiameter(), _input.ChamferDiameter);
+            return (_bolt.dw + inner) / 2.0;
+        }
+
         private void CalculateAssemblyPreload()
         {
             // Minimum required preload at assembly (VDI 2230 R7)
@@ -1181,7 +1196,7 @@ namespace MechanicalCalculatorWeb.Services
             _result.FM_min = _result.FKR_min + _result.FZ + _result.FPA;
 
             // Tightening factor
-            _result.AlphaA = _tightening.AlphaA_typical;
+            _result.AlphaA = BoltService.TighteningFactor(_tightening, _result.ClampLength / _bolt.d);
 
             // Maximum assembly preload
             _result.FM_max = _result.AlphaA * _result.FM_min;
@@ -1226,8 +1241,6 @@ namespace MechanicalCalculatorWeb.Services
             double d2 = _result.d2;
             double d3 = _result.d3;
             double P = _result.P;
-            double dHole = GetHoleDiameter();
-            double dw = _bolt.dw;
 
             // Polar section modulus for torsion
             double Wp = Math.PI * Math.Pow(d3, 3) / 16.0;
@@ -1240,16 +1253,8 @@ namespace MechanicalCalculatorWeb.Services
             double phi = Math.Atan(P / (Math.PI * d2));
             double rho_prime = Math.Atan(muG / Math.Cos(30.0 * Math.PI / 180.0));
 
-            // Mean bearing diameter
-            double dKm = (dw + dHole) / 2.0;
-            if (_input.UseWasherUnderHead)
-            {
-                var washer = ActiveWasher();
-                if (washer != null)
-                {
-                    dKm = (washer.d2 + washer.d1) / 2.0;
-                }
-            }
+            double dHole = GetHoleDiameter();
+            double dKm = MeanFrictionDiameter();
 
             // === SCENARIO 1: Maximum Pretension Force (90% yield) ===
             // Calculate F09_max by iterating to find preload that results in 90% yield utilization
@@ -1649,23 +1654,12 @@ namespace MechanicalCalculatorWeb.Services
                     double d = _result.d;
                     double d2 = _result.d2;
                     double P = _result.P;
-                    double dw = _bolt.dw;
-                    double dHole = GetHoleDiameter();
         
                     double muG = _input.FrictionThread > 0 ? _input.FrictionThread : _friction.MuG_typical;
                     double muK = _input.FrictionHead > 0 ? _input.FrictionHead : _friction.MuK_typical;
         
-                    // Mean bearing diameter
-                    double dKm = (dw + dHole) / 2.0;
-                    if (_input.UseWasherUnderHead)
-                    {
-                        var washer = ActiveWasher();
-                        if (washer != null)
-                        {
-                            dKm = (washer.d2 + washer.d1) / 2.0;
-                        }
-                    }
-        
+                    double dKm = MeanFrictionDiameter();
+
                     // Helper function to calculate total torque for a given preload FM
                     Func<double, Tuple<double, double, double>> getTorque = (FM) =>
                     {
@@ -2173,42 +2167,9 @@ namespace MechanicalCalculatorWeb.Services
                 // Calculate tan(φ) using current DA' estimate
                 double tanPhi_iter = CalculateConeAngle(lK_eff, dw_head_bolt, dw_nut_bolt, DA_prime);
 
-                // Calculate new DA' based on joint type and geometry
-                double DA_new = 0;
-
-                bool isESV = _input.JointType == JointType.TappedHole;
-
-                if (isESV)
-                {
-                    // ESV (Tapped hole joint): Single cone from head side
-                    // VDI 2230: DA' = dW + w × lK × tan(φ) where w = 2
-                    // This simplifies to: DA' = dW + 2 × lK × tan(φ)
-                    DA_new = dW + w * lK_eff * tanPhi_iter;
-                }
-                else
-                {
-                    // DSV (Through-bolt joint): Depends on load introduction point
-                    switch (_input.BoltingType)
-                    {
-                        case BoltingType.SV1_ThroughBolt_LoadAtHead:
-                            // Single-sided cone from head
-                            // DA' = dW + w × lK × tan(φ) where w = 1
-                            DA_new = dw_head_bolt + w * lK_eff * tanPhi_iter;
-                            break;
-
-                        case BoltingType.SV2_ThroughBolt_LoadAtNut:
-                            // Single-sided cone from nut
-                            DA_new = dw_nut_bolt + w * lK_eff * tanPhi_iter;
-                            break;
-
-                        case BoltingType.SV3_ThroughBolt_LoadInMiddle:
-                        default:
-                            // Double-sided cones meeting in middle
-                            // DA' = dW + lK × tan(φ) (each side contributes lK/2)
-                            DA_new = Math.Max(dw_head_bolt, dw_nut_bolt) + lK_eff * tanPhi_iter;
-                            break;
-                    }
-                }
+                // One cone from the head (w = 2) or one from each side (w = 1). Where the load enters
+                // has no part in it.
+                double DA_new = dW + w * lK_eff * tanPhi_iter;
 
                 // Check convergence
                 if (Math.Abs(DA_new - DA_prime) < 0.001)
@@ -2305,6 +2266,9 @@ namespace MechanicalCalculatorWeb.Services
             return DA_Gr;
         }
 
+        /// <summary>The largest n of a joint type: the load enters right beside the head's bearing face.</summary>
+        public static double LargestLoadIntroductionFactor(BoltingType type) => CalculateLoadIntroductionFactorFromTable(type, 0, 0);
+
         /// <summary>
         /// Calculate Load Introduction Factor n according to VDI 2230 Table 5.2/1
         /// This factor determines how much of the external load is transmitted to the bolt
@@ -2313,7 +2277,7 @@ namespace MechanicalCalculatorWeb.Services
         /// <param name="lA_over_h">Ratio lA/h where lA = connected solid length, h = clamp length</param>
         /// <param name="ak_over_h">Ratio ak/h where ak = (DA - dW)/2, h = clamp length</param>
         /// <returns>Load introduction factor n (0 to 1)</returns>
-        private double CalculateLoadIntroductionFactorFromTable(BoltingType boltingType, double lA_over_h, double ak_over_h)
+        private static double CalculateLoadIntroductionFactorFromTable(BoltingType boltingType, double lA_over_h, double ak_over_h)
         {
             // VDI 2230 Table 5.2/1 - Load introduction factors n for joint types SV 1 to SV 6
             // Columns: lA/h values (0.00, 0.10, 0.20, 0.30)
@@ -2325,42 +2289,42 @@ namespace MechanicalCalculatorWeb.Services
 
             double[,,] tableData = new double[6, 4, 4]
             {
-                // SV1 - Through-bolt, load at head
+                // SV1
                 {
                     { 0.70, 0.55, 0.30, 0.13 },  // lA/h = 0.00
                     { 0.52, 0.41, 0.22, 0.10 },  // lA/h = 0.10
                     { 0.34, 0.28, 0.16, 0.07 },  // lA/h = 0.20
                     { 0.16, 0.14, 0.12, 0.04 }   // lA/h ≥ 0.30
                 },
-                // SV2 - Through-bolt, load at nut
+                // SV2
                 {
                     { 0.57, 0.46, 0.30, 0.13 },  // lA/h = 0.00
                     { 0.44, 0.36, 0.21, 0.10 },  // lA/h = 0.10
                     { 0.30, 0.25, 0.16, 0.07 },  // lA/h = 0.20
                     { 0.16, 0.14, 0.12, 0.04 }   // lA/h ≥ 0.30
                 },
-                // SV3 - Through-bolt, load in middle
+                // SV3
                 {
                     { 0.44, 0.37, 0.26, 0.12 },  // lA/h = 0.00
                     { 0.35, 0.30, 0.20, 0.09 },  // lA/h = 0.10
                     { 0.26, 0.23, 0.15, 0.07 },  // lA/h = 0.20
                     { 0.16, 0.14, 0.12, 0.04 }   // lA/h ≥ 0.30
                 },
-                // SV4 - Tapped hole, load at head
+                // SV4
                 {
                     { 0.42, 0.34, 0.25, 0.12 },  // lA/h = 0.00
                     { 0.33, 0.27, 0.16, 0.08 },  // lA/h = 0.10
                     { 0.23, 0.19, 0.12, 0.06 },  // lA/h = 0.20
                     { 0.14, 0.13, 0.10, 0.03 }   // lA/h ≥ 0.30
                 },
-                // SV5 - Tapped hole, load in middle
+                // SV5
                 {
                     { 0.30, 0.25, 0.22, 0.10 },  // lA/h = 0.00
                     { 0.24, 0.21, 0.15, 0.07 },  // lA/h = 0.10
                     { 0.19, 0.17, 0.12, 0.06 },  // lA/h = 0.20
                     { 0.14, 0.13, 0.10, 0.03 }   // lA/h ≥ 0.30
                 },
-                // SV6 - Tapped hole, load at thread
+                // SV6
                 {
                     { 0.15, 0.14, 0.14, 0.07 },  // lA/h = 0.00
                     { 0.13, 0.12, 0.10, 0.06 },  // lA/h = 0.10
@@ -2369,17 +2333,7 @@ namespace MechanicalCalculatorWeb.Services
                 }
             };
 
-            // Map bolting type to index
-            int svIndex = boltingType switch
-            {
-                BoltingType.SV1_ThroughBolt_LoadAtHead => 0,
-                BoltingType.SV2_ThroughBolt_LoadAtNut => 1,
-                BoltingType.SV3_ThroughBolt_LoadInMiddle => 2,
-                BoltingType.SV4_TappedHole_LoadAtHead => 3,
-                BoltingType.SV5_TappedHole_LoadInMiddle => 4,
-                BoltingType.SV6_TappedHole_LoadAtThread => 5,
-                _ => 2 // Default to SV3
-            };
+            int svIndex = (int)boltingType;
 
             // lA/h breakpoints for interpolation
             double[] lA_h_values = { 0.0, 0.10, 0.20, 0.30 };

@@ -11,7 +11,7 @@
 
 export const CALCULATORS = {
     'interference-fit': {
-        starts: 'blank', shows: ['1.28', '318.9'],
+        starts: 'blank', shows: ['1.28', '318.9', '210'],
         type: {
             'nominal-diameter-d': 50, 'fit-length-l': 60, 'hub-outer-diameter-da': 90, 'shaft-fit': 's6',
             'shaft-surface-roughness-rz': 6.3, 'hub-surface-roughness-rz': 6.3, 'applied-torque': 250
@@ -44,7 +44,7 @@ export const CALCULATORS = {
         starts: 'blank', shows: ['37.77'],
         type: {
             'bolt-size': 'M12', 'bolt-length': 60, 'outer-diameter-of-clamped-parts-da': 36,
-            'min-axial-force-fa-min': 2000, 'max-axial-force-fa-max': 10000, 'required-residual-clamp-force-f-kerf': 5000
+            'min-axial-force-fa-min': 2000, 'max-axial-force-fa-max': 10000, 'required-residual-clamp-force-f-kerf': 4000
         }
     },
     'ball-bearing': {
@@ -85,7 +85,7 @@ export const CALCULATORS = {
     'tolerance-stack-up': { starts: 'blank', flat: true, shows: ['0.195', '0.961'], example: true, type: {} },
     'o-ring': { starts: 'blank', shows: ['80.6', '1.76'], example: true, type: {} },
     'shaft': { starts: 'blank', shows: ['112.7'], example: true, type: {} },
-    'bolt-circle': { starts: 'blank', shows: ['23.92', '1.28'], example: true, type: {} },
+    'bolt-circle': { starts: 'blank', shows: ['22.33', '1.26'], example: true, type: {} },
     'spline': { starts: 'blank', shows: ['5.30', '1109'], example: true, type: {} },
     'buckling': { starts: 'blank', shows: ['107.15', '4.34'], example: true, type: {} },
     'gear-train': { starts: 'blank', shows: ['32.6', '6071'], example: true, type: {} },

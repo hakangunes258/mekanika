@@ -506,7 +506,7 @@ else
     private RenderFragment FrontDrawing => __builder =>
     {
         <BoltCircleDrawing Bolts="@engine.BoltCount" Bolt="@engine.BoltSize" First="@engine.FirstBoltAngle" Pitch="@engine.PitchCircle" Inner="@engine.InterfaceInner"
-                           Outer="@engine.InterfaceOuter" HeadDiameter="@(engine.FindBolt()?.dw ?? 0)" />
+                           Outer="@engine.InterfaceOuter" HeadDiameter="@(engine.FindBolt()?.HeadDiameter ?? 0)" />
     };
 
     private RenderFragment ResultDrawing => __builder =>
@@ -557,7 +557,7 @@ else
         (engine.LimitPressure1, engine.LimitPressure2) = (LimitOf(first), LimitOf(second));
     }
 
-    /// <summary>The library's value, held to the tensile strength for steel: some entries are higher than that.</summary>
+    /// <summary>The library's value, held to the tensile strength for steel. The guide values of VDI 2230 are higher than that.</summary>
     private double LimitOf(int index)
     {
         var m = materials[index];
@@ -801,7 +801,7 @@ else
     private object Build3dParameters() => new
     {
         n = engine.BoltCount, Dt = engine.PitchCircle, Do = engine.InterfaceOuter, Di = engine.InterfaceInner, h1 = engine.Thickness1, h2 = engine.Thickness2,
-        hole = engine.HoleDiameter, first = engine.FirstBoltAngle, d = engine.Bolt.d, P = engine.Bolt.P_coarse, k = engine.Bolt.k, s = engine.Bolt.s, dw = engine.Bolt.dw,
+        hole = engine.HoleDiameter, first = engine.FirstBoltAngle, d = engine.Bolt.d, P = engine.Bolt.P_coarse, k = engine.Bolt.k, s = engine.Bolt.s, dw = engine.Bolt.HeadDiameter,
         socket = engine.BoltStandard == "socket", tapped = engine.Tapped, engagement = engine.Engagement, mNut = engine.Bolt.m_nut,
         sNut = BoltService.GetBolt("ISO4014", engine.BoltSize)?.s ?? 0, shank = engine.ShankLength,
         worst = engine.Bolts.Any(b => b.Axial < engine.MaxAxial - 1e-6 * Math.Abs(engine.MaxAxial)) ? engine.AxialBolt : 0

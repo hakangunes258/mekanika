@@ -76,7 +76,7 @@ public class BoltCircleEngine
     public double FrictionInterface { get; set; } = 0.15;
     public double FrictionThread { get; set; } = 0.12;
     public double FrictionHead { get; set; } = 0.12;
-    public double TighteningFactor { get; set; } = 1.6; // alpha_A
+    public double TighteningFactor { get; set; } = 1.7; // alpha_A
     public double YieldUtilisation { get; set; } = 0.9; // nu
     /// <summary>0 = tighten to the permissible preload.</summary>
     public double OwnTorque { get; set; }               // Nm
@@ -151,7 +151,7 @@ public class BoltCircleEngine
         => (BoltStandard == "socket" ? BoltService.SocketHeadBolts : BoltService.MetricBolts).FirstOrDefault(b => b.Size == BoltSize);
 
     /// <summary>The width a head needs beside its neighbours: across the corners, or the round head.</summary>
-    private double HeadWidth(BoltDimension b) => BoltStandard == "socket" ? b.dw : b.e;
+    private double HeadWidth(BoltDimension b) => BoltStandard == "socket" ? b.dk : b.e;
 
     // ============ CHECKING THE INPUTS ============
 
@@ -452,7 +452,7 @@ public class BoltCircleEngine
     /// <summary>A coupling flange with torque, some transverse force and a bending moment.</summary>
     public static BoltCircleEngine Example() => new()
     {
-        Torque = 1500, TransverseForce = 2000, AxialForce = 10000, BendingMoment = 600,
+        Torque = 1400, TransverseForce = 2000, AxialForce = 10000, BendingMoment = 600,
         LoadCase = BoltCircleLoadCase.Pulsating, Cycles = 2e6,
         BoltCount = 8, PitchCircle = 160, InterfaceInner = 100, InterfaceOuter = 200,
         Thickness1 = 20, Thickness2 = 20, BoltSize = "M12", StrengthClass = "8.8", BoltYield = 640,

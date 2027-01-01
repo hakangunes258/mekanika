@@ -18,6 +18,8 @@ namespace MechanicalCalculatorWeb.Services
         public double e { get; set; }                     // Corner dimension (mm)
         public double k { get; set; }                     // Head height (mm)
         public double dw { get; set; }                    // Bearing diameter under head (mm)
+        public double dk { get; set; }                    // Outside of a cylindrical head, 0 for a hexagon head (mm)
+        public double HeadDiameter => dk > 0 ? dk : dw;   // for drawings
         public double m_nut { get; set; }                 // Nut height ISO 4032 (mm)
         public double dw_nut { get; set; }                // Nut bearing diameter (mm)
     }
@@ -153,26 +155,29 @@ namespace MechanicalCalculatorWeb.Services
 
         /// <summary>
         /// Socket Head Cap Screws - DIN 912 / ISO 4762
-        /// Note: 's' represents hex key (allen) size, 'dw' is head diameter
+        /// 's' is the hex key size, 'dk' the outside of the head and 'dw' the face it bears on, which is smaller.
+        /// Until Jan 2027 dw held the head diameter, so the bearing area came out up to 24 % too large.
+        /// dw is the smallest value of ISO 4762:2004 Table 1. That table leaves out M18, M22 and M27: there it
+        /// is the smallest head diameter less the edge of the neighbouring sizes.
         /// </summary>
         public static List<BoltDimension> SocketHeadBolts { get; } = new List<BoltDimension>
         {
-            new BoltDimension { Size = "M3",   d = 3,    P_coarse = 0.5,  d2_coarse = 2.675,  d3_coarse = 2.387,  s = 2.5,  e = 0,     k = 3.0,  dw = 5.5,  m_nut = 2.4,  dw_nut = 5.07 },
-            new BoltDimension { Size = "M4",   d = 4,    P_coarse = 0.7,  d2_coarse = 3.545,  d3_coarse = 3.141,  s = 3.0,  e = 0,     k = 4.0,  dw = 7.0,  m_nut = 3.2,  dw_nut = 6.53 },
-            new BoltDimension { Size = "M5",   d = 5,    P_coarse = 0.8,  d2_coarse = 4.480,  d3_coarse = 4.019,  s = 4.0,  e = 0,     k = 5.0,  dw = 8.5,  m_nut = 4.7,  dw_nut = 7.53 },
-            new BoltDimension { Size = "M6",   d = 6,    P_coarse = 1.0,  d2_coarse = 5.350,  d3_coarse = 4.773,  s = 5.0,  e = 0,     k = 6.0,  dw = 10.0, m_nut = 5.2,  dw_nut = 9.38 },
-            new BoltDimension { Size = "M8",   d = 8,    P_coarse = 1.25, d2_coarse = 7.188,  d3_coarse = 6.466,  s = 6.0,  e = 0,     k = 8.0,  dw = 13.0, m_nut = 6.8,  dw_nut = 12.33 },
-            new BoltDimension { Size = "M10",  d = 10,   P_coarse = 1.5,  d2_coarse = 9.026,  d3_coarse = 8.160,  s = 8.0,  e = 0,     k = 10.0, dw = 16.0, m_nut = 8.4,  dw_nut = 15.33 },
-            new BoltDimension { Size = "M12",  d = 12,   P_coarse = 1.75, d2_coarse = 10.863, d3_coarse = 9.853,  s = 10.0, e = 0,     k = 12.0, dw = 18.0, m_nut = 10.8, dw_nut = 17.23 },
-            new BoltDimension { Size = "M14",  d = 14,   P_coarse = 2.0,  d2_coarse = 12.701, d3_coarse = 11.546, s = 12.0, e = 0,     k = 14.0, dw = 21.0, m_nut = 12.8, dw_nut = 20.17 },
-            new BoltDimension { Size = "M16",  d = 16,   P_coarse = 2.0,  d2_coarse = 14.701, d3_coarse = 13.546, s = 14.0, e = 0,     k = 16.0, dw = 24.0, m_nut = 14.8, dw_nut = 23.17 },
-            new BoltDimension { Size = "M18",  d = 18,   P_coarse = 2.5,  d2_coarse = 16.376, d3_coarse = 14.933, s = 14.0, e = 0,     k = 18.0, dw = 27.0, m_nut = 15.8, dw_nut = 26.17 },
-            new BoltDimension { Size = "M20",  d = 20,   P_coarse = 2.5,  d2_coarse = 18.376, d3_coarse = 16.933, s = 17.0, e = 0,     k = 20.0, dw = 30.0, m_nut = 18.0, dw_nut = 29.16 },
-            new BoltDimension { Size = "M22",  d = 22,   P_coarse = 2.5,  d2_coarse = 20.376, d3_coarse = 18.933, s = 17.0, e = 0,     k = 22.0, dw = 33.0, m_nut = 19.4, dw_nut = 31.00 },
-            new BoltDimension { Size = "M24",  d = 24,   P_coarse = 3.0,  d2_coarse = 22.051, d3_coarse = 20.319, s = 19.0, e = 0,     k = 24.0, dw = 36.0, m_nut = 21.5, dw_nut = 35.00 },
-            new BoltDimension { Size = "M27",  d = 27,   P_coarse = 3.0,  d2_coarse = 25.051, d3_coarse = 23.319, s = 19.0, e = 0,     k = 27.0, dw = 40.0, m_nut = 23.8, dw_nut = 40.00 },
-            new BoltDimension { Size = "M30",  d = 30,   P_coarse = 3.5,  d2_coarse = 27.727, d3_coarse = 25.706, s = 22.0, e = 0,     k = 30.0, dw = 45.0, m_nut = 25.6, dw_nut = 45.00 },
-            new BoltDimension { Size = "M36",  d = 36,   P_coarse = 4.0,  d2_coarse = 33.402, d3_coarse = 31.093, s = 27.0, e = 0,     k = 36.0, dw = 54.0, m_nut = 31.0, dw_nut = 54.00 },
+            new BoltDimension { Size = "M3",   d = 3,    P_coarse = 0.5,  d2_coarse = 2.675,  d3_coarse = 2.387,  s = 2.5,  e = 0,     k = 3.0,  dk = 5.5, dw = 5.07, m_nut = 2.4,  dw_nut = 5.07 },
+            new BoltDimension { Size = "M4",   d = 4,    P_coarse = 0.7,  d2_coarse = 3.545,  d3_coarse = 3.141,  s = 3.0,  e = 0,     k = 4.0,  dk = 7.0, dw = 6.53, m_nut = 3.2,  dw_nut = 6.53 },
+            new BoltDimension { Size = "M5",   d = 5,    P_coarse = 0.8,  d2_coarse = 4.480,  d3_coarse = 4.019,  s = 4.0,  e = 0,     k = 5.0,  dk = 8.5, dw = 8.03, m_nut = 4.7,  dw_nut = 7.53 },
+            new BoltDimension { Size = "M6",   d = 6,    P_coarse = 1.0,  d2_coarse = 5.350,  d3_coarse = 4.773,  s = 5.0,  e = 0,     k = 6.0,  dk = 10.0, dw = 9.38, m_nut = 5.2,  dw_nut = 9.38 },
+            new BoltDimension { Size = "M8",   d = 8,    P_coarse = 1.25, d2_coarse = 7.188,  d3_coarse = 6.466,  s = 6.0,  e = 0,     k = 8.0,  dk = 13.0, dw = 12.33, m_nut = 6.8,  dw_nut = 12.33 },
+            new BoltDimension { Size = "M10",  d = 10,   P_coarse = 1.5,  d2_coarse = 9.026,  d3_coarse = 8.160,  s = 8.0,  e = 0,     k = 10.0, dk = 16.0, dw = 15.33, m_nut = 8.4,  dw_nut = 15.33 },
+            new BoltDimension { Size = "M12",  d = 12,   P_coarse = 1.75, d2_coarse = 10.863, d3_coarse = 9.853,  s = 10.0, e = 0,     k = 12.0, dk = 18.0, dw = 17.23, m_nut = 10.8, dw_nut = 17.23 },
+            new BoltDimension { Size = "M14",  d = 14,   P_coarse = 2.0,  d2_coarse = 12.701, d3_coarse = 11.546, s = 12.0, e = 0,     k = 14.0, dk = 21.0, dw = 20.17, m_nut = 12.8, dw_nut = 20.17 },
+            new BoltDimension { Size = "M16",  d = 16,   P_coarse = 2.0,  d2_coarse = 14.701, d3_coarse = 13.546, s = 14.0, e = 0,     k = 16.0, dk = 24.0, dw = 23.17, m_nut = 14.8, dw_nut = 23.17 },
+            new BoltDimension { Size = "M18",  d = 18,   P_coarse = 2.5,  d2_coarse = 16.376, d3_coarse = 14.933, s = 14.0, e = 0,     k = 18.0, dk = 27.0, dw = 25.87, m_nut = 15.8, dw_nut = 26.17 },
+            new BoltDimension { Size = "M20",  d = 20,   P_coarse = 2.5,  d2_coarse = 18.376, d3_coarse = 16.933, s = 17.0, e = 0,     k = 20.0, dk = 30.0, dw = 28.87, m_nut = 18.0, dw_nut = 29.16 },
+            new BoltDimension { Size = "M22",  d = 22,   P_coarse = 2.5,  d2_coarse = 20.376, d3_coarse = 18.933, s = 17.0, e = 0,     k = 22.0, dk = 33.0, dw = 31.81, m_nut = 19.4, dw_nut = 31.00 },
+            new BoltDimension { Size = "M24",  d = 24,   P_coarse = 3.0,  d2_coarse = 22.051, d3_coarse = 20.319, s = 19.0, e = 0,     k = 24.0, dk = 36.0, dw = 34.81, m_nut = 21.5, dw_nut = 35.00 },
+            new BoltDimension { Size = "M27",  d = 27,   P_coarse = 3.0,  d2_coarse = 25.051, d3_coarse = 23.319, s = 19.0, e = 0,     k = 27.0, dk = 40.0, dw = 38.61, m_nut = 23.8, dw_nut = 40.00 },
+            new BoltDimension { Size = "M30",  d = 30,   P_coarse = 3.5,  d2_coarse = 27.727, d3_coarse = 25.706, s = 22.0, e = 0,     k = 30.0, dk = 45.0, dw = 43.61, m_nut = 25.6, dw_nut = 45.00 },
+            new BoltDimension { Size = "M36",  d = 36,   P_coarse = 4.0,  d2_coarse = 33.402, d3_coarse = 31.093, s = 27.0, e = 0,     k = 36.0, dk = 54.0, dw = 52.54, m_nut = 31.0, dw_nut = 54.00 },
         };
 
         /// <summary>
@@ -325,16 +330,19 @@ namespace MechanicalCalculatorWeb.Services
             //    preload for them as F_M = F_M,zul and a "safety factor against
             //    yielding" is not a meaningful quantity there. IsYieldControlled
             //    marks them so the results can say so instead of reporting 1,78.
-            //  * An ULTRASONIC or hydraulic method is a measurement, not magic:
-            //    1,01-1,05 was optimistic against the table's ~1,1-1,2, and an
-            //    un-adjusted IMPACT wrench is worse than 2,0 - the table runs to
-            //    about 2,5-4.
-            new TighteningMethod { Method = "Torque wrench",            Description = "Standard torque-controlled tightening",                AlphaA_min = 1.4, AlphaA_max = 2.0, AlphaA_typical = 1.6, Scatter = 25 },
-            new TighteningMethod { Method = "Torque wrench (precision)", Description = "Calibrated torque wrench with controlled conditions",  AlphaA_min = 1.2, AlphaA_max = 1.6, AlphaA_typical = 1.4, Scatter = 15 },
+            //  * An un-adjusted IMPACT wrench is worse than 2,0: 2,5 to 4.
+            //
+            // The ranges are those of the table. For a torque wrench whose torque comes from an
+            // estimated friction they are 1,6-2,0 (friction class B) and 1,7-2,5 (class A). 1,7
+            // is what the guideline takes in its own Example B1; 1,6, the bottom of the range,
+            // stood here before. "Precision" is the row where the torque was found by tests on
+            // the real joint.
+            new TighteningMethod { Method = "Torque wrench",            Description = "Torque from an estimated friction",                    AlphaA_min = 1.6, AlphaA_max = 2.5, AlphaA_typical = 1.7, Scatter = 25 },
+            new TighteningMethod { Method = "Torque wrench (precision)", Description = "Torque found by tests on the original joint",          AlphaA_min = 1.4, AlphaA_max = 1.6, AlphaA_typical = 1.5, Scatter = 15 },
             new TighteningMethod { Method = "Angle controlled",          Description = "Torque + angle, tightened past yield",                AlphaA_min = 1.0, AlphaA_max = 1.1, AlphaA_typical = 1.0, Scatter = 10, IsYieldControlled = true },
             new TighteningMethod { Method = "Yield controlled",          Description = "Tightening to yield point detection",                 AlphaA_min = 1.0, AlphaA_max = 1.1, AlphaA_typical = 1.0, Scatter = 4, IsYieldControlled = true },
-            new TighteningMethod { Method = "Hydraulic tensioner",       Description = "Direct bolt elongation measurement",                  AlphaA_min = 1.05, AlphaA_max = 1.20, AlphaA_typical = 1.1, Scatter = 10 },
-            new TighteningMethod { Method = "Ultrasonic",                Description = "Ultrasonic elongation measurement",                   AlphaA_min = 1.10, AlphaA_max = 1.20, AlphaA_typical = 1.15, Scatter = 10 },
+            new TighteningMethod { Method = "Hydraulic tensioner",       Description = "Set by length or pressure; worse for short bolts",     AlphaA_min = 1.2, AlphaA_max = 1.6, AlphaA_typical = 1.4, Scatter = 10 },
+            new TighteningMethod { Method = "Ultrasonic",                Description = "Ultrasonic elongation measurement",                   AlphaA_min = 1.05, AlphaA_max = 1.20, AlphaA_typical = 1.15, Scatter = 10 },
             new TighteningMethod { Method = "Impact wrench",             Description = "Pneumatic/electric impact - NOT recommended for critical joints", AlphaA_min = 2.5, AlphaA_max = 4.0, AlphaA_typical = 3.0, Scatter = 60 },
         };
 
@@ -408,6 +416,15 @@ namespace MechanicalCalculatorWeb.Services
             var table = standard is "DIN912" or "ISO4762" ? SocketHeadBolts : MetricBolts;
             return table.FirstOrDefault(b => b.Size.Equals(size, StringComparison.OrdinalIgnoreCase));
         }
+
+        /// <summary>
+        /// Tightening factor for a bolt of this clamp length. Only hydraulic tightening depends on it: part of
+        /// the stretch is lost when the nut takes over, and that weighs more on a short bolt. VDI 2230 Table A8
+        /// gives the low end from l_K/d = 5 and the high end up to 2; between them a straight line.
+        /// </summary>
+        public static double TighteningFactor(TighteningMethod method, double lengthRatio)
+            => method.Method != "Hydraulic tensioner" ? method.AlphaA_typical
+                : method.AlphaA_max - (method.AlphaA_max - method.AlphaA_min) * (Math.Clamp(lengthRatio, 2, 5) - 2) / 3;
 
         /// <summary>
         /// The size itself where the list has it, otherwise the next larger one, and the largest

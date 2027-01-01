@@ -26,11 +26,11 @@ public static class BearingService
     {
         // 6800 series - Extra-extra light series (Bore: 10-25mm)
         new Bearing { Designation = "6800", Bore = 10, Outer = 19, Width = 5, C = 2.12, C0 = 0.985, f0 = 14.2, LimitSpeed = 37000, Type = "Deep Groove Ball" },
-        new Bearing { Designation = "6801", Bore = 12, Outer = 21, Width = 5, C = 2.08, C0 = 1.26, f0 = 15.8, LimitSpeed = 32000, Type = "Deep Groove Ball" },
-        new Bearing { Designation = "6802", Bore = 15, Outer = 24, Width = 5, C = 2.63, C0 = 1.57, f0 = 16.1, LimitSpeed = 28000, Type = "Deep Groove Ball" },
-        new Bearing { Designation = "6803", Bore = 17, Outer = 26, Width = 5, C = 4.00, C0 = 2.64, f0 = 15.5, LimitSpeed = 26000, Type = "Deep Groove Ball" },
-        new Bearing { Designation = "6804", Bore = 20, Outer = 32, Width = 7, C = 4.30, C0 = 2.94, f0 = 16.0, LimitSpeed = 22000, Type = "Deep Groove Ball" },
-        new Bearing { Designation = "6805", Bore = 25, Outer = 37, Width = 7, C = 5.35, C0 = 3.80, f0 = 16.4, LimitSpeed = 18000, Type = "Deep Groove Ball" },
+        new Bearing { Designation = "6801", Bore = 12, Outer = 21, Width = 5, C = 1.92, C0 = 1.04, f0 = 15.3, LimitSpeed = 32000, Type = "Deep Groove Ball" },
+        new Bearing { Designation = "6802", Bore = 15, Outer = 24, Width = 5, C = 2.08, C0 = 1.26, f0 = 15.8, LimitSpeed = 28000, Type = "Deep Groove Ball" },
+        new Bearing { Designation = "6803", Bore = 17, Outer = 26, Width = 5, C = 2.63, C0 = 1.57, f0 = 16.1, LimitSpeed = 26000, Type = "Deep Groove Ball" },
+        new Bearing { Designation = "6804", Bore = 20, Outer = 32, Width = 7, C = 4.00, C0 = 2.64, f0 = 15.5, LimitSpeed = 22000, Type = "Deep Groove Ball" },
+        new Bearing { Designation = "6805", Bore = 25, Outer = 37, Width = 7, C = 4.30, C0 = 2.94, f0 = 16.0, LimitSpeed = 18000, Type = "Deep Groove Ball" },
 
         // 6900 series - Extra light series (Bore: 10-25mm)
         new Bearing { Designation = "6900", Bore = 10, Outer = 22, Width = 6, C = 2.49, C0 = 1.13, f0 = 14.0, LimitSpeed = 33000, Type = "Deep Groove Ball" },
@@ -109,11 +109,11 @@ public static class BearingService
         new Bearing { Designation = "6810", Bore = 50, Outer = 65, Width = 7, C = 6.40, C0 = 5.80, f0 = 16.1, LimitSpeed = 10000, Type = "Deep Groove Ball" },
 
         // 6900 series extended (Bore: 30-50mm)
-        new Bearing { Designation = "6906", Bore = 30, Outer = 47, Width = 9, C = 9.95, C0 = 6.55, f0 = 15.4, LimitSpeed = 13000, Type = "Deep Groove Ball" },
+        new Bearing { Designation = "6906", Bore = 30, Outer = 47, Width = 9, C = 7.25, C0 = 5.00, f0 = 15.8, LimitSpeed = 14000, Type = "Deep Groove Ball" },
         new Bearing { Designation = "6907", Bore = 35, Outer = 55, Width = 10, C = 10.4, C0 = 7.15, f0 = 15.6, LimitSpeed = 12000, Type = "Deep Groove Ball" },
         new Bearing { Designation = "6908", Bore = 40, Outer = 62, Width = 12, C = 13.7, C0 = 9.95, f0 = 15.8, LimitSpeed = 11000, Type = "Deep Groove Ball" },
         new Bearing { Designation = "6909", Bore = 45, Outer = 68, Width = 12, C = 14.1, C0 = 10.9, f0 = 16.1, LimitSpeed = 10000, Type = "Deep Groove Ball" },
-        new Bearing { Designation = "6910", Bore = 50, Outer = 72, Width = 12, C = 14.5, C0 = 13.5, f0 = 16.2, LimitSpeed = 9500, Type = "Deep Groove Ball" },
+        new Bearing { Designation = "6910", Bore = 50, Outer = 72, Width = 12, C = 14.5, C0 = 11.7, f0 = 16.1, LimitSpeed = 9500, Type = "Deep Groove Ball" },
 
         // 6000 series extended (Bore: 55-80mm)
         new Bearing { Designation = "6011", Bore = 55, Outer = 90, Width = 18, C = 28.3, C0 = 21.3, f0 = 15.4, LimitSpeed = 7700, Type = "Deep Groove Ball" },
@@ -121,7 +121,7 @@ public static class BearingService
         new Bearing { Designation = "6013", Bore = 65, Outer = 100, Width = 18, C = 30.5, C0 = 25.2, f0 = 15.7, LimitSpeed = 6700, Type = "Deep Groove Ball" },
         new Bearing { Designation = "6014", Bore = 70, Outer = 110, Width = 20, C = 38.0, C0 = 31.0, f0 = 15.6, LimitSpeed = 6100, Type = "Deep Groove Ball" },
         new Bearing { Designation = "6015", Bore = 75, Outer = 115, Width = 20, C = 39.5, C0 = 33.5, f0 = 15.7, LimitSpeed = 5700, Type = "Deep Groove Ball" },
-        new Bearing { Designation = "6016", Bore = 80, Outer = 125, Width = 22, C = 47.5, C0 = 43.0, f0 = 15.6, LimitSpeed = 5300, Type = "Deep Groove Ball" },
+        new Bearing { Designation = "6016", Bore = 80, Outer = 125, Width = 22, C = 47.5, C0 = 39.5, f0 = 15.6, LimitSpeed = 5300, Type = "Deep Groove Ball" },
 
         // 6200 series extended (Bore: 85-110mm)
         new Bearing { Designation = "6217", Bore = 85, Outer = 150, Width = 28, C = 84.0, C0 = 62.0, f0 = 14.5, LimitSpeed = 4300, Type = "Deep Groove Ball" },

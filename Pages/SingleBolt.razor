@@ -119,8 +119,8 @@
                         <strong>@selectedBolt.k.ToString("F1") mm</strong>
                     </div>
                     <div class="info-row">
-                        <span>Head Diameter (dw):</span>
-                        <strong>@selectedBolt.dw.ToString("F1") mm</strong>
+                        <span>Bearing Diameter (dw):</span>
+                        <strong>@selectedBolt.dw.ToString("F2") mm</strong>
                     </div>
                     @if (selectedStrength != null)
                     {
@@ -155,7 +155,7 @@
 
             <div class="form-group">
                 <label for="joint-type">Joint Type</label>
-                <select id="joint-type" @bind="input.JointType" @bind:after="OnJointTypeChanged">
+                <select id="joint-type" @bind="input.JointType">
                     <option value="@JointType.ThroughHole">Through Hole (with Nut)</option>
                     <option value="@JointType.TappedHole">Blind Hole (Tapped)</option>
                 </select>
@@ -387,20 +387,19 @@
                 <label for="bolting-type-vdi-2230">Bolting Type (VDI 2230)
                     <button type="button" class="info-btn" @onclick="ToggleBoltingTypeInfo" title="Show bolting type info"><ModuleIcon Type="info" Size="button" Style="default" /></button>
                 </label>
-                <select id="bolting-type-vdi-2230" @bind="selectedBoltingType" @bind:after="OnBoltingTypeChanged">
-                    @if (input.JointType == JointType.ThroughHole)
+                <select id="bolting-type-vdi-2230" @bind="input.BoltingType">
+                    @foreach (var type in Enum.GetValues<BoltingType>())
                     {
-                        <option value="SV1">SV 1 - Load at bolt head</option>
-                        <option value="SV2">SV 2 - Load at nut</option>
-                        <option value="SV3">SV 3 - Load in middle</option>
-                    }
-                    else
-                    {
-                        <option value="SV4">SV 4 - Load at head (tapped)</option>
-                        <option value="SV5">SV 5 - Load in middle (tapped)</option>
-                        <option value="SV6">SV 6 - Load at thread (tapped)</option>
+                        <option value="@type">@BoltingTypeName(type)</option>
                     }
                 </select>
+                <small class="field-note">
+                    Where the service load enters, seen from the interface. Not sure? SV 1 gives the bolt the largest share.
+                    @if (input.JointType == JointType.TappedHole)
+                    {
+                        <text>For a tapped hole VDI 2230 uses SV 1, SV 2 and SV 4 above all.</text>
+                    }
+                </small>
             </div>
 
             <div class="form-group">
@@ -445,7 +444,7 @@
                         <span class="unit">-</span>
                     </div>
                 }
-                <small class="field-note">From VDI 2230 Table 5.2/1 based on bolting type and geometry</small>
+                <small class="field-note">@(autoLoadFactor ? "From VDI 2230 Table 5.2/1 based on bolting type and geometry" : "Starts at the largest value the table has for this bolting type. 0 would mean that the bolt gets none of the service load.")</small>
             </div>
         </div>
 
@@ -608,63 +607,55 @@
                 </div>
                 <div class="modal-body">
                     <p style="margin-bottom: 16px; color: #495057;">
-                        The bolting type (SV 1 - SV 6) defines where the external load enters the joint. The load introduction factor <strong>n</strong> is calculated from <strong>Table 5.2/1</strong> based on:
+                        The bolting type says how far the two points where the service load enters are from the interface. The closer they are, the less of the load reaches the bolt. The load introduction factor <strong>n</strong> then comes from <strong>Table 5.2/1</strong>, which also needs:
                     </p>
                     <ul style="margin-bottom: 16px; padding-left: 24px;">
-                        <li><strong>lA/h</strong> - Ratio of load eccentricity to clamping length</li>
-                        <li><strong>ak/h</strong> - Ratio of edge distance to clamping length, where ak = (DA - dW)/2</li>
+                        <li><strong>lA/h</strong> - distance from the clamped solid to where the load is applied, over the clamping length</li>
+                        <li><strong>ak/h</strong> - distance from the edge of the head's bearing face to where the load enters, over the clamping length; here ak = (DA - dW)/2</li>
                     </ul>
 
                     <div style="background: #e3f2fd; padding: 16px; border-radius: 8px; margin-bottom: 20px;">
-                        <h4 style="margin-top: 0; color: #1565c0;">Through-Bolt Connections (DSV)</h4>
+                        <h4 style="margin-top: 0; color: #1565c0;">Joint types of Figure 5.2/9</h4>
                         <table style="width: 100%; border-collapse: collapse; margin-top: 12px;">
                             <tr style="background: #bbdefb;">
                                 <th style="padding: 8px; text-align: left; border: 1px solid #90caf9;">Type</th>
-                                <th style="padding: 8px; text-align: left; border: 1px solid #90caf9;">Description</th>
-                                <th style="padding: 8px; text-align: center; border: 1px solid #90caf9;">Load Point</th>
+                                <th style="padding: 8px; text-align: left; border: 1px solid #90caf9;">Where the two loads enter</th>
+                                <th style="padding: 8px; text-align: center; border: 1px solid #90caf9;">Largest n</th>
                             </tr>
                             <tr>
                                 <td style="padding: 8px; border: 1px solid #e0e0e0;"><strong>SV 1</strong></td>
-                                <td style="padding: 8px; border: 1px solid #e0e0e0;">Load introduced at bolt head side</td>
-                                <td style="padding: 8px; border: 1px solid #e0e0e0; text-align: center;">Top (head)</td>
+                                <td style="padding: 8px; border: 1px solid #e0e0e0;">Both at the outer ends of the joint: at the head, and at the nut or in the tapped body</td>
+                                <td style="padding: 8px; border: 1px solid #e0e0e0; text-align: center;">@BoltCalculationEngine.LargestLoadIntroductionFactor(BoltingType.SV1).ToString("F2")</td>
                             </tr>
                             <tr>
                                 <td style="padding: 8px; border: 1px solid #e0e0e0;"><strong>SV 2</strong></td>
-                                <td style="padding: 8px; border: 1px solid #e0e0e0;">Load introduced at nut side</td>
-                                <td style="padding: 8px; border: 1px solid #e0e0e0; text-align: center;">Bottom (nut)</td>
+                                <td style="padding: 8px; border: 1px solid #e0e0e0;">One halfway between the end and the interface, the other at the outer end</td>
+                                <td style="padding: 8px; border: 1px solid #e0e0e0; text-align: center;">@BoltCalculationEngine.LargestLoadIntroductionFactor(BoltingType.SV2).ToString("F2")</td>
                             </tr>
                             <tr>
                                 <td style="padding: 8px; border: 1px solid #e0e0e0;"><strong>SV 3</strong></td>
-                                <td style="padding: 8px; border: 1px solid #e0e0e0;">Load introduced in the middle of clamped parts</td>
-                                <td style="padding: 8px; border: 1px solid #e0e0e0; text-align: center;">Middle</td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <div style="background: #fff3e0; padding: 16px; border-radius: 8px; margin-bottom: 20px;">
-                        <h4 style="margin-top: 0; color: #e65100;">Tapped Hole Connections (ESV)</h4>
-                        <table style="width: 100%; border-collapse: collapse; margin-top: 12px;">
-                            <tr style="background: #ffe0b2;">
-                                <th style="padding: 8px; text-align: left; border: 1px solid #ffcc80;">Type</th>
-                                <th style="padding: 8px; text-align: left; border: 1px solid #ffcc80;">Description</th>
-                                <th style="padding: 8px; text-align: center; border: 1px solid #ffcc80;">Load Point</th>
+                                <td style="padding: 8px; border: 1px solid #e0e0e0;">Both halfway between the end and the interface</td>
+                                <td style="padding: 8px; border: 1px solid #e0e0e0; text-align: center;">@BoltCalculationEngine.LargestLoadIntroductionFactor(BoltingType.SV3).ToString("F2")</td>
                             </tr>
                             <tr>
                                 <td style="padding: 8px; border: 1px solid #e0e0e0;"><strong>SV 4</strong></td>
-                                <td style="padding: 8px; border: 1px solid #e0e0e0;">Load introduced at bolt head side</td>
-                                <td style="padding: 8px; border: 1px solid #e0e0e0; text-align: center;">Top (head)</td>
+                                <td style="padding: 8px; border: 1px solid #e0e0e0;">One at the interface, the other at the outer end</td>
+                                <td style="padding: 8px; border: 1px solid #e0e0e0; text-align: center;">@BoltCalculationEngine.LargestLoadIntroductionFactor(BoltingType.SV4).ToString("F2")</td>
                             </tr>
                             <tr>
                                 <td style="padding: 8px; border: 1px solid #e0e0e0;"><strong>SV 5</strong></td>
-                                <td style="padding: 8px; border: 1px solid #e0e0e0;">Load introduced in the middle</td>
-                                <td style="padding: 8px; border: 1px solid #e0e0e0; text-align: center;">Middle</td>
+                                <td style="padding: 8px; border: 1px solid #e0e0e0;">One at the interface, the other halfway</td>
+                                <td style="padding: 8px; border: 1px solid #e0e0e0; text-align: center;">@BoltCalculationEngine.LargestLoadIntroductionFactor(BoltingType.SV5).ToString("F2")</td>
                             </tr>
                             <tr>
                                 <td style="padding: 8px; border: 1px solid #e0e0e0;"><strong>SV 6</strong></td>
-                                <td style="padding: 8px; border: 1px solid #e0e0e0;">Load introduced at thread engagement</td>
-                                <td style="padding: 8px; border: 1px solid #e0e0e0; text-align: center;">Bottom (thread)</td>
+                                <td style="padding: 8px; border: 1px solid #e0e0e0;">Both at the interface</td>
+                                <td style="padding: 8px; border: 1px solid #e0e0e0; text-align: center;">@BoltCalculationEngine.LargestLoadIntroductionFactor(BoltingType.SV6).ToString("F2")</td>
                             </tr>
                         </table>
+                        <p style="margin: 12px 0 0; font-size: 13px; color: #495057;">
+                            The figure shows through bolts. For a tapped hole the same types apply, above all SV 1, SV 2 and SV 4: the lower part is then the tapped body, and the clamping length is that of the parts above it.
+                        </p>
                     </div>
 
                     <div style="background: #e8f5e9; padding: 16px; border-radius: 8px;">
@@ -672,7 +663,7 @@
                         <p style="margin: 8px 0; font-size: 13px;">The factor <strong>n</strong> is determined by interpolation from the table based on:</p>
                         <ul style="margin: 8px 0; padding-left: 24px; font-size: 13px;">
                             <li><strong>Bolting type</strong> (SV 1 - SV 6)</li>
-                            <li><strong>lA/h ratio</strong> = Eccentricity / Clamping length (0 to ≥0.30)</li>
+                            <li><strong>lA/h ratio</strong> = Load introduction distance / Clamping length (0 to ≥0.30)</li>
                             <li><strong>ak/h ratio</strong> = Edge distance / Clamping length (0 to ≥0.50)</li>
                         </ul>
                         <p style="margin: 8px 0; font-size: 13px; color: #1b5e20;">
@@ -969,7 +960,7 @@ else
             <table class="results-table">
                 <thead><tr><th>Description</th><th>Symbol</th><th>Value</th><th>Unit</th></tr></thead>
                 <tbody>
-                    <tr><td>Bolting Type</td><td>-</td><td>@GetBoltingTypeName()</td><td>-</td></tr>
+                    <tr><td>Bolting Type</td><td>-</td><td>@BoltingTypeName(input.BoltingType)</td><td>-</td></tr>
                     @* Read n from the RESULT, not from the input. With "Auto (Table 5.2/1)"
                        on - the default - input.LoadIntroductionFactor is just an unused
                        manual override sitting at 0, so this table used to contradict the
@@ -2045,7 +2036,6 @@ else
 
     private string threadConfig = "Full";
 
-    private string selectedBoltingType = "SV1";
 
     private double frictionThread = 0.12;
 
@@ -2168,7 +2158,6 @@ else
 
         input.TighteningMethod = "Torque wrench";
 
-        input.LoadIntroductionFactor = 0.0; // SV1 default
 
         input.InterfaceFriction = 0.12;
 
@@ -2176,7 +2165,7 @@ else
 
         input.LoadApplicationFactorValue = 1.0;
 
-        input.BoltingType = BoltingType.SV1_ThroughBolt_LoadAtHead;
+        input.BoltingType = BoltingType.SV1;
 
 
 
@@ -2231,108 +2220,13 @@ else
 
 
 
-    private void OnJointTypeChanged()
-
-    {
-
-        // Update bolting type based on joint type
-
-        if (input.JointType == JointType.ThroughHole)
-
-        {
-
-            selectedBoltingType = "SV1";
-
-            input.BoltingType = BoltingType.SV1_ThroughBolt_LoadAtHead;
-
-        }
-
-        else
-
-        {
-
-            selectedBoltingType = "SV4";
-
-            input.BoltingType = BoltingType.SV4_TappedHole_LoadAtHead;
-
-        }
-
-        UpdateLoadIntroductionFactor();
-
-    }
-
-
-
-    private void OnBoltingTypeChanged()
-
-    {
-
-        // Map selected bolting type string to enum
-
-        input.BoltingType = selectedBoltingType switch
-
-        {
-
-            "SV1" => BoltingType.SV1_ThroughBolt_LoadAtHead,
-
-            "SV2" => BoltingType.SV2_ThroughBolt_LoadAtNut,
-
-            "SV3" => BoltingType.SV3_ThroughBolt_LoadInMiddle,
-
-            "SV4" => BoltingType.SV4_TappedHole_LoadAtHead,
-
-            "SV5" => BoltingType.SV5_TappedHole_LoadInMiddle,
-
-            "SV6" => BoltingType.SV6_TappedHole_LoadAtThread,
-
-            _ => BoltingType.SV1_ThroughBolt_LoadAtHead
-
-        };
-
-        UpdateLoadIntroductionFactor();
-
-    }
-
-
-
-    private void UpdateLoadIntroductionFactor()
-
-    {
-
-        // Only update if auto mode is enabled
-
-        if (!autoLoadFactor) return;
-
-
-
-        // Set load introduction factor based on VDI 2230 bolting type
-
-        input.LoadIntroductionFactor = selectedBoltingType switch
-
-        {
-
-            "SV1" => 0.0,   // Load at head
-
-            "SV2" => 1.0,   // Load at nut
-
-            "SV3" => 0.5,   // Load in middle
-
-            "SV4" => 0.0,   // Load at head (tapped)
-
-            "SV5" => 0.5,   // Load in middle (tapped)
-
-            "SV6" => 1.0,   // Load at thread (tapped)
-
-            _ => 0.5
-
-        };
-
-    }
-
+    /// <summary>
+    /// Typed by hand, n starts at the table's largest value for the type. It used to start at 0 for SV 1, which
+    /// gave the bolt no share of the load at all unless the visitor changed it.
+    /// </summary>
     private void OnAutoLoadFactorChanged()
     {
-        // When auto mode is enabled, n will be calculated from Table 5.2/1 during calculation
-        // No need to set a default value here as it will be computed based on geometry
+        if (!autoLoadFactor) input.LoadIntroductionFactor = BoltCalculationEngine.LargestLoadIntroductionFactor(input.BoltingType);
     }
 
 
@@ -2848,7 +2742,7 @@ else
             .Set("ls", input.ShankLength)
             .Set("L", boltLength)
             .Set("jt", input.JointType.ToString())
-            .Set("sv", selectedBoltingType)
+            .Set("sv", input.BoltingType.ToString())
             .Set("wh", input.UseWasherUnderHead)
             .Set("wn", input.UseWasherUnderNut)
             .Set("wm", input.WasherMaterial)
@@ -2949,11 +2843,7 @@ else
         input.JointType = Pick("jt", input.JointType.ToString(), Enum.GetNames<JointType>()) == nameof(JointType.TappedHole)
             ? JointType.TappedHole
             : JointType.ThroughHole;
-        OnJointTypeChanged();
-        selectedBoltingType = Pick("sv", selectedBoltingType, input.JointType == JointType.TappedHole
-            ? new[] { "SV4", "SV5", "SV6" }
-            : new[] { "SV1", "SV2", "SV3" });
-        OnBoltingTypeChanged();
+        input.BoltingType = Enum.Parse<BoltingType>(Pick("sv", input.BoltingType.ToString(), Enum.GetNames<BoltingType>()));
         input.LoadIntroductionFactor = state.GetDouble("n", input.LoadIntroductionFactor);
         input.Eccentricity = state.GetDouble("lA", input.Eccentricity);
 
@@ -2999,31 +2889,15 @@ else
 
 
 
-    private string GetBoltingTypeName()
-
+    private static string BoltingTypeName(BoltingType type) => type switch
     {
-
-        return selectedBoltingType switch
-
-        {
-
-            "SV1" => "SV1 - Through Bolt, Load at Head",
-
-            "SV2" => "SV2 - Through Bolt, Load at Nut",
-
-            "SV3" => "SV3 - Through Bolt, Load in Middle",
-
-            "SV4" => "SV4 - Tapped Hole, Load at Head",
-
-            "SV5" => "SV5 - Tapped Hole, Load in Middle",
-
-            "SV6" => "SV6 - Tapped Hole, Load at Thread",
-
-            _ => "Unknown"
-
-        };
-
-    }
+        BoltingType.SV1 => "SV 1 - both loads at the outer ends",
+        BoltingType.SV2 => "SV 2 - one halfway in, one at the outer end",
+        BoltingType.SV3 => "SV 3 - both halfway in",
+        BoltingType.SV4 => "SV 4 - one at the interface, one at the outer end",
+        BoltingType.SV5 => "SV 5 - one at the interface, one halfway in",
+        _ => "SV 6 - both at the interface"
+    };
 
 
 
@@ -3042,7 +2916,6 @@ else
 
         boltStandard = "ISO4014";
         threadConfig = "Full";
-        selectedBoltingType = "SV1";
         frictionThread = 0.12;
         frictionHead = 0.12;
         roughnessThread = 16;
@@ -3060,11 +2933,10 @@ else
         input.BoltSize = "M10";
         input.StrengthClass = "8.8";
         input.TighteningMethod = "Torque wrench";
-        input.LoadIntroductionFactor = 0.0;
         input.InterfaceFriction = 0.12;
         input.NumberOfInterfaces = 1;
         input.LoadApplicationFactorValue = 1.0;
-        input.BoltingType = BoltingType.SV1_ThroughBolt_LoadAtHead;
+        input.BoltingType = BoltingType.SV1;
 
         clampedParts.Add(NewPart(15));
         clampedParts.Add(NewPart(15));
@@ -3318,7 +3190,7 @@ else
     /// <summary>What the 3D view draws: the sizes of this calculation, read by the builder in viewer3d.js.</summary>
     private object Build3dParameters() => new
     {
-        d = result?.d ?? 0, P = result?.P ?? 0, k = selectedBolt?.k ?? 0, s = selectedBolt?.s ?? 0, dw = selectedBolt?.dw ?? 0, l = boltLength,
+        d = result?.d ?? 0, P = result?.P ?? 0, k = selectedBolt?.k ?? 0, s = selectedBolt?.s ?? 0, dw = selectedBolt?.HeadDiameter ?? 0, l = boltLength,
         socket = boltStandard == "DIN912", tapped = input.JointType == JointType.TappedHole, shank = input.ShankLength,
         mNut = selectedBolt?.m_nut ?? 0, sNut = BoltService.GetBolt("ISO4014", input.BoltSize)?.s ?? 0,
         hole = holeDiameter, parts = clampedParts.Select(c => c.Thickness).ToArray(), Da = clampedPartsOuterDiameter,
